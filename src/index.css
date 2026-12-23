@@ -1,0 +1,61 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/fraunces';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-canvas text-on-surface font-body antialiased; min-height: 100dvh; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid #10383A; outline-offset: 3px; border-radius: 12px; }
+  input, select, textarea { font-size: 16px; } /* stops iOS zoom-on-focus */
+}
+
+@layer components {
+  /* Press feedback: the interface heard you. Transform only, never `all`. */
+  .pressable { transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+  .pressable:active:not(:disabled) { transform: scale(0.97); }
+
+  .tnum { font-variant-numeric: tabular-nums; }
+  .safe-b { padding-bottom: env(safe-area-inset-bottom); }
+
+  /* Right panel / dialog: transitions (interruptible), not keyframes. */
+  dialog.af-dialog { opacity: 0; transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-drawer), overlay 260ms allow-discrete, display 260ms allow-discrete; }
+  dialog.af-dialog[open] { opacity: 1; transform: none; }
+  dialog.af-dialog.af-center { transform: scale(0.97); }
+  dialog.af-dialog.af-side { transform: translateX(24px); }
+  dialog.af-dialog.af-center[open], dialog.af-dialog.af-side[open] { transform: none; }
+  @starting-style {
+    dialog.af-dialog[open] { opacity: 0; }
+    dialog.af-dialog.af-center[open] { transform: scale(0.97); }
+    dialog.af-dialog.af-side[open] { transform: translateX(24px); }
+  }
+  dialog.af-dialog::backdrop { background: rgba(24, 24, 27, 0); transition: background-color 200ms ease, overlay 260ms allow-discrete, display 260ms allow-discrete; }
+  dialog.af-dialog[open]::backdrop { background: rgba(24, 24, 27, 0.32); }
+  @starting-style { dialog.af-dialog[open]::backdrop { background: rgba(24, 24, 27, 0); } }
+
+  /* One entrance per container; items inside do not animate separately. */
+  .enter { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+  @starting-style { .enter { opacity: 0; transform: translateY(6px); } }
+
+  .day-marker-breathe { animation: dayMarkerBreathe 3.6s ease-in-out infinite; }
+  @keyframes dayMarkerBreathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: 0.85; } }
+}
+
+/* Reduced motion: keep opacity, drop movement. Also driven by the in-app switch. */
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active:not(:disabled), .enter, dialog.af-dialog { transform: none !important; }
+  .day-marker-breathe { animation: none; }
+}
+html[data-reduced-motion='true'] .pressable:active:not(:disabled),
+html[data-reduced-motion='true'] .enter,
+html[data-reduced-motion='true'] dialog.af-dialog { transform: none !important; }
+html[data-reduced-motion='true'] .day-marker-breathe { animation: none; }

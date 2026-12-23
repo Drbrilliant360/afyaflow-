@@ -1,0 +1,67 @@
+import forms from '@tailwindcss/forms'
+
+/** Tokens ported 1:1 from the approved Stitch frames (docs/screen-spec.md). */
+export default {
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      screens: { xs: '390px', rail: '1024px' },
+      colors: {
+        primary: '#10383A',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#0E3133',
+        'primary-container': '#E7EEEE',
+        'on-primary-container': '#10383A',
+        canvas: '#FAFAFA',
+        surface: '#FFFFFF',
+        'on-surface': '#18181B',
+        'surface-container': '#F4F4F5',
+        'on-surface-variant': '#52525B',
+        ink: '#18181B',
+        'on-ink': '#FFFFFF',
+        outline: '#71717A',
+        'outline-variant': '#E4E4E7',
+        leaf: '#2E7D32',
+        danger: '#B42318',
+        'danger-container': '#FEF3F2',
+      },
+      borderRadius: { control: '12px', media: '16px', panel: '20px' },
+      spacing: {
+        'step-1': '4px', 'step-2': '8px', 'step-3': '12px', 'step-4': '16px', 'step-5': '20px',
+        'step-6': '24px', 'step-8': '32px', 'step-12': '48px', 'step-16': '64px', 'step-24': '96px',
+      },
+      fontFamily: {
+        display: ['"Fraunces Variable"', 'Georgia', 'serif'],
+        headline: ['"Geist Variable"', 'system-ui', 'sans-serif'],
+        title: ['"Geist Variable"', 'system-ui', 'sans-serif'],
+        body: ['"Geist Variable"', 'system-ui', 'sans-serif'],
+        label: ['"Geist Variable"', 'system-ui', 'sans-serif'],
+        mono: ['"Geist Mono Variable"', 'ui-monospace', 'monospace'],
+      },
+      fontSize: {
+        'display-public': ['68px', { lineHeight: '74px', letterSpacing: '-0.035em', fontWeight: '550' }],
+        'display-public-mobile': ['40px', { lineHeight: '45px', letterSpacing: '-0.035em', fontWeight: '550' }],
+        'headline-page': ['36px', { lineHeight: '43px', letterSpacing: '-0.03em', fontWeight: '600' }],
+        'headline-page-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.03em', fontWeight: '600' }],
+        'headline-section': ['24px', { lineHeight: '31px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-section-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'title-row': ['18px', { lineHeight: '25px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-row-mobile': ['17px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-reading': ['16px', { lineHeight: '25px', fontWeight: '400' }],
+        'label-control': ['15px', { lineHeight: '21px', fontWeight: '600' }],
+        'label-meta': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'mono-timer': ['56px', { lineHeight: '60px', letterSpacing: '-0.03em', fontWeight: '500' }],
+        'mono-timer-mobile': ['44px', { lineHeight: '50px', letterSpacing: '-0.03em', fontWeight: '500' }],
+        'mono-data': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+      },
+      boxShadow: { panel: '0 8px 28px rgba(24,24,27,0.06)' },
+      transitionDuration: { press: '140ms', tab: '160ms', panel: '260ms' },
+      transitionTimingFunction: {
+        out: 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'in-out': 'cubic-bezier(0.77, 0, 0.175, 1)',
+        drawer: 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+  plugins: [forms],
+}

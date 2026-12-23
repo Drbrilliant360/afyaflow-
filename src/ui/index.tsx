@@ -1,0 +1,313 @@
+/**
+ * AfyaFlow UI kit. Every screen composes these; do not restyle one-off copies.
+ * Motion rules (Emil Kowalski): press feedback via .pressable (scale .97, 140ms ease-out),
+ * transitions on named properties only, nothing animates on keyboard-driven or
+ * high-frequency actions (tabs, chips, nav), panels use interruptible transitions.
+ */
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Link, type LinkProps } from 'react-router-dom'
+import clsx, { type ClassValue } from 'clsx'
+import { Check, ImageOff, X, type LucideIcon } from 'lucide-react'
+
+export const cn = (...a: ClassValue[]) => clsx(a)
+
+// ---- Brand -----------------------------------------------------------------
+export function Emblem({ size = 38 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <path d="M9 33L18.5 8.5C19.2 6.8 20.8 6.8 21.5 8.5L31 33" stroke="#10383A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11.5 24.5C15.5 21 19 26.5 23.5 23.5C25.8 22 27.5 20.5 29 19" stroke="#10383A" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M26.5 14.5C26.5 10.5 30 7.5 34.5 7.5C34.5 12 31.5 15 27.5 15C27 15 26.7 14.8 26.5 14.5Z" fill="#2E7D32" />
+    </svg>
+  )
+}
+export function Logo({ to = '/today', size = 38, className }: { to?: string; size?: number; className?: string }) {
+  return (
+    <Link to={to} className={cn('flex items-center gap-step-2 rounded-control', className)} aria-label="AfyaFlow">
+      <Emblem size={size} />
+      <span className="font-headline font-bold text-[21px] leading-none tracking-[-0.02em] text-on-surface">AfyaFlow</span>
+    </Link>
+  )
+}
+
+// ---- Buttons ---------------------------------------------------------------
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ink'
+const variants: Record<Variant, string> = {
+  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
+  secondary: 'bg-surface text-on-surface border border-outline hover:bg-surface-container',
+  ghost: 'text-on-surface hover:bg-surface-container',
+  danger: 'bg-danger text-white hover:bg-[#912018]',
+  ink: 'bg-ink text-on-ink hover:bg-[#27272A]',
+}
+const btnBase = 'pressable inline-flex items-center justify-center gap-step-2 rounded-control font-label text-label-control select-none disabled:opacity-45 disabled:cursor-not-allowed'
+const sizes = { md: 'min-h-[48px] px-step-5', sm: 'min-h-[44px] px-step-4 text-label-meta' }
+
+interface BtnOwn { variant?: Variant; size?: 'md' | 'sm'; icon?: LucideIcon; iconRight?: LucideIcon; full?: boolean }
+export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & BtnOwn>(function Button(
+  { variant = 'primary', size = 'md', icon: I, iconRight: R, full, className, children, type = 'button', ...p }, ref,
+) {
+  return (
+    <button ref={ref} type={type} className={cn(btnBase, sizes[size], variants[variant], full && 'w-full', className)} {...p}>
+      {I && <I className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden />}
+      <span>{children}</span>
+      {R && <R className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden />}
+    </button>
+  )
+})
+/** Same look as Button, but navigates. */
+export function ButtonLink({ variant = 'primary', size = 'md', icon: I, iconRight: R, full, className, children, ...p }: LinkProps & BtnOwn) {
+  return (
+    <Link className={cn(btnBase, sizes[size], variants[variant], full && 'w-full', className)} {...p}>
+      {I && <I className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden />}
+      <span>{children as ReactNode}</span>
+      {R && <R className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden />}
+    </Link>
+  )
+}
+export function IconButton({ icon: I, label, className, round, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string; round?: boolean }) {
+  return (
+    <button type="button" aria-label={label} title={label} className={cn('pressable w-[44px] h-[44px] shrink-0 inline-flex items-center justify-center border border-outline-variant bg-surface text-on-surface hover:bg-surface-container', round ? 'rounded-full' : 'rounded-control', className)} {...p}>
+      <I className="w-5 h-5" strokeWidth={1.75} aria-hidden />
+    </button>
+  )
+}
+const linkCls = 'inline-flex items-center gap-step-2 min-h-[44px] text-primary underline underline-offset-4 font-label text-label-meta hover:text-primary-hover rounded-control'
+export function TextLink({ className, icon: I, children, ...p }: LinkProps & { icon?: LucideIcon }) {
+  return <Link className={cn(linkCls, className)} {...p}>{I && <I className="w-4 h-4" strokeWidth={1.75} aria-hidden />}{children as ReactNode}</Link>
+}
+export function TextButton({ className, icon: I, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon?: LucideIcon }) {
+  return <button type="button" className={cn(linkCls, className)} {...p}>{I && <I className="w-4 h-4" strokeWidth={1.75} aria-hidden />}{children}</button>
+}
+
+// ---- Chips, tabs -----------------------------------------------------------
+export function Chip({ selected, children, className, icon: I, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean; icon?: LucideIcon }) {
+  return (
+    <button type="button" aria-pressed={!!selected} className={cn('pressable inline-flex items-center gap-step-1 min-h-[44px] px-step-4 rounded-full border font-label', selected ? 'bg-primary-container text-on-primary-container border-primary text-label-control' : 'bg-surface text-on-surface border-outline text-label-meta hover:bg-surface-container', 'disabled:opacity-45 disabled:cursor-not-allowed', className)} {...p}>
+      {selected ? <Check className="w-4 h-4" strokeWidth={2} aria-hidden /> : I ? <I className="w-4 h-4" strokeWidth={1.75} aria-hidden /> : null}
+      <span>{children}</span>
+    </button>
+  )
+}
+export function RemovableChip({ children, onRemove, removeLabel, tone }: { children: ReactNode; onRemove: () => void; removeLabel: string; tone?: 'teal' }) {
+  return (
+    <span className={cn('inline-flex items-center gap-step-1 min-h-[44px] pl-step-4 pr-step-1 rounded-full border font-label text-label-meta', tone === 'teal' ? 'bg-primary-container text-on-primary-container border-primary' : 'bg-surface text-on-surface border-outline')}>
+      {children}
+      <button type="button" aria-label={removeLabel} onClick={onRemove} className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-black/5"><X className="w-4 h-4" aria-hidden /></button>
+    </span>
+  )
+}
+/** Route-level tabs. Switching is instant by design (frequent, often keyboard-driven). */
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex items-center gap-step-6 border-b border-outline-variant overflow-x-auto">
+      {tabs.map((t) => (
+        <button key={t.id} role="tab" type="button" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+          className={cn('min-h-[48px] -mb-px border-b-[3px] whitespace-nowrap font-label text-label-control', value === t.id ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface')}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+export function Segmented<T extends string>({ options, value, onChange, label }: { options: { id: T; label: string }[]; value: T | null; onChange: (id: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex items-center rounded-control border border-outline-variant bg-surface p-step-1">
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className={cn('min-h-[36px] px-step-3 rounded-[8px] font-label text-label-meta', value === o.id ? 'bg-primary-container text-on-primary-container' : 'text-on-surface-variant hover:text-on-surface')}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ---- Surfaces --------------------------------------------------------------
+export function Card({ elevated, tone, className, children, as: As = 'section', ...p }: { elevated?: boolean; tone?: 'teal'; className?: string; children: ReactNode; as?: 'section' | 'article' | 'div' | 'aside' } & React.HTMLAttributes<HTMLElement>) {
+  return <As className={cn('bg-surface rounded-panel border p-step-4 md:p-step-6', tone === 'teal' ? 'border-primary' : 'border-outline-variant', elevated && 'shadow-panel', className)} {...p}>{children}</As>
+}
+export function PageTitle({ children, sub, className }: { children: ReactNode; sub?: ReactNode; className?: string }) {
+  return (
+    <header className={cn('flex flex-col gap-step-2', className)}>
+      <h1 className="font-headline text-headline-page-mobile md:text-headline-page text-on-surface text-balance">{children}</h1>
+      {sub && <p className="font-body text-body-reading text-on-surface-variant max-w-[65ch]">{sub}</p>}
+    </header>
+  )
+}
+export function SectionTitle({ children, id, right }: { children: ReactNode; id?: string; right?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-step-4">
+      <h2 id={id} className="font-headline text-headline-section-mobile md:text-headline-section text-on-surface">{children}</h2>
+      {right}
+    </div>
+  )
+}
+export const RowTitle = ({ children, className, as: As = 'h3' }: { children: ReactNode; className?: string; as?: 'h2' | 'h3' | 'p' | 'span' }) => <As className={cn('font-title text-title-row-mobile md:text-title-row text-on-surface', className)}>{children}</As>
+export const Meta = ({ children, className }: { children: ReactNode; className?: string }) => <p className={cn('font-label text-label-meta text-on-surface-variant', className)}>{children}</p>
+/** Figures, times and prices: Geist Mono with tabular digits. */
+export const Mono = ({ children, className, as: As = 'p' }: { children: ReactNode; className?: string; as?: 'p' | 'span' }) => <As className={cn('font-mono text-mono-data tnum text-on-surface-variant', className)}>{children}</As>
+
+export function Photo({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <div role="img" aria-label={alt} className={cn('bg-primary-container text-primary/50 flex items-center justify-center', className)}><ImageOff className="w-6 h-6" strokeWidth={1.5} aria-hidden /></div>
+  return <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn('object-cover bg-surface-container', className)} />
+}
+
+type Tone = 'neutral' | 'teal' | 'warn' | 'urgent'
+const noticeTone: Record<Tone, string> = {
+  neutral: 'bg-surface-container border-outline-variant text-on-surface-variant',
+  teal: 'bg-primary-container border-primary/30 text-on-primary-container',
+  warn: 'bg-[#FFFAEB] border-[#FEDF89] text-[#7A2E0E]',
+  urgent: 'bg-ink border-ink text-on-ink',
+}
+export function Notice({ icon: I, tone = 'neutral', children, className, role }: { icon?: LucideIcon; tone?: Tone; children: ReactNode; className?: string; role?: 'status' | 'alert' }) {
+  return (
+    <div role={role} className={cn('p-step-3 rounded-control border flex items-start gap-step-2 font-label text-label-meta', noticeTone[tone], className)}>
+      {I && <I className="w-4 h-4 shrink-0 mt-[2px]" strokeWidth={1.75} aria-hidden />}
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
+}
+const pillTone: Record<Tone | 'done', string> = { neutral: 'bg-surface-container text-on-surface-variant', teal: 'bg-primary-container text-on-primary-container', warn: 'bg-[#FFFAEB] text-[#7A2E0E]', urgent: 'bg-ink text-on-ink', done: 'bg-primary text-on-primary' }
+/** Status is always text + shape, never colour alone. */
+export function Pill({ tone = 'neutral', icon: I, children }: { tone?: Tone | 'done'; icon?: LucideIcon; children: ReactNode }) {
+  return <span className={cn('inline-flex items-center gap-step-1 px-step-2 py-[2px] rounded-full font-label text-[13px] leading-5 font-medium whitespace-nowrap', pillTone[tone])}>{I && <I className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />}{children}</span>
+}
+export function EmptyState({ icon: I, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-panel border border-dashed border-outline-variant p-step-8 flex flex-col items-center text-center gap-step-3">
+      <I className="w-7 h-7 text-on-surface-variant" strokeWidth={1.5} aria-hidden />
+      <p className="font-title text-title-row-mobile text-on-surface text-balance">{title}</p>
+      {children && <div className="flex flex-wrap justify-center gap-step-2">{children}</div>}
+    </div>
+  )
+}
+/** Large single-choice row (check-in, goals, onboarding). */
+export function OptionCard({ selected, icon: I, title, description, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean; icon?: LucideIcon; title: string; description?: string }) {
+  return (
+    <button type="button" aria-pressed={!!selected} className={cn('pressable w-full text-left p-step-4 md:p-step-5 rounded-panel border flex items-start gap-step-3', selected ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant bg-surface hover:bg-surface-container', className)} {...p}>
+      {I && <I className="w-6 h-6 shrink-0 mt-[2px]" strokeWidth={selected ? 2 : 1.75} aria-hidden />}
+      <span className="flex-1 min-w-0 flex flex-col gap-step-1">
+        <span className="font-title text-title-row-mobile md:text-title-row">{title}</span>
+        {description && <span className={cn('font-body text-label-meta md:text-body-reading', selected ? 'text-on-primary-container' : 'text-on-surface-variant')}>{description}</span>}
+      </span>
+      {selected && <Check className="w-5 h-5 shrink-0 mt-[2px]" strokeWidth={2} aria-hidden />}
+    </button>
+  )
+}
+
+// ---- Forms -----------------------------------------------------------------
+const inputCls = 'w-full h-[48px] px-step-4 rounded-control border border-outline bg-surface font-body text-body-reading text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary disabled:bg-surface-container disabled:text-on-surface-variant'
+export function Field({ label, hint, error, optional, htmlFor, children }: { label: string; hint?: string; error?: string; optional?: string; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-step-2">
+      <label htmlFor={htmlFor} className="font-label text-label-meta font-semibold text-on-surface">{label}{optional && <span className="font-normal text-on-surface-variant"> · {optional}</span>}</label>
+      {children}
+      {error ? <p role="alert" className="font-label text-label-meta text-danger">{error}</p> : hint ? <p className="font-label text-label-meta text-on-surface-variant">{hint}</p> : null}
+    </div>
+  )
+}
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { mono?: boolean; invalid?: boolean }>(function Input({ className, mono, invalid, ...p }, ref) {
+  return <input ref={ref} aria-invalid={invalid || undefined} className={cn(inputCls, mono && 'font-mono tnum', invalid && 'border-danger', className)} {...p} />
+})
+export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(inputCls, 'pr-step-8', className)} {...p} />
+export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(inputCls, 'h-auto min-h-[96px] py-step-3', className)} {...p} />
+export function Switch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean }) {
+  return (
+    <label className={cn('flex items-center justify-between gap-step-4 min-h-[56px] py-step-2', disabled && 'opacity-50')}>
+      <span className="flex flex-col">
+        <span className="font-label text-label-control text-on-surface">{label}</span>
+        {description && <span className="font-label text-label-meta text-on-surface-variant">{description}</span>}
+      </span>
+      <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
+        className={cn('relative w-[52px] h-[32px] shrink-0 rounded-full transition-colors duration-press ease-out', checked ? 'bg-primary' : 'bg-outline')}>
+        <span className={cn('absolute top-[4px] left-[4px] w-6 h-6 rounded-full bg-white transition-transform duration-press ease-out', checked && 'translate-x-5')} />
+      </button>
+    </label>
+  )
+}
+export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex items-start gap-step-3 min-h-[44px] py-step-2 cursor-pointer">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-[2px] w-5 h-5 rounded-[6px] border-outline text-primary focus:ring-primary" />
+      <span className="font-body text-body-reading text-on-surface">{children}</span>
+    </label>
+  )
+}
+
+// ---- Overlays --------------------------------------------------------------
+/**
+ * Native <dialog>: focus trap, Esc and inert background for free.
+ * `side` = 368px right panel on desktop (full screen on phones); default = centred confirm.
+ */
+export function Dialog({ open, onClose, title, side, children, footer }: { open: boolean; onClose: () => void; title: string; side?: boolean; children: ReactNode; footer?: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose() }} aria-label={title}
+      className={cn('af-dialog bg-surface text-on-surface p-0 shadow-panel', side
+        ? 'af-side m-0 ml-auto h-dvh max-h-none w-full max-w-none md:w-[400px] md:border-l border-outline-variant'
+        : 'af-center w-[calc(100%-32px)] max-w-[480px] rounded-panel border border-outline-variant')}>
+      <div className={cn('flex flex-col', side && 'h-full')}>
+        <div className="flex items-center justify-between gap-step-4 p-step-4 md:p-step-6 border-b border-outline-variant">
+          <h2 className="font-headline text-headline-section-mobile md:text-headline-section">{title}</h2>
+          <IconButton icon={X} label="Close" onClick={onClose} />
+        </div>
+        <div className={cn('p-step-4 md:p-step-6 flex flex-col gap-step-4', side && 'flex-1 overflow-y-auto')}>{children}</div>
+        {footer && <div className="p-step-4 md:p-step-6 border-t border-outline-variant flex flex-col-reverse sm:flex-row sm:justify-end gap-step-2 safe-b">{footer}</div>}
+      </div>
+    </dialog>
+  )
+}
+
+// ---- Signature: the day line ------------------------------------------------
+export type MarkerState = 'done' | 'next' | 'scheduled' | 'rest' | 'skipped' | 'unrecorded'
+/** Day-line marker. Shape carries the state so it reads without colour. */
+export function Marker({ state, breathe }: { state: MarkerState; breathe?: boolean }) {
+  const wrap = 'w-6 h-6 flex items-center justify-center shrink-0'
+  if (state === 'done') return <span className={wrap} aria-hidden><span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center"><Check className="w-3.5 h-3.5" strokeWidth={2.5} /></span></span>
+  if (state === 'next') return <span className={cn(wrap, breathe && 'day-marker-breathe')} aria-hidden><span className="w-5 h-5 rounded-full border-2 border-primary bg-surface flex items-center justify-center"><span className="w-2.5 h-2.5 rounded-full bg-primary" /></span></span>
+  if (state === 'rest') return <span className={wrap} aria-hidden><span className="w-5 h-5 rounded-full border border-outline-variant bg-surface-container flex items-center justify-center"><span className="w-2 h-[2px] rounded bg-on-surface-variant" /></span></span>
+  if (state === 'skipped') return <span className={wrap} aria-hidden><span className="w-5 h-5 rounded-full border-2 border-outline bg-surface flex items-center justify-center"><X className="w-3 h-3 text-outline" strokeWidth={2.5} /></span></span>
+  if (state === 'unrecorded') return <span className={wrap} aria-hidden><span className="w-4 h-4 rounded-full border-2 border-dashed border-outline-variant bg-surface" /></span>
+  return <span className={wrap} aria-hidden><span className="w-4 h-4 rounded-full border-2 border-outline bg-surface" /></span>
+}
+export interface DayLineItem { id: string; time: string; title: string; status: string; state: MarkerState; to?: string }
+/** One curved spine inspired by the crossbar of the A. Rows are links to their task. */
+export function DayLine({ items }: { items: DayLineItem[] }) {
+  return (
+    <div className="relative grid grid-cols-[24px_1fr] gap-x-step-3 md:gap-x-step-4">
+      <div className="relative" aria-hidden>
+        <svg className="absolute inset-0 w-6 h-full" viewBox="0 0 24 280" preserveAspectRatio="none" fill="none">
+          <path d="M12 18 C 9 65, 15 110, 12 155 C 9 200, 15 235, 12 262" stroke="#E4E4E7" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </div>
+      <ol className="flex flex-col gap-step-2">
+        {items.map((it) => {
+          const next = it.state === 'next'
+          const inner = (
+            <>
+              <span className="flex items-center gap-step-3 md:gap-step-4 min-w-0">
+                <span className={cn('font-mono text-mono-data tnum w-12 shrink-0', next ? 'text-on-primary-container' : 'text-on-surface-variant')}>{it.time}</span>
+                <span className={cn('font-title text-title-row-mobile md:text-title-row truncate', next ? 'text-on-primary-container' : 'text-on-surface')}>{it.title}</span>
+              </span>
+              <span className={cn('font-label shrink-0', next ? 'text-label-control text-on-primary-container' : 'text-label-meta text-on-surface-variant')}>{it.status}</span>
+            </>
+          )
+          const row = cn('w-full flex items-center justify-between gap-step-3 min-h-[56px] px-step-3 md:px-step-4 py-step-2 rounded-control border', next ? 'border-primary bg-primary-container' : 'border-outline-variant bg-surface', it.to && !next && 'hover:bg-surface-container')
+          return (
+            <li key={it.id} className="relative flex items-center">
+              <span className="absolute -left-[36px] md:-left-[40px]"><Marker state={it.state} breathe /></span>
+              {it.to ? <Link to={it.to} className={cn(row, 'pressable')}>{inner}</Link> : <div className={row}>{inner}</div>}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
