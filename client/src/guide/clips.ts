@@ -3,14 +3,15 @@
  * metres, and optional hand or foot targets that keep a limb planted (solved in pose.ts).
  *
  * Conventions for a left limb (the right side is the mirror image):
+ *   sh    y > 0 draws the shoulder back, z > 0 lifts it toward the ear
  *   arm   x < 0 lifts it forward, z > 0 lifts it out to the side
  *   fore  x < 0 bends the elbow        shin  x > 0 bends the knee
  *   leg   x < 0 lifts the thigh forward, z > 0 moves it out to the side
- *   foot  x > 0 points the toes down
+ *   foot  x > 0 points the toes down   toe   x < 0 bends the toes up
  *   pelvis, spine, chest, neck, head: x > 0 bows forward, z < 0 leans to the figure's left, y > 0 turns left
  */
 import type { ClipId } from './catalog'
-import { DIM, type Joint } from './rig'
+import { DIM, RIBS, type Joint } from './rig'
 
 export type V3 = [number, number, number]
 export type Limb = 'footL' | 'footR' | 'handL' | 'handR'
@@ -22,9 +23,12 @@ export interface Target {
   space?: 'world' | 'pelvis'
   /** Direction the knee or elbow points. */
   pole?: V3
-  /** Feet only: toes-down angle and turn-out, in degrees. */
+  /** Feet only: toes-down angle and turn-out, in degrees. The toes stay flat while the heel is up. */
   pitch?: number
   yaw?: number
+  /** Hands only: the way the fingers point and the way the palm faces. The hand then keeps that grip whatever the arm does. */
+  fingers?: V3
+  palm?: V3
 }
 export type Pose = Partial<Record<Joint, V3>> & { pos?: V3; breath?: number; ik?: Partial<Record<Limb, Target>> }
 export interface Key { t: number; pose: Pose; ease?: Ease }
@@ -40,26 +44,26 @@ export interface Clip {
   props?: { kind: PropKind; z?: number }[]
   /** Default camera angle in degrees round the figure: 0 is face on, 90 is the figure's left side. */
   azimuth: number
-  /** What the camera must keep in view: centre height, height and width in metres, and centre z. */
-  frame: { y: number; h: number; w: number; z?: number }
-  /** Radius of the round platform in metres. 0 hides it (the mat is the floor). */
-  floor?: number
   /** The moment shown when the clip is not playing. */
   poster: number
 }
 
+/** Sizes of the props the clips are written against, in metres: mat thickness, seat height, top of the chair back. The stage builds them to match. */
+export const MAT = 0.014, SEAT = 0.432, CHAIR_BACK = 0.92
+
 // ---- helpers ---------------------------------------------------------------
-const rad = (d: number) => (d * Math.PI) / 180
+const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI
 const sin = (d: number) => Math.sin(rad(d)), cos = (d: number) => Math.cos(rad(d))
 const SIDE: Record<string, string> = { L: 'R', R: 'L' }
 const flip = (k: string) => k.replace(/[LR]$/, (s) => SIDE[s])
-const mirrorTarget = (t: Target): Target => ({ ...t, p: [-t.p[0], t.p[1], t.p[2]], pole: t.pole && [-t.pole[0], t.pole[1], t.pole[2]], yaw: t.yaw === undefined ? undefined : -t.yaw })
+const across = (v: V3 | undefined): V3 | undefined => v && [-v[0], v[1], v[2]]
+const mirrorTarget = (t: Target): Target => ({ ...t, p: across(t.p)!, pole: across(t.pole), fingers: across(t.fingers), palm: across(t.palm), yaw: t.yaw === undefined ? undefined : -t.yaw })
 
 /** The same pose with left and right exchanged. */
-export function mirror(pose: Pose): Pose {
+function mirror(pose: Pose): Pose {
   const out: Pose = {}
   for (const [k, v] of Object.entries(pose)) {
-    if (k === 'pos') out.pos = [-(v as V3)[0], (v as V3)[1], (v as V3)[2]]
+    if (k === 'pos') out.pos = across(v as V3)
     else if (k === 'breath') out.breath = v as number
     else if (k === 'ik') out.ik = Object.fromEntries(Object.entries(v as NonNullable<Pose['ik']>).map(([limb, t]) => [flip(limb), mirrorTarget(t)]))
     else out[flip(k) as Joint] = [(v as V3)[0], -(v as V3)[1], -(v as V3)[2]]
@@ -68,7 +72,8 @@ export function mirror(pose: Pose): Pose {
 }
 /** Both sides at once, written for the left. */
 const both = (name: 'sh' | 'arm' | 'fore' | 'hand' | 'leg' | 'shin' | 'foot', v: V3): Pose => ({ [`${name}L`]: v, [`${name}R`]: [v[0], -v[1], -v[2]] })
-const feet = (x: number, z = 0, yaw = 0, pole?: V3): Pose['ik'] => ({ footL: { p: [x, DIM.ankle, z], yaw, pole }, footR: mirrorTarget({ p: [x, DIM.ankle, z], yaw, pole }) })
+const feet = (x: number, z = 0, yaw = 0, pole?: V3, y: number = DIM.ankle): NonNullable<Pose['ik']> => ({ footL: { p: [x, y, z], yaw, pole }, footR: mirrorTarget({ p: [x, y, z], yaw, pole }) })
+const hands = (t: Target): NonNullable<Pose['ik']> => ({ handL: t, handR: mirrorTarget(t) })
 /** One side, then the mirror image, as one loop of twice the length. */
 const alternate = (half: Key[], length: number): Key[] => [...half, ...half.map((k) => ({ ...k, t: k.t + length, pose: mirror(k.pose) }))]
 /** `n` evenly spaced keys of a continuous motion, from `from` up to (not including) `to`. */
@@ -76,231 +81,273 @@ const sample = (from: number, to: number, n: number, fn: (u: number) => Pose): K
   Array.from({ length: n }, (_, i) => ({ t: from + ((to - from) * i) / n, pose: fn(i / n), ease: 'linear' as const }))
 const smooth = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * u)
 
-const REST: Pose = { ...both('arm', [0, 0, 7]), ...both('fore', [-8, 0, 0]) }
-// Each frame leaves room below the feet for the near edge of the round platform.
-const STANDING = { y: 0.82, h: 2.2, w: 1.95 }
-const TALL = { y: 0.92, h: 2.4, w: 1.95 }
+// Standing at ease. The pelvis sits a millimetre low, so the knees are soft and both feet reach the floor.
+const REST: Pose = { pos: [0, -0.001, 0], ...both('arm', [0, 0, 7]), ...both('fore', [-8, 0, 0]) }
+const STANCE = feet(0.11, 0, 6)
 
-// Seated on a chair whose seat is 0.46 m high: thighs slope slightly so the feet rest flat.
-const SEAT = 0.46, SIT_Y = SEAT + 0.07 + DIM.hipDrop - DIM.pelvisY, SIT_HIP = 84.5
-const SEATED: Pose = {
-  pos: [0, SIT_Y, 0],
-  ...both('leg', [-SIT_HIP, 0, 4]), ...both('shin', [SIT_HIP, 0, 0]),
-  ik: { handL: { p: [0.115, 0.6, 0.27], pole: [1, -0.2, -1] }, handR: { p: [-0.115, 0.6, 0.27], pole: [-1, -0.2, -1] } },
-  ...both('hand', [-12, 0, 0]),
-}
-const SEATED_FRAME = { y: 0.6, h: 1.72, w: 2.1, z: 0.15 }, SEATED_FLOOR = 0.98
+// Seated on the chair: the thighs rest on the seat and slope a little, so both feet are flat on the floor.
+const SIT_Y = SEAT + 0.084 + DIM.hipDrop - DIM.pelvisY, SIT_HIP = 90 - deg(Math.asin((SEAT + 0.084 - DIM.ankle - DIM.shin) / DIM.thigh))
+// Palms down on the thighs.
+const ON_THIGHS = hands({ p: [0.122, 0.612, 0.17], pole: [1, -0.2, -1], fingers: [-0.06, -0.19, 0.98], palm: [0, 1, 0] })
+const SEATED: Pose = { pos: [0, SIT_Y, 0], ...both('leg', [-SIT_HIP, 0, 4]), ...both('shin', [SIT_HIP, 0, 0]), ik: ON_THIGHS }
 
-// Lying on the back with the head toward -z.
-const LIE_Y = 0.118 - DIM.pelvisY, TORSO = DIM.spine + DIM.chest + DIM.shoulderY
-const LYING_FRAME = { y: 0.3, h: 0.95, w: 2.05, z: 0.05 }, BRIDGE_FRAME = { y: 0.3, h: 0.95, w: 1.8, z: -0.12 }
+// Lying on the back on the mat, head toward -z. `LIE` is the height of the line through hips and shoulders.
+const LIE = MAT + RIBS[2], TORSO = DIM.spine + DIM.chest + DIM.shoulderY
+// Palms down on the mat beside the hips.
+const ON_MAT = hands({ p: [0.265, MAT + 0.034, 0.05], pole: [1, 0.3, 0], fingers: [0.05, -0.13, 0.99], palm: [0, 1, 0] })
 
 // ---- clips -----------------------------------------------------------------
-// Up toward the ears, back, down, and forward again. The arms hang from the shoulders and do not swing.
+// Forward, up toward the ears, back, and down. The arms hang from the shoulders and do not swing.
+const roll = (u: number): Pose => {
+  // The turn slows a little at the top and at the bottom, where the movement is easiest to read.
+  const a = 360 * (u + (0.4 * Math.sin(4 * Math.PI * u)) / (4 * Math.PI)), up = 14 + 18 * sin(a), back = -22 * cos(a)
+  return {
+    ...both('sh', [0, back, up]), ...both('arm', [0, 0, 7 - 0.88 * up]), ...both('fore', [-8 - 0.35 * Math.max(0, up), 0, 0]),
+    // The chest opens as the shoulders draw back; the breath goes out as they drop.
+    chest: [-0.14 * back, 0, 0], neck: [0.08 * back, 0, 0], breath: 0.5 + 0.5 * sin(a - 15),
+  }
+}
 const shoulderRoll: Clip = {
-  id: 'shoulder-roll', duration: 4.5, azimuth: 34, frame: STANDING, poster: 1.1,
-  base: { ...REST, ik: feet(0.11) },
-  keys: sample(0, 4.5, 28, (u) => {
-    const up = 13 + 15 * sin(360 * u), back = -20 * cos(360 * u)
-    return { ...both('sh', [0, back, up]), ...both('arm', [0, 0, 7 - up]), ...both('fore', [-8 - up * 0.5, 0, 0]), breath: 0.5 + 0.5 * sin(360 * u), chest: [-2 * sin(360 * u), 0, 0], neck: [1.5 * sin(360 * u), 0, 0] }
-  }),
+  id: 'shoulder-roll', duration: 5, azimuth: 30, poster: 1.3,
+  base: { ...REST, ik: STANCE },
+  keys: sample(0, 5, 40, roll),
 }
 
 const reach: Pose = {
-  pos: [-0.035, -0.004, 0], pelvis: [0, 0, -3], spine: [0, 0, -9], chest: [0, 0, -11], neck: [0, 0, -5],
-  armR: [0, 0, -172], foreR: [-14, 0, 0], shR: [0, 0, -12], armL: [0, 0, 30], breath: 0.6,
+  pos: [-0.035, -0.005, 0], pelvis: [0, 0, -3], spine: [0, 0, -9], chest: [0, 0, -11], neck: [0, 0, -5],
+  armR: [0, 0, -175], foreR: [-12, 0, 0], shR: [0, 0, -12], armL: [0, 0, 30], breath: 0.6,
 }
 const sideReach: Clip = {
-  id: 'side-reach', duration: 11, azimuth: 0, frame: TALL, poster: 2.6,
-  base: { ...REST, ik: feet(0.13) },
-  keys: alternate([{ t: 0, pose: {} }, { t: 0.5, pose: {} }, { t: 2.6, pose: reach }, { t: 4.4, pose: { ...reach, breath: 0.2 } }], 5.5),
+  id: 'side-reach', duration: 14, azimuth: 0, poster: 3,
+  base: { ...REST, ik: feet(0.13, 0, 6) },
+  keys: alternate([{ t: 0, pose: {} }, { t: 0.4, pose: {} }, { t: 2.9, pose: reach }, { t: 4.9, pose: { ...reach, breath: 0.2 } }, { t: 6.9, pose: {} }], 7),
 }
 
+// The hands rest on the hip bones and ride with them.
+const ON_HIPS = hands({ p: [0.187, 0.066, 0.002], space: 'pelvis', pole: [1, 0.1, -0.7], fingers: [-0.5, -0.35, 0.8], palm: [0.71, 0.4, 0.58] })
 const hipPose = (a: number): Pose => ({
-  pos: [0.065 * cos(a), -0.012, 0.055 * sin(a)],
-  pelvis: [-3 * sin(a), 0, 4 * cos(a)], spine: [-5 * sin(a), 0, 5 * cos(a)], chest: [-1 * sin(a), 0, 1 * cos(a)],
+  pos: [0.08 * cos(a), -0.022, 0.065 * sin(a)],
+  pelvis: [-3.5 * sin(a), 0, 4.5 * cos(a)], spine: [-5 * sin(a), 0, 6 * cos(a)], chest: [-1.5 * sin(a), 0, 1.5 * cos(a)],
 })
 const hipCircles: Clip = {
-  id: 'hip-circles', duration: 12, azimuth: 28, frame: STANDING, poster: 0,
-  base: {
-    ik: {
-      ...feet(0.15, 0, 6),
-      handL: { p: [0.178, 0.075, 0.03], space: 'pelvis', pole: [1, 0.1, -0.7] }, handR: { p: [-0.178, 0.075, 0.03], space: 'pelvis', pole: [-1, 0.1, -0.7] },
-    },
-    ...both('hand', [0, 0, -35]),
-  },
+  id: 'hip-circles', duration: 13, azimuth: 26, poster: 0,
+  base: { ik: { ...feet(0.15, 0, 8), ...ON_HIPS } },
   // Two circles one way, easing in and out, then two the other way.
-  keys: [...sample(0, 6, 40, (u) => hipPose(720 * smooth(u))), ...sample(6, 12, 40, (u) => hipPose(-720 * smooth(u)))],
+  keys: [...sample(0, 6.5, 44, (u) => hipPose(720 * smooth(u))), ...sample(6.5, 13, 44, (u) => hipPose(-720 * smooth(u)))],
 }
 
 const armsUp: Pose = { ...both('arm', [0, 0, 152]), ...both('fore', [-18, 0, 0]), ...both('sh', [0, 0, 8]), breath: 1, spine: [-2, 0, 0], chest: [-3, 0, 0], head: [-5, 0, 0] }
 const breathe: Clip = {
-  id: 'breathe', duration: 10, azimuth: 28, frame: TALL, poster: 4,
-  base: { ...REST, ik: feet(0.11), breath: 0 },
+  id: 'breathe', duration: 10, azimuth: 26, poster: 4,
+  base: { ...REST, ik: STANCE, breath: 0 },
   keys: [{ t: 0, pose: {} }, { t: 4, pose: armsUp }, { t: 4.8, pose: armsUp }, { t: 9.4, pose: {} }],
 }
 
-const kneeOut: Pose = { legL: [-SIT_HIP - 3, 0, 4], shinL: [6, 0, 0], footL: [-12, 0, 0] }
+// The thigh stays on the seat; only the knee straightens.
+const kneeOut: Pose = { shinL: [8, 0, 0], footL: [-10, 0, 0] }
 const kneeExtension: Clip = {
-  id: 'knee-extension', duration: 12, azimuth: 62, frame: SEATED_FRAME, floor: SEATED_FLOOR, poster: 2.5, props: [{ kind: 'chair' }],
+  id: 'knee-extension', duration: 14, azimuth: 60, poster: 3.2, props: [{ kind: 'chair' }],
   base: SEATED,
-  keys: alternate([{ t: 0, pose: {} }, { t: 1.6, pose: kneeOut }, { t: 3.6, pose: kneeOut }, { t: 5.6, pose: {} }], 6),
+  keys: alternate([{ t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 2.3, pose: kneeOut }, { t: 4.3, pose: kneeOut }, { t: 6.6, pose: {} }], 7),
 }
 
-// The foot turns about the ball of the foot, so the ankle rises and moves forward as the heel lifts.
-const BALL = 0.135
-const onToes = (pitch: number, x: number, z: number): Target => ({ p: [x, DIM.ankle * cos(pitch) + BALL * sin(pitch), z + BALL + DIM.ankle * sin(pitch) - BALL * cos(pitch)], pitch })
+// The foot turns about the toe joint, which stays where it is: the ankle rises and moves forward as the heel lifts.
+const onToes = (pitch: number, x: number, z = 0): Target => ({
+  p: [x, DIM.toe + (DIM.ankle - DIM.toe) * cos(pitch) + DIM.ball * sin(pitch), z + DIM.ball * (1 - cos(pitch)) + (DIM.ankle - DIM.toe) * sin(pitch)], pitch,
+})
+// Both heels up together. The body rises with the ankles and stays over the balls of the feet.
 const rise = (pitch: number): Pose => {
-  const l = onToes(pitch, 0.1, 0), up = l.p[1] - DIM.ankle
-  return {
-    pos: [0, up, l.p[2]],
-    ik: { footL: l, footR: mirrorTarget(l), handL: { p: [0.15, 0.965, 0.25], pole: [1, -0.6, -1] }, handR: { p: [-0.15, 0.965, 0.25], pole: [-1, -0.6, -1] } },
-  }
+  const foot = onToes(pitch, 0.1)
+  return { pos: [0, foot.p[1] - DIM.ankle - 0.001, foot.p[2] + 0.001 * pitch], ik: { footL: foot, footR: mirrorTarget(foot) } }
 }
+const HEELS_UP = 30
 const heelRaise: Clip = {
-  id: 'heel-raise', duration: 7.6, azimuth: 76, frame: { ...STANDING, z: 0.28 }, floor: 0.95, poster: 2, props: [{ kind: 'chair', z: 0.47 }],
-  base: { ...rise(0), spine: [3, 0, 0], ...both('hand', [-55, 0, 0]) },
-  keys: [{ t: 0, pose: {} }, { t: 0.6, pose: {} }, { t: 2, pose: rise(38) }, { t: 3.2, pose: rise(38) }, { t: 6.6, pose: {} }],
+  id: 'heel-raise', duration: 7.2, azimuth: 72, poster: 2.6, props: [{ kind: 'chair', z: 0.48 }],
+  // Both hands rest on top of the chair back and stay there.
+  base: { ...rise(0), ik: { ...rise(0).ik, ...hands({ p: [0.15, CHAIR_BACK + 0.043, 0.207], pole: [1, -0.6, -1], fingers: [0, -0.25, 0.97], palm: [0, 1, 0] }) } },
+  keys: [
+    { t: 0, pose: {} }, ...sample(0.5, 2.1, 10, (u) => rise(HEELS_UP * smooth(u))),
+    { t: 2.1, pose: rise(HEELS_UP), ease: 'linear' }, ...sample(3.3, 6.5, 16, (u) => rise(HEELS_UP * (1 - smooth(u)))), { t: 6.5, pose: {}, ease: 'linear' },
+  ],
 }
 
-const stride = (u: number) => {
-  const hip = 21 * sin(360 * u) + 3
-  const knee = 7 + 50 * Math.max(0, cos(360 * (u - 0.95))) ** 2
-  // How far the ankle hangs below the hip with this hip and knee angle.
-  return { hip, knee, drop: DIM.thigh * cos(hip) + DIM.shin * cos(hip - knee) }
+// Walking on the spot. Each foot peels off heel first, lifts, and comes back down toes first on the same place.
+const step = (phase: number, x: number): Target => {
+  const f = phase - Math.floor(phase)
+  if (f < 0.12) return onToes(26 * smooth(f / 0.12), x)
+  if (f < 0.5) {
+    const s = (f - 0.12) / 0.38, lift = sin(180 * s), t = onToes(26 - 12 * s, x)
+    return { p: [x, t.p[1] + 0.085 * lift, t.p[2] + 0.02 * lift], pitch: 26 - 12 * s + 8 * lift }
+  }
+  if (f < 0.62) return onToes(14 * (1 - smooth((f - 0.5) / 0.12)), x)
+  return onToes(0, x)
 }
 const walk: Clip = {
-  id: 'walk', duration: 2.2, azimuth: 62, frame: STANDING, poster: 0.55,
+  id: 'walk', duration: 2.4, azimuth: 58, poster: 0.72,
   base: {},
-  keys: sample(0, 2.2, 32, (u) => {
-    const l = stride(u), r = stride(u + 0.5), swing = sin(360 * u)
+  keys: sample(0, 2.4, 48, (u) => {
+    // `swing` is 1 when the left foot is highest, -1 when the right foot is.
+    const swing = sin(360 * (u - 0.06))
     return {
-      // The lower foot carries the body, so it stays on the floor.
-      pos: [0, Math.max(l.drop, r.drop) - DIM.thigh - DIM.shin, 0], pelvis: [2, -4 * swing, 0], spine: [1, 2 * swing, 0], chest: [0, 6 * swing, 0],
-      legL: [-l.hip, 0, 0], shinL: [l.knee, 0, 0], footL: [(l.hip - l.knee) * 0.85, 0, 0],
-      legR: [-r.hip, 0, 0], shinR: [r.knee, 0, 0], footR: [(r.hip - r.knee) * 0.85, 0, 0],
-      armL: [17 * swing - 2, 0, 7], foreL: [-16 + 10 * swing, 0, 0], armR: [-17 * swing - 2, 0, -7], foreR: [-16 - 10 * swing, 0, 0],
+      // The weight moves over the standing foot, and the body rides a little higher on it.
+      pos: [-0.02 * swing, -0.0065 + 0.003 * cos(720 * (u - 0.31)), 0.012], pelvis: [0, -3 * swing, -1.5 * swing], spine: [0, 0, 1.5 * swing], chest: [0, 5 * swing, 0],
+      ik: { footL: step(u, 0.095), footR: mirrorTarget(step(u + 0.5, 0.095)) },
+      armL: [14 * swing + 2, 0, 7], foreL: [-20 + 8 * swing, 0, 0], armR: [-14 * swing + 2, 0, -7], foreR: [-20 - 8 * swing, 0, 0],
     }
   }),
 }
 
-const FOOT_Z = 0.4
-const sitFeet = feet(0.12, FOOT_Z, 5, [0, 0.4, 1])
+// The feet stay planted a little behind the knees, ready to take the weight.
+const FOOT_Z = 0.4, sitFeet = feet(0.125, FOOT_Z, 5, [0.1, 0.4, 1])
+const atSides = (z: number): NonNullable<Pose['ik']> => hands({ p: [0.25, 0.862, z + 0.035], pole: [0.5, -0.3, -1], fingers: [0, -1, 0.06], palm: [1, 0, 0] })
+const onKnees = hands({ p: [0.128, 0.598, 0.275], pole: [1, -0.2, -1], fingers: [-0.06, -0.2, 0.98], palm: [0, 1, 0] })
+const hover: Pose = { pos: [0, SIT_Y + 0.11, 0.17], pelvis: [40, 0, 0], spine: [8, 0, 0], neck: [-24, 0, 0], ik: hands({ p: [0.19, 0.66, 0.5], pole: [0.45, -0.5, -1], fingers: [0, -0.75, 0.66], palm: [1, 0, 0] }) }
+const upright: Pose = { pos: [0, -0.001, FOOT_Z - 0.01], ik: atSides(FOOT_Z - 0.01) }
 const sitToStand: Clip = {
-  id: 'sit-to-stand', duration: 9, azimuth: 62, frame: { y: 0.82, h: 2.16, w: 2.1, z: 0.2 }, floor: SEATED_FLOOR, poster: 3.6, props: [{ kind: 'chair' }],
-  base: { pos: [0, SIT_Y, 0], ik: sitFeet, ...both('arm', [3, 0, -8]), ...both('fore', [-70, 0, 0]) },
+  id: 'sit-to-stand', duration: 10, azimuth: 60, poster: 4.4, props: [{ kind: 'chair' }],
+  base: { pos: [0, SIT_Y, 0], ik: { ...sitFeet, ...ON_THIGHS } },
   keys: [
-    { t: 0, pose: {} }, { t: 0.8, pose: {} },
-    { t: 1.9, pose: { pelvis: [24, 0, 0], spine: [10, 0, 0], neck: [-14, 0, 0], ...both('arm', [-58, 0, 6]), ...both('fore', [-30, 0, 0]) }, ease: 'in' },
-    { t: 2.7, pose: { pos: [0, SIT_Y + 0.17, 0.2], pelvis: [30, 0, 0], spine: [10, 0, 0], neck: [-18, 0, 0], ...both('arm', [-66, 0, 6]), ...both('fore', [-24, 0, 0]) }, ease: 'linear' },
-    { t: 3.7, pose: { pos: [0, 0, FOOT_Z - 0.02], ...REST }, ease: 'out' },
-    { t: 5, pose: { pos: [0, 0, FOOT_Z - 0.02], ...REST } },
-    { t: 6.2, pose: { pos: [0, SIT_Y + 0.2, 0.2], pelvis: [32, 0, 0], spine: [10, 0, 0], neck: [-18, 0, 0], ...both('arm', [-66, 0, 6]), ...both('fore', [-24, 0, 0]) }, ease: 'in' },
-    { t: 7.4, pose: { pelvis: [22, 0, 0], spine: [8, 0, 0], neck: [-12, 0, 0], ...both('arm', [-50, 0, 6]), ...both('fore', [-36, 0, 0]) }, ease: 'out' },
-    { t: 8.4, pose: {} },
+    { t: 0, pose: {} }, { t: 0.6, pose: {} },
+    // Nose over toes, then the hips leave the seat.
+    { t: 1.9, pose: { pelvis: [30, 0, 0], spine: [8, 0, 0], neck: [-18, 0, 0], ik: onKnees } },
+    { t: 2.7, pose: hover, ease: 'in' },
+    { t: 4.3, pose: upright, ease: 'out' }, { t: 5.6, pose: upright },
+    // Hips back and down, touching the seat before the weight goes onto it.
+    { t: 7.2, pose: hover, ease: 'in' },
+    { t: 8.1, pose: { pelvis: [28, 0, 0], spine: [8, 0, 0], neck: [-16, 0, 0], ik: onKnees }, ease: 'out' },
+    { t: 9.3, pose: {} },
   ],
 }
 
-// The body stays in one line and tips forward about the ankles.
-const WALL = 0.56, WALL_FRAME = { y: 0.86, h: 2.2, w: 2.1, z: 0.15 }
-const lean = (deg: number): Pose => {
+// Both hands flat on a wall an arm's length away. The body stays in one line and tips forward about the ankles.
+const WALL_Z = 0.65
+const onWall = (y: number, x = 0.22): NonNullable<Pose['ik']> => hands({ p: [x, y, WALL_Z - 0.034], pole: [0.75, -1, -0.25], fingers: [-0.1, 1, 0.13], palm: [0, 0, 1] })
+const lean = (by: number): Pose => {
   const r = DIM.pelvisY - DIM.ankle
-  return { pos: [0, r * (cos(deg) - 1), r * sin(deg)], pelvis: [deg, 0, 0], neck: [-deg * 0.6, 0, 0] }
+  return { pos: [0, r * (cos(by) - 1) - 0.001, r * sin(by)], pelvis: [by, 0, 0], neck: [-by * 0.55, 0, 0] }
 }
-const onWall = (y: number): Pose['ik'] => ({ handL: { p: [0.2, y, WALL - 0.04], pole: [0.8, -1, -0.2] }, handR: { p: [-0.2, y, WALL - 0.04], pole: [-0.8, -1, -0.2] } })
 const wallPushup: Clip = {
-  id: 'wall-pushup', duration: 6.5, azimuth: 104, frame: WALL_FRAME, floor: 0.98, poster: 2.6, props: [{ kind: 'wall', z: WALL }],
-  base: { ...lean(4), ik: { ...feet(0.11), ...onWall(1.3) }, ...both('hand', [-78, 0, 0]) },
-  keys: [{ t: 0, pose: {} }, { t: 0.5, pose: {} }, { t: 2.8, pose: lean(15.5) }, { t: 3.4, pose: lean(15.5) }, { t: 5.6, pose: {} }],
+  id: 'wall-pushup', duration: 6.6, azimuth: 104, poster: 2.9, props: [{ kind: 'wall', z: WALL_Z }],
+  base: { ...lean(5), ik: { ...feet(0.11), ...onWall(1.3) } },
+  keys: [{ t: 0, pose: {} }, { t: 0.5, pose: {} }, { t: 2.8, pose: { ...lean(14), breath: 0.6 } }, { t: 3.3, pose: { ...lean(14), breath: 0.6 } }, { t: 5.6, pose: {} }],
 }
 
-const lifted: Pose = { legL: [-SIT_HIP - 5, 0, 4], shinL: [48, 0, 0] }
-const circle = (u: number): Pose => ({ ...lifted, footL: [8 + 20 * sin(360 * u), 17 * cos(360 * u), 0] })
+// The thigh stays on the seat; the knee straightens enough to lift the foot, and the ankle draws a slow circle.
+const circle = (u: number): Pose => ({ shinL: [50, 0, 0], footL: [8 + 20 * sin(360 * u), 17 * cos(360 * u), 0] })
 const ankleCircles: Clip = {
-  id: 'ankle-circles', duration: 12, azimuth: 50, frame: SEATED_FRAME, floor: SEATED_FLOOR, poster: 2, props: [{ kind: 'chair' }],
+  id: 'ankle-circles', duration: 15, azimuth: 50, poster: 3, props: [{ kind: 'chair' }],
   base: SEATED,
-  keys: alternate([{ t: 0, pose: {} }, { t: 1.1, pose: circle(0) }, ...sample(1.1, 4.9, 24, (u) => circle(u * 2)).slice(1), { t: 4.9, pose: circle(0), ease: 'linear' }], 6),
+  keys: alternate([{ t: 0, pose: {} }, { t: 1.3, pose: circle(0) }, ...sample(1.3, 6.3, 30, (u) => circle(u * 2)).slice(1), { t: 6.3, pose: circle(0), ease: 'linear' }, { t: 7.3, pose: {} }], 7.5),
 }
 
 const squatFeet = feet(0.17, 0, 12, [0.3, 0, 1])
-const sitBack: Pose = { pos: [0, -0.25, -0.15], pelvis: [27, 0, 0], spine: [7, 0, 0], neck: [-22, 0, 0], breath: 0.7 }
+const sitBack: Pose = { pos: [0, -0.25, -0.16], pelvis: [27, 0, 0], spine: [7, 0, 0], neck: [-22, 0, 0], breath: 0.7 }
+const armsForward: Pose = { ...both('arm', [-118, 0, 4]), ...both('fore', [-10, 0, 0]) }
 const squat: Clip = {
-  id: 'squat', duration: 6.5, azimuth: 50, frame: STANDING, poster: 2.8, props: [],
-  base: { ...REST, ik: squatFeet },
-  keys: [
-    { t: 0, pose: {} }, { t: 0.5, pose: {} },
-    { t: 2.8, pose: { ...sitBack, ...both('arm', [-118, 0, 4]), ...both('fore', [-10, 0, 0]) } },
-    { t: 3.4, pose: { ...sitBack, ...both('arm', [-118, 0, 4]), ...both('fore', [-10, 0, 0]) } },
-    { t: 5.6, pose: {} },
-  ],
+  id: 'squat', duration: 6.6, azimuth: 50, poster: 3,
+  base: { ...REST, pos: [0, -0.006, 0], ik: squatFeet },
+  keys: [{ t: 0, pose: {} }, { t: 0.5, pose: {} }, { t: 2.9, pose: { ...sitBack, ...armsForward } }, { t: 3.5, pose: { ...sitBack, ...armsForward } }, { t: 5.8, pose: {} }],
 }
 const carry: Pose = { ...both('arm', [0, 0, 11]), ...both('fore', [-6, 0, 0]) }
 const squatDumbbell: Clip = {
-  id: 'squat-dumbbell', duration: 6.5, azimuth: 50, frame: STANDING, poster: 2.8, props: [{ kind: 'dumbbells' }],
-  base: { ...carry, ik: squatFeet },
+  id: 'squat-dumbbell', duration: 6.6, azimuth: 50, poster: 3, props: [{ kind: 'dumbbells' }],
+  base: { ...carry, pos: [0, -0.006, 0], ik: squatFeet },
+  keys: [{ t: 0, pose: {} }, { t: 0.5, pose: {} }, { t: 2.9, pose: { ...sitBack, ...both('arm', [-34, 0, 17]) } }, { t: 3.5, pose: { ...sitBack, ...both('arm', [-34, 0, 17]) } }, { t: 5.8, pose: {} }],
+}
+
+// As the hips lift, the back peels off the mat and the weight rolls onto the shoulders, which settle lower.
+const shoulderLine = (tip: number) => MAT + Math.max(0.07, 0.058 + (DIM.neckY - DIM.shoulderY) * sin(tip), Math.hypot(RIBS[1] * sin(tip), RIBS[2] * cos(tip)) - (DIM.shoulderY - 0.062) * sin(tip))
+const HEELS = 0.47, TRUNK_TO_KNEE = TORSO + DIM.hipDrop + DIM.thigh
+// The lift at which the knees, held up by the shins, lie on the line from the shoulders through the hips.
+const kneeToAnkle = (tip: number) => Math.hypot(TRUNK_TO_KNEE * cos(tip) - TORSO - HEELS, shoulderLine(tip) + TRUNK_TO_KNEE * sin(tip) - MAT - DIM.ankle)
+let BRIDGE = 15
+while (kneeToAnkle(BRIDGE) < DIM.shin && BRIDGE < 40) BRIDGE += 0.05
+const lifted = (tip: number): Pose => {
+  const y = shoulderLine(tip), neckY = y - (DIM.neckY - DIM.shoulderY) * sin(tip)
+  // The chin tucks as the chest rises, so the back of the head stays on the mat.
+  const nod = tip + deg(Math.asin((MAT + 0.093 - neckY) / 0.18))
+  return { pos: [0, y + TORSO * sin(tip) - DIM.pelvisY, TORSO * (cos(tip) - 1)], pelvis: [-90 - tip, 0, 0], neck: [nod, 0, 0] }
+}
+const bridge: Clip = {
+  id: 'bridge', duration: 8.6, azimuth: 80, poster: 3.6, props: [{ kind: 'mat' }],
+  base: { ...lifted(0), ik: { ...feet(0.11, HEELS, 0, [0, 1, 0.2], MAT + DIM.ankle), ...ON_MAT } },
   keys: [
-    { t: 0, pose: {} }, { t: 0.5, pose: {} },
-    { t: 2.8, pose: { ...sitBack, ...both('arm', [-34, 0, 15]) } }, { t: 3.4, pose: { ...sitBack, ...both('arm', [-34, 0, 15]) } },
-    { t: 5.6, pose: {} },
+    { t: 0, pose: {} }, ...sample(0.6, 2.8, 14, (u) => lifted(BRIDGE * smooth(u))),
+    { t: 2.8, pose: lifted(BRIDGE), ease: 'linear' }, ...sample(4.8, 7.8, 18, (u) => lifted(BRIDGE * (1 - smooth(u)))), { t: 7.8, pose: {}, ease: 'linear' },
   ],
 }
 
-// The shoulders stay on the mat while the hips lift: the trunk turns about the shoulder line.
-const lifting = (deg: number): Pose => ({
-  pos: [0, LIE_Y + TORSO * sin(deg), -TORSO * (1 - cos(deg))], pelvis: [-90 - deg, 0, 0], neck: [deg * 0.9, 0, 0],
-  ...both('arm', [9 + deg, 0, 16]),
+// One leg steps back and takes the stretch: knee straight, heel down, hips pressing toward the wall.
+const NEAR = 0.2, BACK = -0.36
+const braced = onWall(1.28, 0.2)
+const mixed = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]
+// The back foot lands on its toes; the heel comes down as the hips settle back and then press in.
+const settle = (u: number): Pose => ({
+  pos: mixed([0, -0.045, 0.06], [0, -0.081, 0.008], u), pelvis: [10 + 6 * u, 0, 0], neck: [-5 - 4 * u, 0, 0],
+  ik: { footR: mirrorTarget(onToes(32 * (1 - u), 0.1, BACK)) },
 })
-// With the feet this far from the hips, a 24 degree lift puts shoulders, hips and knees in one straight line.
-const bridge: Clip = {
-  id: 'bridge', duration: 8, azimuth: 82, frame: BRIDGE_FRAME, floor: 0, poster: 3.2, props: [{ kind: 'mat' }],
-  base: { ...lifting(0), ...both('fore', [-4, 0, 0]), ik: feet(0.11, 0.44, 0, [0, 1, 0.15]) },
-  keys: [{ t: 0, pose: {} }, { t: 0.6, pose: {} }, { t: 2.6, pose: lifting(24) }, { t: 4.8, pose: lifting(24) }, { t: 7.4, pose: {} }],
-}
-
-const stepBack: Pose = {
-  pos: [0, -0.052, 0.04], pelvis: [7, 0, 0], spine: [3, 0, 0], neck: [-6, 0, 0],
-  ik: { footL: { p: [0.1, DIM.ankle, 0.12] }, footR: { p: [-0.1, DIM.ankle, -0.275] }, ...onWall(1.28) },
-}
+const midStep: Pose = { pos: [0.02, -0.02, NEAR - 0.05], pelvis: [6, 0, 0], neck: [-3, 0, 0], ik: { footR: { p: [-0.1, DIM.ankle + 0.07, -0.06], pitch: 18 } } }
 const calfStretch: Clip = {
-  id: 'calf-stretch', duration: 12, azimuth: 104, frame: WALL_FRAME, floor: 0.98, poster: 3, props: [{ kind: 'wall', z: WALL }],
-  base: { pos: [0, 0, 0.03], pelvis: [2, 0, 0], ik: { ...feet(0.1, 0.02), ...onWall(1.28) }, ...both('hand', [-78, 0, 0]) },
+  id: 'calf-stretch', duration: 15, azimuth: 104, poster: 4, props: [{ kind: 'wall', z: WALL_Z }],
+  base: { pos: [0, -0.004, NEAR - 0.01], pelvis: [3, 0, 0], ik: { ...feet(0.1, NEAR), ...braced } },
   keys: alternate([
-    { t: 0, pose: {} }, { t: 0.4, pose: {} },
-    { t: 1.2, pose: { pos: [0.015, -0.02, 0.04], pelvis: [4, 0, 0], ik: { footL: { p: [0.1, DIM.ankle, 0.07] }, footR: { p: [-0.1, DIM.ankle + 0.05, -0.12], pitch: 14 }, ...onWall(1.28) } }, ease: 'in' },
-    { t: 2.2, pose: stepBack, ease: 'out' }, { t: 4.6, pose: stepBack },
-    { t: 5.3, pose: { pos: [0.015, -0.02, 0.04], pelvis: [4, 0, 0], ik: { footL: { p: [0.1, DIM.ankle, 0.07] }, footR: { p: [-0.1, DIM.ankle + 0.05, -0.12], pitch: 14 }, ...onWall(1.28) } }, ease: 'in' },
-    { t: 5.9, pose: {}, ease: 'out' },
-  ], 6),
+    { t: 0, pose: {} }, { t: 0.4, pose: {} }, { t: 1.1, pose: midStep, ease: 'in' },
+    { t: 1.8, pose: settle(0), ease: 'out' }, ...sample(1.8, 2.9, 6, (u) => settle(smooth(u))).slice(1),
+    { t: 2.9, pose: settle(1), ease: 'linear' }, ...sample(5.5, 6.4, 5, (u) => settle(1 - smooth(u))),
+    { t: 6.4, pose: settle(0), ease: 'linear' }, { t: 6.9, pose: midStep, ease: 'in' }, { t: 7.4, pose: {}, ease: 'out' },
+  ], 7.5),
 }
 
 const tilt: Pose = { neck: [0, 0, -15], head: [0, 0, -17], shR: [0, 0, 4] }
 const neckStretch: Clip = {
-  id: 'neck-stretch', duration: 12, azimuth: 0, frame: SEATED_FRAME, floor: SEATED_FLOOR, poster: 2.4, props: [{ kind: 'chair' }],
+  id: 'neck-stretch', duration: 12, azimuth: 0, poster: 2.6, props: [{ kind: 'chair' }],
   base: SEATED,
   keys: alternate([{ t: 0, pose: {} }, { t: 0.4, pose: {} }, { t: 2.2, pose: tilt }, { t: 4.6, pose: tilt }, { t: 5.8, pose: {} }], 6),
 }
 
 const overhead: Pose = { ...both('arm', [-172, 0, 6]), ...both('fore', [-8, 0, 0]), ...both('sh', [0, 0, 10]), chest: [-3, 0, 0], head: [-6, 0, 0], breath: 1 }
 const overheadReach: Clip = {
-  id: 'overhead-reach', duration: 9, azimuth: 40, frame: TALL, poster: 3.4, props: [],
-  base: { ...REST, ik: feet(0.11), breath: 0 },
+  id: 'overhead-reach', duration: 9, azimuth: 40, poster: 3.6,
+  base: { ...REST, ik: STANCE, breath: 0 },
   keys: [{ t: 0, pose: {} }, { t: 0.4, pose: {} }, { t: 3.4, pose: overhead }, { t: 5.4, pose: overhead }, { t: 8.6, pose: {} }],
 }
 
-const floorHands: NonNullable<Pose['ik']> = { handL: { p: [0.28, -0.06, -0.075], space: 'pelvis', pole: [1, 0.4, 0] }, handR: { p: [-0.28, -0.06, -0.075], space: 'pelvis', pole: [-1, 0.4, 0] } }
+// The straight leg rests on the mat; the other knee is drawn in and held just below the kneecap.
 const hug: Pose = {
-  legL: [-134, 0, 3], shinL: [138, 0, 0], footL: [10, 0, 0], pelvis: [-93, 0, 0], neck: [3, 0, 0],
-  ik: { handL: { p: [0.16, 0.25, 0.35], space: 'pelvis', pole: [1, 0.3, 0.3] }, handR: { p: [0.04, 0.25, 0.35], space: 'pelvis', pole: [-1, 0.3, 0.3] } },
+  pos: [0, LIE - DIM.pelvisY + 0.006, 0], pelvis: [-94, 0, 0], spine: [4, 0, 0], legR: [6.2, 0, -2], legL: [-125, 0, -5], shinL: [128, 0, 0], footL: [6, 0, 0], ...both('sh', [0, -20, 0]),
+  ik: {
+    handL: { p: [0.124, 0.534, -0.233], pole: [1, -0.2, 0.4], fingers: [-0.2, -0.12, 0.97], palm: [0.6, 0.8, 0] },
+    handR: { p: [0, 0.534, -0.233], pole: [-1, -0.2, 0.4], fingers: [0.2, -0.12, 0.97], palm: [-0.6, 0.8, 0] },
+  },
+}
+// The knee arrives first; then the hands close on the shin from either side.
+const apart: Pose = {
+  ...hug,
+  ik: {
+    handL: { p: [0.2, 0.576, -0.215], pole: [1, -0.2, 0.4], fingers: [-0.2, -0.12, 0.97], palm: [0.6, 0.8, 0] },
+    handR: { p: [-0.085, 0.576, -0.215], pole: [-1, -0.2, 0.4], fingers: [0.2, -0.12, 0.97], palm: [-0.6, 0.8, 0] },
+  },
+}
+// On the way, the hands lift clear of the hips.
+const reaching: Pose = {
+  pos: [0, LIE - DIM.pelvisY + 0.003, 0], pelvis: [-92, 0, 0], spine: [2, 0, 0], legR: [4.2, 0, -2], legL: [-66, 0, -2], shinL: [98, 0, 0], footL: [10, 0, 0], ...both('sh', [0, -10, 0]),
+  ik: {
+    handL: { p: [0.29, 0.36, -0.1], pole: [1, 0, 0.4], fingers: [-0.2, 0.1, 0.97], palm: [0.3, 0.95, 0] },
+    handR: { p: [-0.24, 0.38, -0.1], pole: [-1, 0, 0.4], fingers: [0.2, 0.1, 0.97], palm: [-0.3, 0.95, 0] },
+  },
 }
 const kneeToChest: Clip = {
-  id: 'knee-to-chest', duration: 13, azimuth: 70, frame: LYING_FRAME, floor: 0, poster: 3, props: [{ kind: 'mat' }],
-  base: { pos: [0, LIE_Y, 0], pelvis: [-90, 0, 0], ...both('leg', [4, 0, 3]), ...both('foot', [14, 0, 0]), ik: floorHands },
-  keys: alternate([{ t: 0, pose: {} }, { t: 0.4, pose: {} }, { t: 2.6, pose: hug }, { t: 5, pose: hug }, { t: 6.3, pose: {} }], 6.5),
+  id: 'knee-to-chest', duration: 17, azimuth: 70, poster: 3.8, props: [{ kind: 'mat' }],
+  base: { pos: [0, LIE - DIM.pelvisY, 0], pelvis: [-90, 0, 0], neck: [-4, 0, 0], ...both('leg', [2.2, 0, 2]), ...both('foot', [16, 0, 0]), ik: ON_MAT },
+  keys: alternate([
+    { t: 0, pose: {} }, { t: 0.4, pose: {} }, { t: 1.7, pose: reaching, ease: 'in' }, { t: 2.8, pose: apart, ease: 'out' }, { t: 3.3, pose: hug },
+    { t: 5.8, pose: hug }, { t: 6.2, pose: apart }, { t: 7.1, pose: reaching, ease: 'in' }, { t: 8.3, pose: {}, ease: 'out' },
+  ], 8.5),
 }
 
 const stand: Clip = {
-  id: 'stand', duration: 7, azimuth: 28, frame: STANDING, poster: 0, props: [],
-  base: { ...REST, ik: feet(0.11), breath: 0 },
+  id: 'stand', duration: 7, azimuth: 28, poster: 0,
+  base: { ...REST, ik: STANCE, breath: 0 },
   keys: [{ t: 0, pose: {} }, { t: 3, pose: { breath: 1, chest: [-2, 0, 0], ...both('sh', [0, 0, 3]) } }, { t: 3.5, pose: { breath: 1, chest: [-2, 0, 0], ...both('sh', [0, 0, 3]) } }, { t: 6.8, pose: {} }],
 }
 

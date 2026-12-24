@@ -1,16 +1,19 @@
 /** The mannequin: a joint hierarchy with simple rounded shapes hung on it. About 7.5 heads tall. */
 import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, type BufferGeometry, type Material } from 'three'
 
-/** Body measurements in metres. The figure stands on y = 0 and faces +z; its left side is +x. */
+/**
+ * Body measurements in metres. The figure stands on y = 0 and faces +z; its left side is +x.
+ * `ball` is how far the ball of the foot lies in front of the ankle, `toe` how high the toe joint sits off the floor.
+ */
 export const DIM = {
-  ankle: 0.075, shin: 0.415, thigh: 0.43, hipX: 0.095, hipDrop: 0.04, pelvisY: 0.96,
+  ankle: 0.075, ball: 0.135, toe: 0.02, shin: 0.415, thigh: 0.43, hipX: 0.095, hipDrop: 0.04, pelvisY: 0.96,
   spine: 0.09, chest: 0.15, shoulderY: 0.19, shoulderX: 0.185, clavicle: 0.03, upper: 0.28, fore: 0.25, neckY: 0.24, head: 0.075,
 } as const
 
 /** Half-widths of the ribcage at rest: across, up and front to back. */
 export const RIBS = [0.15, 0.178, 0.104] as const
 
-export const JOINTS = ['pelvis', 'spine', 'chest', 'neck', 'head', 'shL', 'shR', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'shinL', 'shinR', 'footL', 'footR'] as const
+export const JOINTS = ['pelvis', 'spine', 'chest', 'neck', 'head', 'shL', 'shR', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'shinL', 'shinR', 'footL', 'footR', 'toeL', 'toeR'] as const
 export type Joint = (typeof JOINTS)[number]
 
 export interface Rig {
@@ -82,10 +85,13 @@ export function buildRig(): Rig {
     blob(shin, 0.061, 0.061, 0.061, 0, 0, joint)
     tube(shin, 0.056, 0.04, DIM.shin)
     blob(foot, 0.044, 0.044, 0.044, 0, 0, joint)
-    // Heel to toe: a flattened ellipsoid whose underside sits on the floor.
-    blob(foot, 0.052, 0.038, 0.13, -DIM.ankle + 0.038, 0.066)
+    // Heel to the ball of the foot, with its underside on the floor. The toes have their own joint, so
+    // they stay flat on the floor when the heel lifts.
+    blob(foot, 0.05, 0.036, 0.102, -DIM.ankle + 0.036, 0.04)
+    const toe = node(foot, 0, DIM.toe - DIM.ankle, DIM.ball)
+    blob(toe, 0.05, 0.022, 0.05, 0.022 - DIM.toe, 0.022)
 
-    Object.assign(joints, { [`sh${side}`]: sh, [`arm${side}`]: arm, [`fore${side}`]: fore, [`hand${side}`]: hand, [`leg${side}`]: leg, [`shin${side}`]: shin, [`foot${side}`]: foot })
+    Object.assign(joints, { [`sh${side}`]: sh, [`arm${side}`]: arm, [`fore${side}`]: fore, [`hand${side}`]: hand, [`leg${side}`]: leg, [`shin${side}`]: shin, [`foot${side}`]: foot, [`toe${side}`]: toe })
   }
   return { root, joints, ribs, dispose: () => owned.forEach((o) => o.dispose()) }
 }

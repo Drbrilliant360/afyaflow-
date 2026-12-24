@@ -1,6 +1,6 @@
 /** The canvas and its view controls. Loaded only when a page shows the guide; see ExerciseGuide. */
-import { useEffect, useRef, useState } from 'react'
-import { Pause, Play, Rotate3d, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Pause, Play, Rotate3d, RotateCcw, Square } from 'lucide-react'
 import { useStore } from '../store'
 import { pick, useT } from '../lib/i18n'
 import { Button, cn, IconButton } from '../ui'
@@ -41,8 +41,8 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
     let s: GuideStage
     try { s = new GuideStage(canvas, state.current.clip, () => state.current.reduced) } catch { canvas.remove(); onFail(); return }
     stage.current = s
-    // For automated checks: lets a test read and set the clip time.
-    ;(canvas as HTMLCanvasElement & { __guide?: GuideStage }).__guide = s
+    // In development only: lets an automated check read the clip clock and the camera.
+    if (import.meta.env.DEV) (canvas as HTMLCanvasElement & { __guide?: GuideStage }).__guide = s
     if (state.current.moving) s.play(); else s.setTime(s.poster)
     setView(viewAt(s.heading))
 
@@ -68,10 +68,13 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
     setView(viewAt(s.heading))
   }, [clip, restart])
   useEffect(() => { const s = stage.current; if (!s) return; if (moving) s.play(); else s.pause() }, [moving])
+  // With reduced motion, a movement that was stopped goes back to its key pose.
+  useEffect(() => { const s = stage.current; if (s && reduced && !allowed) s.setTime(s.poster) }, [reduced, allowed])
   useEffect(() => { if (stage.current) stage.current.tempo = slow ? 0.6 : 1; onTempo?.(slow ? 0.6 : 1) }, [slow]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const face = (deg: number) => { const s = stage.current; if (!s) return; s.turnTo(deg); setView(viewAt(s.heading)) }
-  const spin = (deg: number) => { const s = stage.current; if (!s) return; s.turnBy(deg); setView(viewAt(s.heading)) }
+  // A click eases the camera round. A key press cuts straight to the new view: `detail` is 0 for a click made from the keyboard.
+  const face = (deg: number, e: MouseEvent) => { const s = stage.current; if (!s) return; s.turnTo(deg, e.detail === 0); setView(viewAt(s.heading)) }
+  const spin = (deg: number, e: MouseEvent) => { const s = stage.current; if (!s) return; s.turnBy(deg, e.detail === 0); setView(viewAt(s.heading)) }
   const again = () => { stage.current?.setTime(0); if (playing === undefined) setSelf(true) }
   const viewName = {
     front: t('Front', 'Mbele'), side: t('Side', 'Pembeni'), back: t('Back', 'Nyuma'),
@@ -82,8 +85,8 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
   const wide = playing !== undefined
   const rotate = (label: string, deg: number) => (
     <>
-      <IconButton icon={Rotate3d} label={label} onClick={() => spin(deg)} className={cn('!border-outline', wide && 'sm:hidden', deg < 0 && '[&>svg]:-scale-x-100')} />
-      {wide && <Button variant="secondary" size="sm" icon={Rotate3d} onClick={() => spin(deg)} className={cn('hidden sm:inline-flex', deg < 0 && '[&>svg]:-scale-x-100')}>{label}</Button>}
+      <IconButton icon={Rotate3d} label={label} onClick={(e) => spin(deg, e)} className={cn('!border-outline', wide && 'sm:hidden', deg < 0 && '[&>svg]:-scale-x-100')} />
+      {wide && <Button variant="secondary" size="sm" icon={Rotate3d} onClick={(e) => spin(deg, e)} className={cn('hidden sm:inline-flex', deg < 0 && '[&>svg]:-scale-x-100')}>{label}</Button>}
     </>
   )
 
@@ -98,8 +101,8 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
         {children}
       </div>
       <div role="group" aria-label={t('Guide view and speed', 'Mwonekano na kasi ya mwongozo')} className="flex flex-wrap items-center gap-step-2">
-        <Button variant="secondary" size="sm" aria-pressed={view === 'front'} className={pressed(view === 'front')} onClick={() => face(0)}>{t('Front', 'Mbele')}</Button>
-        <Button variant="secondary" size="sm" aria-pressed={view === 'side'} className={pressed(view === 'side')} onClick={() => face(90)}>{t('Side', 'Pembeni')}</Button>
+        <Button variant="secondary" size="sm" aria-pressed={view === 'front'} className={pressed(view === 'front')} onClick={(e) => face(0, e)}>{t('Front', 'Mbele')}</Button>
+        <Button variant="secondary" size="sm" aria-pressed={view === 'side'} className={pressed(view === 'side')} onClick={(e) => face(90, e)}>{t('Side', 'Pembeni')}</Button>
         {rotate(t('Rotate left', 'Zungusha kushoto'), 30)}
         {rotate(t('Rotate right', 'Zungusha kulia'), -30)}
         <Button variant="secondary" size="sm" aria-pressed={slow} className={pressed(slow)} onClick={() => setSlow(!slow)}>{t('Slower', 'Polepole')}</Button>
@@ -107,6 +110,8 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
         {playing === undefined && (!reduced || allowed) && (
           <Button variant="secondary" size="sm" icon={self ? Pause : Play} onClick={() => setSelf(!self)}>{self ? t('Pause', 'Sitisha') : t('Play', 'Cheza')}</Button>
         )}
+        {/* With reduced motion the movement was asked for, so it can be sent back to the still pose. */}
+        {reduced && allowed && <Button variant="secondary" size="sm" icon={Square} onClick={() => setAllowed(false)}>{t('Stop movement', 'Simamisha mwendo')}</Button>}
         <p className="sr-only" aria-live="polite">{t('View', 'Mwonekano')}: {viewName}. {slow ? t('Slower speed', 'Kasi ya polepole') : t('Normal speed', 'Kasi ya kawaida')}.</p>
       </div>
     </div>

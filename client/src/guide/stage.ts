@@ -3,19 +3,33 @@
  * Clip time and camera moves run on separate clocks: turning the view never changes the movement.
  */
 import {
-  BoxGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PerspectiveCamera, Scene, PlaneGeometry, ShadowMaterial, SRGBColorSpace, Vector3, VSMShadowMap, WebGLRenderer, type Material, type Object3D,
+  Box3, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  PerspectiveCamera, Scene, ShadowMaterial, SRGBColorSpace, Vector3, VSMShadowMap, WebGLRenderer, type Material, type Object3D,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { ClipId } from './catalog'
-import { CLIPS, type Clip, type PropKind } from './clips'
+import { CHAIR_BACK, CLIPS, MAT, SEAT, type Clip, type PropKind } from './clips'
 import { applyPose, compile, type Compiled } from './pose'
-import { buildRig, type Rig } from './rig'
+import { buildRig, type Joint, type Rig } from './rig'
 
 const FOV = 27, ELEVATION = 11, TURN_MS = 300
+/** The round platform is never smaller than this, in metres. */
+const PLATFORM = 0.85
+/** Clear space kept round the picture, as a share of the canvas: above, below and at each side. */
+const MARGIN = { top: 0.06, bottom: 0.05, side: 0.04 }
+const WALL = { width: 1.1, height: 1.98, depth: 0.08 }, WALL_COLOR = 0xe6e4df, WALL_EDGE = 0x9da3a3
+type Solid = Exclude<PropKind, 'dumbbells'>
+const PROP_Z: Record<Solid, number> = { chair: 0.07, wall: 0.56, mat: 0.07 }
+// The parts of the body that reach furthest, each with the room its shape takes round the joint.
+const REACH: [Joint, number][] = [['head', 0.24], ['handL', 0.15], ['handR', 0.15], ['foreL', 0.06], ['foreR', 0.06], ['shinL', 0.08], ['shinR', 0.08], ['toeL', 0.1], ['toeR', 0.1], ['footL', 0.08], ['footR', 0.08], ['pelvis', 0.2], ['chest', 0.2]]
+
 const compiled = new Map<ClipId, Compiled>()
 const clipData = (id: ClipId) => { let c = compiled.get(id); if (!c) compiled.set(id, (c = compile(CLIPS[id]))); return c }
 const easeOut = (u: number) => 1 - (1 - u) ** 3
+const v = new Vector3()
+
+/** What the camera has to keep in view: a drum round the whole movement and its props, and the platform under it. */
+interface Extent { z: number; radius: number; top: number; platform: number }
 
 export class GuideStage {
   /** Seconds into the current loop. */
@@ -31,12 +45,14 @@ export class GuideStage {
   private rig: Rig
   private props = new Group()
   private made: { dispose: () => void }[] = []
-  private propSet: Partial<Record<Exclude<PropKind, 'dumbbells'>, Object3D>> = {}
-  private wall: Object3D | null = null
-  private wallMaterial: MeshStandardMaterial | null = null
-  private floor!: Mesh
+  private propSet: Partial<Record<Solid, Object3D>> = {}
+  private dumbbells: Object3D[] = []
+  private wall: { at: Object3D; pane: MeshStandardMaterial; edge: MeshStandardMaterial } | null = null
+  private floor: Mesh
+  private shadow: Mesh
   private clip: Clip
   private data: Compiled
+  private extents = new Map<ClipId, Extent>()
   private raf = 0
   private last = 0
   private onScreen = true
@@ -55,9 +71,9 @@ export class GuideStage {
     this.renderer.setClearColor(new Color(0xfafafa), 0)
 
     this.scene.add(new HemisphereLight(0xffffff, 0xd9e0e0, 1.5))
-    // The key light sits high, so the one shadow it casts pools softly under the figure.
+    // The key light sits almost overhead, so the one shadow it casts pools under the figure and stays on the platform.
     const key = new DirectionalLight(0xffffff, 2)
-    key.position.set(1.3, 6, 2.2)
+    key.position.set(0.9, 6, 1.5)
     key.castShadow = true
     // A small, blurred shadow map: soft at the edges and cheap enough for a phone.
     key.shadow.mapSize.set(512, 512)
@@ -72,12 +88,12 @@ export class GuideStage {
     back.position.set(-1.5, 2.5, -4)
     this.scene.add(key, fill, back)
 
-    // A pale round platform; the shadow is drawn on a clear sheet just above it.
-    const disc = new CircleGeometry(1, 96), plain = new MeshBasicMaterial({ color: 0xf1f1ef }), sheet = new PlaneGeometry(8, 8), shade = new ShadowMaterial({ opacity: 0.2 })
+    // A pale round platform. The shadow is drawn on a clear disc just above it, so it never spills past the edge.
+    const disc = new CircleGeometry(1, 96), plain = new MeshBasicMaterial({ color: 0xf1f1ef }), shade = new ShadowMaterial({ opacity: 0.2 })
     this.floor = new Mesh(disc, plain); this.floor.rotation.x = -Math.PI / 2; this.floor.position.y = -0.003
-    const shadow = new Mesh(sheet, shade); shadow.rotation.x = -Math.PI / 2; shadow.receiveShadow = true
-    this.made.push(disc, plain, sheet, shade)
-    this.scene.add(this.floor, shadow, this.props)
+    this.shadow = new Mesh(disc, shade); this.shadow.rotation.x = -Math.PI / 2; this.shadow.receiveShadow = true
+    this.made.push(disc, plain, shade)
+    this.scene.add(this.floor, this.shadow, this.props)
 
     this.rig = buildRig()
     this.scene.add(this.rig.root)
@@ -107,20 +123,23 @@ export class GuideStage {
     this.pose()
   }
   /** Shows one moment of the loop, drawn before this returns. */
-  setTime(t: number) { this.time = ((t % this.data.duration) + this.data.duration) % this.data.duration; this.pose() }
+  setTime(t: number) { this.time = MathUtils.euclideanModulo(t, this.data.duration); this.pose() }
   get duration() { return this.data.duration }
   get clipId() { return this.clip.id }
   get poster() { return this.clip.poster }
   play() { if (this.playing) return; this.playing = true; this.wake() }
   pause() { this.playing = false }
-  /** Turns the camera to an angle, or back to the clip's own angle. Eased over 300 ms; the movement carries on. */
-  turnTo(deg: number) {
+  /**
+   * Turns the camera to an angle, or back to the clip's own angle. Eased over 300 ms while the movement
+   * carries on; `cut` (a key press, or reduced motion) goes there at once.
+   */
+  turnTo(deg: number, cut = false) {
     const to = this.azimuth + MathUtils.euclideanModulo(deg - this.azimuth + 180, 360) - 180
-    if (this.instant()) { this.azimuth = to; this.turn = null; this.draw(); return }
+    if (cut || this.instant()) { this.azimuth = to; this.turn = null; this.draw(); return }
     this.turn = { from: this.azimuth, to, start: performance.now() }
     this.wake()
   }
-  turnBy(deg: number) { this.turnTo((this.turn?.to ?? this.azimuth) + deg) }
+  turnBy(deg: number, cut = false) { this.turnTo((this.turn?.to ?? this.azimuth) + deg, cut) }
   /** Where the camera is, or is turning to, in degrees from 0 to 360. */
   get heading() { return MathUtils.euclideanModulo(this.turn?.to ?? this.azimuth, 360) }
   /** Follows a drag straight away, without easing. */
@@ -150,6 +169,7 @@ export class GuideStage {
   private tick = (now: number) => {
     if (this.raf === -1) return
     this.raf = 0
+    // Nothing moves and nothing is drawn while the tab is hidden or the picture is scrolled out of view.
     const visible = this.onScreen && document.visibilityState === 'visible'
     const dt = Math.min(0.1, (now - this.last) / 1000)
     this.last = now
@@ -175,11 +195,13 @@ export class GuideStage {
     const a = MathUtils.degToRad(this.azimuth), e = MathUtils.degToRad(ELEVATION)
     this.camera.position.set(target.x + distance * Math.sin(a) * Math.cos(e), target.y + distance * Math.sin(e), target.z + distance * Math.cos(a) * Math.cos(e))
     this.camera.lookAt(target)
-    // A solid wall between the camera and the figure would hide the movement, so from in front it thins to a pane.
-    if (this.wall && this.wallMaterial) {
-      const through = MathUtils.clamp((this.camera.position.z - this.wall.position.z) / 0.9, 0, 1)
-      this.wallMaterial.opacity = 1 - 0.7 * through
-      this.wallMaterial.depthWrite = through === 0
+    // A solid wall between the camera and the figure would hide the movement. Seen from in front it
+    // clears to a pane of glass, and its edge darkens so that it still reads as the wall being pressed.
+    if (this.wall) {
+      const through = MathUtils.clamp((this.camera.position.z - this.wall.at.position.z) / 0.9, 0, 1)
+      this.wall.pane.opacity = 1 - 0.8 * through
+      this.wall.pane.depthWrite = through === 0
+      this.wall.edge.color.set(WALL_COLOR).lerp(edgeColor, through)
     }
     this.renderer.render(this.scene, this.camera)
   }
@@ -194,29 +216,73 @@ export class GuideStage {
     this.frame()
     this.draw()
   }
-  /** Backs the camera off until the whole movement, and the platform under it, fits the canvas, tall or wide. */
-  private frame() {
-    const f = this.clip.frame, half = Math.tan(MathUtils.degToRad(FOV / 2)), e = MathUtils.degToRad(ELEVATION)
-    const r = this.clip.floor ?? 0.85
-    const top = f.y + f.h / 2, width = Math.max(f.w, r * 2.1 + 0.1)
-    let bottom = f.y - f.h / 2, centre = f.y, distance = 1
-    for (let i = 0; i < 8; i++) {
-      centre = (top + bottom) / 2
-      distance = Math.max((top - bottom) / 2 / half, width / 2 / (half * this.camera.aspect)) * 1.03
-      if (!r) break
-      // The near edge of the platform is closer to the camera than the figure, so it lands lower on
-      // screen than its height suggests. Lower the frame until the whole platform is inside it.
-      const drop = ((centre * Math.cos(e) + r * Math.sin(e)) * distance) / (distance + centre * Math.sin(e) - r * Math.cos(e))
-      const room = distance * half - 0.04
-      if (drop <= room) break
-      bottom -= drop - room
+
+  /** Measures the clip once: how high and how wide the whole loop reaches, props included, round one upright axis. */
+  private extent(): Extent {
+    const known = this.extents.get(this.clip.id)
+    if (known) return known
+    const points: Vector3[] = []
+    let top = 0, ground = 0
+    const samples = 36
+    for (let i = 0; i < samples; i++) {
+      applyPose(this.rig, this.data, (this.data.duration * i) / samples)
+      for (const [joint, room] of REACH) {
+        this.rig.joints[joint].getWorldPosition(v)
+        top = Math.max(top, v.y + room)
+        points.push(new Vector3(v.x, room, v.z))
+      }
     }
-    this.look.target.set(0, centre, f.z ?? 0)
+    const box = new Box3()
+    for (const p of this.clip.props ?? []) {
+      if (p.kind === 'dumbbells') continue
+      box.setFromObject(this.propSet[p.kind]!)
+      top = Math.max(top, box.max.y)
+      for (const x of [box.min.x, box.max.x]) for (const z of [box.min.z, box.max.z]) points.push(new Vector3(x, -1, z))
+    }
+    // The axis the camera turns about: midway along the movement, front to back.
+    const z = (Math.min(...points.map((p) => p.z)) + Math.max(...points.map((p) => p.z))) / 2
+    let radius = 0
+    for (const p of points) {
+      const d = Math.hypot(p.x, p.z - z)
+      radius = Math.max(radius, d + Math.max(p.y, 0))
+      // `y` holds the room a body part needs, or -1 for the corner of a prop standing on the floor.
+      if (p.y < 0) ground = Math.max(ground, d)
+    }
+    const extent = { z, radius, top, platform: Math.max(PLATFORM, ground + 0.08) }
+    this.extents.set(this.clip.id, extent)
+    applyPose(this.rig, this.data, this.time)
+    return extent
+  }
+  /**
+   * Backs the camera off until the whole movement and the platform under it fit the canvas, tall or wide,
+   * with the same clear margin whichever way the view is turned.
+   */
+  private frame() {
+    const ext = this.extent(), half = Math.tan(MathUtils.degToRad(FOV / 2)), e = MathUtils.degToRad(ELEVATION), aspect = this.camera.aspect
+    const sin = Math.sin(e), cos = Math.cos(e)
+    // Three rings stand in for everything: the foot and the top of the drum, and the rim of the platform.
+    const rings = [[ext.radius, 0], [ext.radius, ext.top], [ext.platform, 0]]
+    let centre = ext.top / 2, distance = 6
+    for (let pass = 0; pass < 8; pass++) {
+      // Where the rings land on screen, as slopes from the line of sight: highest, lowest and furthest to one side.
+      let up = -Infinity, down = Infinity, side = 0
+      for (const [r, y] of rings) {
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * Math.PI * 2, px = r * Math.cos(a), pz = r * Math.sin(a), py = y - centre
+          const depth = distance - (py * sin + pz * cos), rise = (py * cos - pz * sin) / depth
+          up = Math.max(up, rise); down = Math.min(down, rise); side = Math.max(side, Math.abs(px) / depth)
+        }
+      }
+      const scale = Math.max((up - down) / (2 * half * (1 - MARGIN.top - MARGIN.bottom)), side / (half * aspect * (1 - 2 * MARGIN.side)))
+      distance *= scale
+      // Then slide the view up or down, so that the room left over is shared out above and below.
+      centre += (((up + down) / 2 / scale - half * (MARGIN.bottom - MARGIN.top)) * distance) / cos
+    }
+    this.look.target.set(0, centre, ext.z)
     this.look.distance = distance
-    // The platform is centred under the movement. A mat is its own floor.
-    this.floor.visible = r > 0
-    this.floor.scale.setScalar(r || 1)
-    this.floor.position.z = f.z ?? 0
+    this.floor.scale.setScalar(ext.platform)
+    this.shadow.scale.setScalar(ext.platform - 0.01)
+    this.floor.position.z = this.shadow.position.z = ext.z
   }
 
   private showProps() {
@@ -225,13 +291,12 @@ export class GuideStage {
     if (bells && !this.dumbbells.length) this.buildDumbbells()
     this.dumbbells.forEach((d) => { d.visible = bells })
     for (const [kind, o] of Object.entries(this.propSet)) o.visible = wanted.some((p) => p.kind === kind)
-    this.wall = null
     for (const p of wanted) {
       if (p.kind === 'dumbbells') continue
       const o = (this.propSet[p.kind] ??= this.buildProp(p.kind))
       o.visible = true
       o.position.z = p.z ?? PROP_Z[p.kind]
-      if (p.kind === 'wall') this.wall = o
+      o.updateMatrixWorld(true)
     }
   }
   private material(color: number, roughness = 0.9) { const m = new MeshStandardMaterial({ color, roughness, metalness: 0 }); this.made.push(m); return m }
@@ -239,20 +304,25 @@ export class GuideStage {
     if (!this.made.includes(g)) this.made.push(g)
     const o = new Mesh(g, m); o.position.set(x, y, z); o.castShadow = shadow; o.receiveShadow = true; parent.add(o); return o
   }
-  private buildProp(kind: Exclude<PropKind, 'dumbbells'>): Object3D {
+  private buildProp(kind: Solid): Object3D {
     const g = new Group()
     if (kind === 'chair') {
-      const wood = this.material(0xd8d3ca), leg = new CylinderGeometry(0.017, 0.014, 0.44, 10), post = new CylinderGeometry(0.016, 0.016, 0.44, 10)
-      this.part(g, new RoundedBoxGeometry(0.44, 0.04, 0.42, 3, 0.014), wood, 0, 0.44, 0)
-      this.part(g, new RoundedBoxGeometry(0.44, 0.2, 0.03, 3, 0.012), wood, 0, 0.82, -0.2)
-      for (const x of [-0.19, 0.19]) { this.part(g, leg, wood, x, 0.22, 0.17); this.part(g, leg, wood, x, 0.22, -0.18); this.part(g, post, wood, x, 0.66, -0.2) }
+      const wood = this.material(0xd8d3ca), leg = new CylinderGeometry(0.017, 0.014, SEAT - 0.02, 10), post = new CylinderGeometry(0.016, 0.016, CHAIR_BACK - SEAT, 10)
+      this.part(g, new RoundedBoxGeometry(0.44, 0.04, 0.42, 3, 0.014), wood, 0, SEAT - 0.02, 0)
+      this.part(g, new RoundedBoxGeometry(0.44, 0.2, 0.03, 3, 0.012), wood, 0, CHAIR_BACK - 0.1, -0.2)
+      for (const x of [-0.19, 0.19]) { this.part(g, leg, wood, x, (SEAT - 0.02) / 2, 0.17); this.part(g, leg, wood, x, (SEAT - 0.02) / 2, -0.18); this.part(g, post, wood, x, (SEAT + CHAIR_BACK) / 2 - 0.01, -0.2) }
     } else if (kind === 'wall') {
-      this.wallMaterial = this.material(0xe6e4df)
-      this.wallMaterial.transparent = true
+      const pane = this.material(WALL_COLOR), edge = this.material(WALL_COLOR), { width: w, height: h, depth: d } = WALL
+      pane.transparent = true
       // A wall that receives shadows would also cast one with this shadow type; it should do neither.
-      this.part(g, new RoundedBoxGeometry(1.2, 2.3, 0.08, 2, 0.01), this.wallMaterial, 0, 1.15, 0.04, false).receiveShadow = false
+      this.part(g, new RoundedBoxGeometry(w, h, d, 2, 0.01), pane, 0, h / 2, d / 2, false).receiveShadow = false
+      // A narrow rim, a little proud of the face, that stays solid when the pane clears.
+      const rim = 0.028, upright = new BoxGeometry(rim, h, d + 0.006), rail = new BoxGeometry(w - rim * 2, rim, d + 0.006)
+      for (const x of [-1, 1]) this.part(g, upright, edge, (x * (w - rim)) / 2, h / 2, d / 2, false).receiveShadow = false
+      for (const y of [rim / 2, h - rim / 2]) this.part(g, rail, edge, 0, y, d / 2, false).receiveShadow = false
+      this.wall = { at: g, pane, edge }
     } else {
-      this.part(g, new RoundedBoxGeometry(0.66, 0.014, 1.9, 2, 0.006), this.material(0xbfd0cc), 0, 0.007, 0, false)
+      this.part(g, new RoundedBoxGeometry(0.66, MAT, 1.9, 2, 0.006), this.material(0xbfd0cc), 0, MAT / 2, 0, false)
     }
     this.props.add(g)
     return g
@@ -268,6 +338,5 @@ export class GuideStage {
       this.dumbbells.push(d)
     }
   }
-  private dumbbells: Object3D[] = []
 }
-const PROP_Z: Record<Exclude<PropKind, 'dumbbells'>, number> = { chair: 0.07, wall: 0.56, mat: 0.06 }
+const edgeColor = new Color(WALL_EDGE)
