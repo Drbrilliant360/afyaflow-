@@ -55,7 +55,7 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
   return (
     <div className="flex flex-col gap-step-5 rail:gap-step-6">
       <div className="flex flex-col gap-step-3 rail:gap-step-4">
-        <PageBanner src={PHOTOS.market} position="object-[50%_35%]">{t('What can I make tonight?', 'Naweza kupika nini leo usiku?')}</PageBanner>
+        <PageBanner src={PHOTOS.market} position="object-[50%_27%]">{t('What can I make tonight?', 'Naweza kupika nini leo usiku?')}</PageBanner>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-step-3">
           <Tabs label={t('Eat sections', 'Sehemu za lishe')} value={tab as Tab} onChange={(id) => nav(PATH[id])} tabs={[{ id: 'meals', label: t('Meals', 'Milo') }, { id: 'kitchen', label: t('My kitchen', 'Jiko langu') }, { id: 'list', label: l('shoppingList') }]} />
           <button type="button" onClick={() => setEditBudget(true)} aria-label={t('Edit budget', 'Badili bajeti')} className="pressable inline-flex items-center justify-between gap-step-2 min-h-[44px] px-step-3 md:px-step-4 rounded-control bg-surface border border-outline hover:bg-surface-container shrink-0">

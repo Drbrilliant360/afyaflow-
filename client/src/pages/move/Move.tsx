@@ -53,7 +53,7 @@ export default function Move() {
   return (
     <div className="flex flex-col gap-step-5 rail:gap-step-6">
       <header className="flex flex-col gap-step-3 rail:gap-step-4">
-        <PageBanner src={PHOTOS.kettlebell} position="object-[50%_22%]">{l('move')}</PageBanner>
+        <PageBanner src={PHOTOS.kettlebell} position="object-[50%_12%]">{l('move')}</PageBanner>
         <Tabs label={t('Move sections', 'Sehemu za mazoezi')} value={tab} onChange={setTab} tabs={[{ id: 'for-you', label: t('For you', 'Kwa ajili yako') }, { id: 'browse', label: t('Browse', 'Vinjari') }, { id: 'saved', label: l('saved') }]} />
       </header>
 

@@ -13,8 +13,8 @@ The khanga-inspired strip and diamond pattern (`client/src/index.css`) are origi
 | `market` | Home, Eat | K Studios | https://unsplash.com/photos/NYkvVqAYRQs |
 | `clinicians` | Home, Recovery | Nappy | https://unsplash.com/photos/i8dHi584lFs |
 | `doctor` | Clinic overview | Francisco Venâncio | https://unsplash.com/photos/M4Xloxsg0Gw |
-| `dhow` | Sign in | Camilla Frederiksen | https://unsplash.com/photos/DDBQWBv-nmk |
+| `dhow` | Sign in, Progress | Camilla Frederiksen | https://unsplash.com/photos/DDBQWBv-nmk |
 | `goldenSea` | Home, Today | Mulberry Digital | https://unsplash.com/photos/e5hzQubIb68 |
-| `beachWalk` | How it works, Progress | Morgan Nott | https://unsplash.com/photos/xc79kuSKHL8 |
+| `beachWalk` | How it works | Morgan Nott | https://unsplash.com/photos/xc79kuSKHL8 |
 | Leaf shadow texture | Home | Milad Fakurian | https://unsplash.com/photos/GAnCCU7mqIU |
 | Paper texture | Home | Pixelbuddha Studio | https://unsplash.com/photos/tCm7ZKIt-yE |

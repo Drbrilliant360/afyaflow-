@@ -45,7 +45,7 @@ export default function Progress() {
 
   return (
     <div className="flex flex-col gap-step-5 rail:gap-step-6 max-w-[920px]">
-      <PageBanner src={PHOTOS.beachWalk} position="object-[50%_72%]" sub={t('Your own week, in your own time. Nothing here is compared with anyone else.', 'Wiki yako, kwa wakati wako. Hakuna kinacholinganishwa na mtu mwingine.')}>{l('progress')}</PageBanner>
+      <PageBanner src={PHOTOS.dhow} position="object-[50%_78%]" sub={t('Your own week, in your own time. Nothing here is compared with anyone else.', 'Wiki yako, kwa wakati wako. Hakuna kinacholinganishwa na mtu mwingine.')}>{l('progress')}</PageBanner>
       <Tabs label={l('progress')} value={tab} onChange={setTab} tabs={[{ id: 'week', label: t('Week', 'Wiki') }, { id: 'month', label: t('Month', 'Mwezi') }, { id: 'milestones', label: t('Milestones', 'Hatua muhimu') }]} />
 
       {tab === 'week' && (

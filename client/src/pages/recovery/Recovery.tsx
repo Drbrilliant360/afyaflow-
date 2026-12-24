@@ -238,7 +238,7 @@ function Unlinked({ title }: { title: string }) {
   ]
   return (
     <>
-      <PageTitle sub={t('Follow a plan your physiotherapist already gave you. AfyaFlow does not create treatment plans.', 'Fuata mpango ambao mtaalamu wako wa fiziotherapia ameshakupa. AfyaFlow haitengenezi mipango ya matibabu.')}>{title}</PageTitle>
+      <PageBanner src={PHOTOS.clinicians} position="object-[50%_30%]" sub={t('Follow a plan your physiotherapist already gave you. AfyaFlow does not create treatment plans.', 'Fuata mpango ambao mtaalamu wako wa fiziotherapia ameshakupa. AfyaFlow haitengenezi mipango ya matibabu.')}>{title}</PageBanner>
       <Card className="flex flex-col gap-step-4">
         <div className="flex flex-col gap-step-1">
           <span><Pill icon={PLAN_STATUS.none.icon}>{pick(lang, PLAN_STATUS.none.label)}</Pill></span>

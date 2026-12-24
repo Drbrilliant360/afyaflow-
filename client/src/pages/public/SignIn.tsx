@@ -197,7 +197,7 @@ export default function SignIn() {
         </div>
       </main>
       <div className="hidden rail:block relative isolate overflow-hidden bg-primary" aria-hidden>
-        <Backdrop src={PHOTOS.dhow} sizes="50vw" className="-z-10" />
+        <Backdrop src={PHOTOS.dhow} sizes="100vw" className="-z-10" />
         <span className="khanga absolute inset-x-0 bottom-0 h-[10px]" />
       </div>
       </div>
