@@ -66,5 +66,6 @@ export function buildRig(): Rig {
 
   const kit = new Kit()
   const { ribs } = dress(joints, kit, DIM, RIBS)
-  return { root, joints, ribs, face: buildFace(buildHead(head, kit), kit), dispose: () => kit.dispose() }
+  const top = buildHead(head, kit)
+  return { root, joints, ribs, face: buildFace(top.head, kit, top.liftCheeks), dispose: () => kit.dispose() }
 }
