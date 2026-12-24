@@ -177,6 +177,8 @@ export default function Guide3D({ clip, intro, bare = false, once = false, playi
   const partName = now ? [pick(lang, now.name), sideName].filter(Boolean).join(', ') : t('Continuous movement', 'Mwendo endelevu')
   const valueText = put === null ? partName : `${partName}: ${t(`${put.toFixed(1)} of ${duration.toFixed(1)} seconds`, `sekunde ${put.toFixed(1)} kati ya ${duration.toFixed(1)}`)}`
   const coarse = matchMedia('(pointer: coarse)').matches
+  // The key that turns the wheel into a zoom: Command on a Mac, Ctrl elsewhere (either works everywhere).
+  const zoomKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
   const pressed = (on: boolean) => cn(on && '!border-primary !bg-primary-container !text-on-primary-container')
   // Front and Side take what room is left on their row; in a wide row every control keeps its own width.
   const stretch = 'grow [@container_(min-width:608px)]:grow-0'
@@ -192,7 +194,7 @@ export default function Guide3D({ clip, intro, bare = false, once = false, playi
       <div className="overflow-hidden rounded-media border border-outline-variant bg-white">
         <div ref={box} className={className} />
         <p id={helpId} hidden>
-          {t('Drag to turn the view, pinch or hold Ctrl and scroll to zoom, double tap to reset it. With the picture in focus: Left and Right arrows turn, plus and minus zoom, Home resets the view.', 'Buruta ili kuzungusha mwonekano, bana au shikilia Ctrl na usogeze ili kukuza, gusa mara mbili ili kuurudisha. Picha ikiwa imelengwa: mishale ya kushoto na kulia huzungusha, kujumlisha na kutoa hukuza, Home hurudisha mwonekano.')}
+          {t(`Drag to turn, pinch or hold ${zoomKey} and scroll to zoom, double tap to reset. Keys: Left and Right arrows turn, plus and minus zoom, Home resets the view.`, `Buruta kuzungusha, bana au shikilia ${zoomKey} na usogeze kukuza, gusa mara mbili kurudisha. Vitufe: mishale ya kushoto na kulia huzungusha, kujumlisha na kutoa hukuza, Home hurudisha mwonekano.`)}
           {own && ` ${t('Space or a tap pauses and plays the movement.', 'Space au mguso husitisha na kucheza mwendo.')}`}
         </p>
         {/* Labels go under the picture: laid over it, they would cover the figure on a small screen. */}
@@ -218,7 +220,7 @@ export default function Guide3D({ clip, intro, bare = false, once = false, playi
           {hint !== 'never' && (
             <p data-hint className={cn(HINT, 'transition-opacity duration-200 ease-out motion-reduce:transition-none', hint === 'gone' && 'opacity-0')} aria-hidden={hint === 'gone'}>
               <Hand className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
-              {coarse ? t('Drag to turn · pinch to zoom', 'Buruta kuzungusha · bana kukuza') : t('Drag to turn · Ctrl + scroll to zoom', 'Buruta kuzungusha · Ctrl + gurudumu kukuza')}
+              {coarse ? t('Drag to turn · pinch to zoom', 'Buruta kuzungusha · bana kukuza') : t(`Drag to turn · ${zoomKey} + scroll to zoom`, `Buruta kuzungusha · ${zoomKey} + gurudumu kukuza`)}
             </p>
           )}
         </div>
@@ -256,7 +258,7 @@ export default function Guide3D({ clip, intro, bare = false, once = false, playi
           {/* One control, three steps. The one in use is marked, and said aloud when it changes. */}
           <div role="group" aria-label={t('Speed of the movement', 'Kasi ya mwendo')} className={cn('inline-flex', stretch)}>
             {speeds.map((o) => (
-              <Button key={o.id} variant="secondary" size="sm" aria-pressed={speed === o.id} onClick={() => setPrefs({ guideSpeed: o.id })}
+              <Button key={o.id} variant="secondary" size="sm" aria-pressed={speed === o.id} title={`${o.label} (${GUIDE_TEMPO[o.id]}×)`} onClick={() => setPrefs({ guideSpeed: o.id })}
                 className={cn('flex-1 !px-step-2 [@container_(min-width:608px)]:!px-step-3 -ml-px first:ml-0 !rounded-none first:!rounded-l-control last:!rounded-r-control', speed === o.id && 'relative', pressed(speed === o.id))}>{o.label}</Button>
             ))}
           </div>
