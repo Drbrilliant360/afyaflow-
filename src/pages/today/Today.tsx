@@ -5,7 +5,7 @@ import { sessionsDone, sessionsPlanned, useStore, type DayStatus } from '../../s
 import { L, pick, tzs, useL, useT } from '../../lib/i18n'
 import { PLACE_LABEL, recipeById, routineById, WEEK_DAYS, type Place } from '../../data/demo'
 import { sessionMeta, sessionTitle } from '../../lib/session'
-import { Button, ButtonLink, Card, Chip, cn, DayLine, Dialog, Field, Input, Marker, Meta, Mono, Notice, PageTitle, Photo, RowTitle, SectionTitle, TextButton, TextLink, type DayLineItem, type MarkerState } from '../../ui'
+import { Button, ButtonLink, Card, Chip, cn, DayLine, Dialog, Field, Input, Marker, Meta, Mono, Notice, PageTitle, Photo, RowTitle, SectionTitle, TextButton, TextLink, Time24, type DayLineItem, type MarkerState } from '../../ui'
 
 const weekMarker: Record<DayStatus, MarkerState> = { done: 'done', rest: 'rest', today: 'next', planned: 'scheduled', skipped: 'skipped', unrecorded: 'unrecorded' }
 
@@ -144,6 +144,7 @@ function EditToday({ open, onClose }: { open: boolean; onClose: () => void }) {
   useEffect(() => { if (open) { setStart(today.start); setMinutes(today.minutes); setPlace(today.place); setCustom(!DURATIONS.includes(today.minutes)) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const draft = { ...today, start, minutes, place }
+  const changed = start !== today.start || minutes !== today.minutes || place !== today.place
   const base = routineById(today.routineId).minutes
   const valid = /^\d{2}:\d{2}$/.test(start) && minutes >= 5 && minutes <= 120
   const save = () => {
@@ -157,14 +158,14 @@ function EditToday({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog side open={open} onClose={onClose} title={t('Change your session', 'Badili mazoezi yako')}
       footer={<><Button variant="secondary" onClick={onClose}>{pick(lang, L.cancel)}</Button><Button onClick={save} disabled={!valid}>{pick(lang, L.saveChanges)}</Button></>}>
       <Card tone="teal" className="!p-step-4 flex flex-col gap-step-1" aria-live="polite">
-        <Meta className="!text-primary">{t('Updated routine', 'Ratiba iliyosasishwa')}</Meta>
+        <Meta className="!text-primary">{changed ? t('Updated routine', 'Ratiba iliyosasishwa') : t('Your session', 'Mazoezi yako')}</Meta>
         <RowTitle>{sessionTitle(draft, lang)}</RowTitle>
         <Mono>{sessionMeta(draft, lang, true)}</Mono>
         {minutes < base && <p className="font-body text-label-meta text-on-surface-variant pt-step-1">{t('The shorter routine includes its own warm-up and finish.', 'Mazoezi mafupi yana sehemu yake ya kupasha mwili na kumaliza.')}</p>}
       </Card>
 
       <Field label={t('Start time', 'Muda wa kuanza')} htmlFor="start-time" hint={t('24-hour East Africa Time', 'Saa 24, Saa za Afrika Mashariki')}>
-        <Input id="start-time" type="time" mono value={start} onChange={(e) => setStart(e.target.value)} />
+        <Time24 id="start-time" label={t('Start time', 'Muda wa kuanza')} value={start} onChange={setStart} />
       </Field>
 
       <fieldset className="flex flex-col gap-step-2" disabled={today.assigned}>

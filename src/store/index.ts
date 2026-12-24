@@ -299,7 +299,8 @@ export const useStore = create<State & Actions>()(
         const id = uid()
         const status: DeliveryStatus = get().online ? 'delivered' : 'queued'
         const review: ReviewRequest = { ...r, id, createdAt: '2026-12-24T06:20:00+03:00', status, owner: null }
-        set((s) => ({ reviews: [review, ...s.reviews], recovery: { ...s.recovery, status: 'awaiting' } }))
+        // The recovery record is Neema's; a request from another member never touches it.
+        set((s) => ({ reviews: [review, ...s.reviews], recovery: r.patient === 'neema' ? { ...s.recovery, status: 'awaiting' } : s.recovery }))
         sync(() => api.post('/reviews', review))
         return id
       },
@@ -333,7 +334,15 @@ export const useStore = create<State & Actions>()(
       setSharing: (p) => set((s) => ({ sharing: { ...s.sharing, ...p } })),
       showToast: (text) => set({ toast: { id: Date.now(), text } }),
       hideToast: () => set({ toast: null }),
-      hydrate: (p) => set(p),
+      // Server data wins field by field; anything the API does not return keeps its local value.
+      hydrate: (p) => set((s) => {
+        const next: Record<string, unknown> = {}
+        for (const [k, v] of Object.entries(p)) {
+          const cur = (s as unknown as Record<string, unknown>)[k]
+          next[k] = v && cur && typeof v === 'object' && !Array.isArray(v) && typeof cur === 'object' ? { ...cur, ...v } : v
+        }
+        return next as Partial<State>
+      }),
       resetDemo: () => set({ ...initialState(), lang: get().lang }),
     }),
     {

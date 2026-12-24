@@ -287,7 +287,7 @@ export function DayLine({ items }: { items: DayLineItem[] }) {
           <path d="M12 18 C 9 65, 15 110, 12 155 C 9 200, 15 235, 12 262" stroke="#E4E4E7" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
-      <ol className="flex flex-col gap-step-2">
+      <ol className="flex flex-col gap-step-2 min-w-0">
         {items.map((it) => {
           const next = it.state === 'next'
           const inner = (
@@ -299,15 +299,34 @@ export function DayLine({ items }: { items: DayLineItem[] }) {
               <span className={cn('font-label shrink-0', next ? 'text-label-control text-on-primary-container' : 'text-label-meta text-on-surface-variant')}>{it.status}</span>
             </>
           )
-          const row = cn('w-full flex items-center justify-between gap-step-3 min-h-[56px] px-step-3 md:px-step-4 py-step-2 rounded-control border', next ? 'border-primary bg-primary-container' : 'border-outline-variant bg-surface', it.to && !next && 'hover:bg-surface-container')
+          const row = cn('w-full min-w-0 flex items-center justify-between gap-step-3 min-h-[56px] px-step-3 md:px-step-4 py-step-2 rounded-control border', next ? 'border-primary bg-primary-container' : 'border-outline-variant bg-surface', it.to && !next && 'hover:bg-surface-container')
           return (
-            <li key={it.id} className="relative flex items-center">
+            <li key={it.id} className="relative flex items-center min-w-0">
               <span className="absolute -left-[36px] md:-left-[40px]"><Marker state={it.state} breathe /></span>
               {it.to ? <Link to={it.to} className={cn(row, 'pressable')}>{inner}</Link> : <div className={row}>{inner}</div>}
             </li>
           )
         })}
       </ol>
+    </div>
+  )
+}
+
+/** 24-hour time picker (two selects). Native time inputs follow the device locale and may show AM/PM. */
+export function Time24({ id, value, onChange, step = 5, label }: { id?: string; value: string; onChange: (v: string) => void; step?: number; label: string }) {
+  const [h = '06', m = '00'] = value.split(':')
+  const mins = Array.from({ length: 60 / step }, (_, i) => String(i * step).padStart(2, '0'))
+  if (!mins.includes(m)) mins.push(m), mins.sort()
+  const sel = 'h-[48px] w-[76px] pl-step-3 rounded-control border border-outline bg-surface font-mono tnum text-on-surface focus:border-primary focus:ring-2 focus:ring-primary'
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-step-2">
+      <select id={id} aria-label={`${label}: hour`} value={h} onChange={(e) => onChange(`${e.target.value}:${m}`)} className={sel}>
+        {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map((x) => <option key={x}>{x}</option>)}
+      </select>
+      <span className="font-mono text-on-surface-variant" aria-hidden>:</span>
+      <select aria-label={`${label}: minute`} value={m} onChange={(e) => onChange(`${h}:${e.target.value}`)} className={sel}>
+        {mins.map((x) => <option key={x}>{x}</option>)}
+      </select>
     </div>
   )
 }
