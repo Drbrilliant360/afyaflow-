@@ -74,7 +74,8 @@ export default function Setup() {
     if (first >= 0) { showToast(pick(lang, pending[first]!), 'error'); go(first + 1); return }
     if (relevant(5, a)) updateToday(withheld(a) ? { status: 'paused' } : { start: a.start, minutes: a.minutes, place: a.facility, status: 'upnext' })
     if (relevant(6, a)) { setBudget({ amount: a.amount, people: a.household, period: a.period }); setPantry(a.pantry) }
-    setPrefs({ guidance: a.guidance, lowData: a.guidance === 'illustrated' })
+    // The 3D guide needs no download, so the choice of guidance no longer switches low data mode; that stays in Settings.
+    setPrefs({ guidance: a.guidance })
     setAuth({ signedIn: true, onboarded: true, onboardingStep: TOTAL })
     nav('/today')
   }

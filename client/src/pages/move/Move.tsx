@@ -47,7 +47,7 @@ export default function Move() {
       (!needle || r.title.en.toLowerCase().includes(needle) || (r.title.sw ?? '').toLowerCase().includes(needle)))
   }, [tab, saved, q, dur, place, noEquip, beginner, filtered, featured.id])
 
-  const meta = (r: Routine, full: boolean) => [`${r.minutes} ${l('min')}`, pick(lang, PLACE_LABEL[r.place]), pick(lang, r.equipment), ...(full ? [r.format === 'video' ? t('Recorded instructor', 'Mwalimu aliyerekodiwa') : t('Illustrated steps', 'Hatua kwa picha'), 'EN / SW'] : [])].join(' · ')
+  const meta = (r: Routine, full: boolean) => [`${r.minutes} ${l('min')}`, pick(lang, PLACE_LABEL[r.place]), pick(lang, r.equipment), ...(full ? [t('3D guide', 'Mwongozo wa 3D'), 'EN / SW'] : [])].join(' · ')
   const bookmark = (r: Routine) => {
     const on = saved.includes(r.id)
     return <IconButton icon={on ? BookmarkCheck : Bookmark} aria-pressed={on} label={`${on ? t('Remove bookmark', 'Ondoa alamisho') : t('Bookmark', 'Alamisha')}: ${pick(lang, r.title)}`} onClick={() => { toggleSaved(r.id); showToast(on ? t('Removed from Saved', 'Imeondolewa kwenye Vilivyohifadhiwa') : t('Saved', 'Imehifadhiwa')) }} className={on ? '!bg-primary-container !border-primary !text-primary' : ''} />

@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { ArrowLeft, CircleAlert, CircleCheck, Frown, Gauge, Smile, type LucideIcon } from 'lucide-react'
 import { useStore, type TodaySession } from '../../store'
 import { useL, useT } from '../../lib/i18n'
+import { handoff, RATE, speaker, spokenLanguage, useVoices } from '../../lib/speech'
 import { sessionTitle } from '../../lib/session'
 import { FocusShell } from '../../shell/shells'
 import { ButtonLink, EmptyState, Meta, Mono, Notice, OptionCard, PageTitle, SectionTitle, TextLink } from '../../ui'
@@ -12,8 +14,22 @@ export default function Finish() {
   const lang = useStore((s) => s.lang)
   const today = useStore((s) => s.today)
   const updateToday = useStore((s) => s.updateToday)
+  const prefs = useStore((s) => s.prefs)
+  const voices = useVoices()
   const partial = today.status === 'partial'
   const title = sessionTitle(today, lang)
+
+  // Arriving straight from the player, the heading is also spoken, once the finishing chime has rung.
+  const speakIn = spokenLanguage(lang, prefs, voices).lang
+  useEffect(() => {
+    if (!speakIn || Date.now() - handoff.savedAt > 8000) return
+    const id = window.setTimeout(() => {
+      handoff.savedAt = 0
+      speaker.speak(speakIn === 'sw' ? 'Mazoezi yamehifadhiwa.' : 'Session saved.', speakIn, RATE[prefs.speechRate])
+    }, 1900)
+    return () => window.clearTimeout(id)
+  }, [speakIn]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => speaker.cancel(), [])
 
   if (today.status !== 'done' && !partial) {
     return (

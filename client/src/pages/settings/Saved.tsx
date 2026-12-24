@@ -84,8 +84,8 @@ export default function Saved() {
                 <Photo src={r.image} alt={r.alt} sizes="180px" className="w-20 h-20 md:w-28 md:h-20 rounded-media shrink-0" />
                 <div className="flex-1 min-w-0 flex flex-col gap-step-1">
                   <RowTitle>{pick(lang, r.title)}</RowTitle>
-                  <Mono>{r.minutes} {l('min')} · {size(r.format === 'video' ? 18 : 2)}</Mono>
-                  <div><Pill>{offlineIds.includes(r.id) ? t('Downloaded demonstration', 'Onyesho lililopakuliwa') : t('Recorded demonstration', 'Onyesho lililorekodiwa')}</Pill></div>
+                  <Mono>{r.minutes} {l('min')} · {size(0.4)}</Mono>
+                  <div><Pill>{offlineIds.includes(r.id) ? t('Steps and photo saved · animated guide', 'Hatua na picha zimehifadhiwa · mwongozo wa michoro hai') : t('Animated guide', 'Mwongozo wa michoro hai')}</Pill></div>
                 </div>
                 <IconButton icon={BookmarkCheck} label={t('Remove bookmark', 'Ondoa alamisho')} onClick={() => remove(r.id)} />
               </div>

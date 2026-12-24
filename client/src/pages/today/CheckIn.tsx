@@ -5,6 +5,7 @@ import { useStore, type CheckIn as Answer } from '../../store'
 import { L, pick, useT } from '../../lib/i18n'
 import { routineById } from '../../data/demo'
 import { sessionMeta, sessionTitle } from '../../lib/session'
+import { music } from '../../lib/music'
 import { FocusShell } from '../../shell/shells'
 import { Button, ButtonLink, Card, Meta, Mono, Notice, OptionCard, PageTitle, RowTitle } from '../../ui'
 
@@ -33,7 +34,11 @@ export default function CheckIn() {
     )
   }
 
-  const go = (to: string, patch: Parameters<typeof updateToday>[0]) => { updateToday({ checkIn: answer, ...patch }); nav(to) }
+  const go = (to: string, patch: Parameters<typeof updateToday>[0]) => {
+    // Browsers only allow sound that follows a tap. This tap starts the session, so it also opens the audio device for its music.
+    if (to === '/session/active') music.unlock()
+    updateToday({ checkIn: answer, ...patch }); nav(to)
+  }
   const options: { id: Answer; icon: typeof Moon; title: string; description: string }[] = [
     { id: 'ready', icon: SunMedium, title: t('Ready', 'Niko tayari'), description: t(`Continue to ${title} (${today.minutes} min).`, `Endelea na ${title} (dakika ${today.minutes}).`) },
     { id: 'low', icon: BatteryLow, title: t('Low energy', 'Nguvu kidogo'), description: t('Switch to an approved shorter routine or rest today.', 'Chagua mazoezi mafupi yaliyoidhinishwa au pumzika leo.') },

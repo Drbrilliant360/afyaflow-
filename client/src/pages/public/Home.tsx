@@ -22,7 +22,7 @@ export default function Home() {
 
   const faqs = [
     { q: t('Can I use Kiswahili?', 'Naweza kutumia Kiswahili?'), a: t('Yes. Switch between Kiswahili and English at any time from the top of the page or in Settings. Your plan stays the same.', 'Ndiyo. Badili kati ya Kiswahili na Kiingereza wakati wowote juu ya ukurasa au kwenye Mipangilio. Ratiba yako inabaki ileile.') },
-    { q: t('Can I use less data?', 'Naweza kutumia data kidogo?'), a: t('Yes. Choose illustrated guidance instead of video, and keep saved sessions on your device for when you are offline.', 'Ndiyo. Chagua maelekezo ya picha badala ya video, na uhifadhi mazoezi kwenye kifaa chako kwa matumizi bila mtandao.') },
+    { q: t('Can I use less data?', 'Naweza kutumia data kidogo?'), a: t('Yes. The exercise guide is an animation drawn on your phone, so there is no video to download. Low data mode also loads smaller photos, and saved sessions stay on your device for when you are offline.', 'Ndiyo. Mwongozo wa mazoezi ni michoro hai inayochorwa kwenye simu yako, kwa hiyo hakuna video ya kupakua. Hali ya data kidogo pia hupakia picha ndogo, na mazoezi uliyohifadhi hubaki kwenye kifaa chako kwa matumizi bila mtandao.') },
     { q: t('Who controls my recovery plan?', 'Nani anasimamia mpango wangu wa urejeshaji?'), a: t('Your physiotherapist. AfyaFlow shows the exercises they assign and never changes repetitions, load or duration on its own. You can ask for a review at any time.', 'Mtaalamu wako wa fiziotherapia. AfyaFlow huonyesha mazoezi aliyokupangia na haibadilishi marudio, uzito au muda yenyewe. Unaweza kuomba mapitio wakati wowote.') },
   ]
 

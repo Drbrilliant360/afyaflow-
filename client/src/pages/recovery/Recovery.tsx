@@ -1,10 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Baby, Building2, CalendarClock, CalendarX, CircleAlert, CircleCheck, ClipboardList, Clock, Eye, History, Link2, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, ShieldCheck, Stethoscope, Unlink, type LucideIcon } from 'lucide-react'
+import { Baby, Building2, CalendarClock, CalendarX, CircleAlert, CircleCheck, ClipboardList, Clock, Eye, EyeOff, History, Link2, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, ShieldCheck, Square, Stethoscope, Unlink, Volume2, type LucideIcon } from 'lucide-react'
 import { useStore, type PlanExercise } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
 import { toEAT } from '../../lib/time'
 import { PHOTOS } from '../../lib/photos'
+import { RATE, speaker, textLanguage, useVoices } from '../../lib/speech'
+import { ExerciseGuide } from '../../guide/ExerciseGuide'
+import { clipForExercise } from '../../guide/catalog'
 import { Button, ButtonLink, Card, Chip, Dialog, EmptyState, Meta, Mono, Notice, PageBanner, PageTitle, Pill, RowTitle, SectionTitle, Tabs, TextButton, TextLink } from '../../ui'
 import { SkeletonRows } from '../../ui/feedback'
 import { DELIVERY, DeliveryPill, fmtDate, PLAN_STATUS } from './status'
@@ -199,15 +202,42 @@ function Linked({ paused }: { paused: boolean }) {
       </>)}
 
       <Dialog open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ''} footer={<Button variant="secondary" onClick={() => setOpen(null)}>{t('Close', 'Funga')}</Button>}>
-        {open && (
-          <>
-            <Dose e={open} />
-            <div className="flex flex-col gap-step-1"><Meta>{t('Instructions from your clinician', 'Maelekezo kutoka kwa mtaalamu wako')}</Meta><p className="font-body text-body-reading">{open.instructions}</p></div>
-            <Notice icon={ShieldAlert} tone="warn">{open.stop}</Notice>
-            <TextLink to="/recovery/review" icon={MessageSquareWarning}>{t('Something changed? Report difficulty', 'Kuna kilichobadilika? Ripoti ugumu')}</TextLink>
-          </>
-        )}
+        {open && <Instructions key={open.id} e={open} />}
       </Dialog>
+    </>
+  )
+}
+
+/** One assigned exercise: the clinician's words, with an animated guide of the general movement where there is one. */
+function Instructions({ e }: { e: PlanExercise }) {
+  const t = useT()
+  const lang = useStore((s) => s.lang)
+  const rate = useStore((s) => s.prefs.speechRate)
+  const voices = useVoices()
+  const clip = clipForExercise(e.name)
+  const [reading, setReading] = useState(false)
+  useEffect(() => { const off = speaker.onChange(setReading); return () => { off(); speaker.cancel() } }, [])
+  // The clinician's text is read exactly as written, by a voice for the language it is written in.
+  const words = textLanguage(`${e.instructions} ${e.stop}`, lang)
+  const hasVoice = words === 'sw' ? voices.sw : voices.en
+  const read = () => { if (reading) speaker.cancel(); else speaker.speak(`${e.name}. ${e.instructions} ${e.stop}`, words, RATE[rate]) }
+  return (
+    <>
+      {clip && <ExerciseGuide clip={clip} className="w-full aspect-[4/3]" fallback={null} />}
+      <Notice icon={clip ? EyeOff : ClipboardList}>
+        {clip
+          ? t('Animated guide of the general movement. Your movements are not being watched. Follow the instructions from your physiotherapist if they differ.', 'Mwongozo wa michoro hai wa mwendo wa jumla. Mienendo yako haifuatiliwi. Fuata maelekezo ya mtaalamu wako wa fiziotherapia iwapo yanatofautiana.')
+          : t('There is no animated guide for this exercise. Follow the written instructions from your physiotherapist.', 'Hakuna mwongozo wa michoro hai kwa zoezi hili. Fuata maelekezo yaliyoandikwa na mtaalamu wako wa fiziotherapia.')}
+      </Notice>
+      <Dose e={e} />
+      <div className="flex flex-col gap-step-1"><Meta>{t('Instructions from your clinician', 'Maelekezo kutoka kwa mtaalamu wako')}</Meta><p className="font-body text-body-reading">{e.instructions}</p></div>
+      <Notice icon={ShieldAlert} tone="warn">{e.stop}</Notice>
+      {voices.supported && (hasVoice
+        ? <Button variant="secondary" size="sm" icon={reading ? Square : Volume2} className="self-start" onClick={read}>{reading ? t('Stop reading', 'Acha kusoma') : t('Read instructions aloud', 'Soma maelekezo kwa sauti')}</Button>
+        : <Meta>{words === 'sw'
+          ? t('No Kiswahili voice on this device — instructions stay on screen.', 'Hakuna sauti ya Kiswahili kwenye kifaa hiki — maelekezo yanabaki kwenye skrini.')
+          : t('No English voice on this device — instructions stay on screen.', 'Hakuna sauti ya Kiingereza kwenye kifaa hiki — maelekezo yanabaki kwenye skrini.')}</Meta>)}
+      <TextLink to="/recovery/review" icon={MessageSquareWarning}>{t('Something changed? Report difficulty', 'Kuna kilichobadilika? Ripoti ugumu')}</TextLink>
     </>
   )
 }

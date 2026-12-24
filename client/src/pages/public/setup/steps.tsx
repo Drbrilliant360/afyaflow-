@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Baby, BookOpen, Briefcase, CalendarCheck, Dumbbell, Footprints, House, ListOrdered, LockKeyhole, MapPinOff, Minus, Plus, ShieldCheck, Stethoscope, Video, Wallet, type LucideIcon } from 'lucide-react'
+import { Baby, BookOpen, Box, Briefcase, CalendarCheck, Dumbbell, Footprints, House, ListOrdered, LockKeyhole, MapPinOff, Minus, Plus, ShieldCheck, Stethoscope, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../../../store'
 import { pick, useT } from '../../../lib/i18n'
 import { PLACE_LABEL, type Place } from '../../../data/demo'
@@ -259,8 +259,8 @@ export function StepMovement({ a, set }: StepProps) {
         </Q>
         <Q title={t('Guidance', 'Maelekezo')}>
           <div className="flex flex-col gap-step-2">
-            <OptionCard icon={Video} selected={a.guidance === 'video'} title={t('Video', 'Video')} description={t('Recorded demonstrations with captions.', 'Maonyesho yaliyorekodiwa yenye manukuu.')} onClick={() => set({ guidance: 'video' })} className="!p-step-4" />
-            <OptionCard icon={ListOrdered} selected={a.guidance === 'illustrated'} title={t('Illustrated, low data', 'Picha, data kidogo')} description={t('Step-by-step drawings that use far less data.', 'Michoro ya hatua kwa hatua inayotumia data kidogo zaidi.')} onClick={() => set({ guidance: 'illustrated' })} className="!p-step-4" />
+            <OptionCard icon={Box} selected={a.guidance === 'video'} title={t('3D guide', 'Mwongozo wa 3D')} description={t('An animated figure shows each move, with captions. It is drawn on your phone, so there is no video to download.', 'Umbo la michoro hai linaonyesha kila zoezi, pamoja na manukuu. Linachorwa kwenye simu yako, kwa hiyo hakuna video ya kupakua.')} onClick={() => set({ guidance: 'video' })} className="!p-step-4" />
+            <OptionCard icon={ListOrdered} selected={a.guidance === 'illustrated'} title={t('Photo and steps', 'Picha na hatua')} description={t('A still photo with written steps for each move.', 'Picha moja pamoja na hatua zilizoandikwa kwa kila zoezi.')} onClick={() => set({ guidance: 'illustrated' })} className="!p-step-4" />
           </div>
         </Q>
       </Group>

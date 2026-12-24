@@ -4,6 +4,8 @@ import { useStore, type PlanExercise } from '../../store'
 import { CLINIC, IMG } from '../../data/demo'
 import { Button, Card, Checkbox, cn, Dialog, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, SectionTitle, Textarea } from '../../ui'
 import { fmtDate } from '../recovery/status'
+import { ExerciseGuide } from '../../guide/ExerciseGuide'
+import { clipForExercise } from '../../guide/catalog'
 
 // Reviewed library entries are names and demonstrations only. Dose and wording are the clinician's.
 const LIBRARY = [
@@ -64,6 +66,8 @@ export default function Programme() {
   const shown = LIBRARY.filter((x) => `${x.name} ${x.area}`.toLowerCase().includes(query.trim().toLowerCase()))
   const lib = LIBRARY.find((x) => x.id === preview) ?? LIBRARY[0]
   const inPlan = draft.exercises.some((e) => e.name === lib.name)
+  const libClip = clipForExercise(lib.name)
+  const still = <Photo src={lib.image} alt={`Photo for ${lib.name}`} className="w-full aspect-video rounded-media" />
   const add = () => { edit({ exercises: [...draft.exercises, { id: `${lib.id}-${draft.exercises.length + 1}`, name: lib.name, minutes: null, reps: null, instructions: '', stop: '' }] }); setSel(draft.exercises.length) }
   const cur = draft.exercises[sel]
   const passed = checked !== null && checked.length === 0
@@ -98,8 +102,11 @@ export default function Programme() {
               {!shown.length && <li className="p-step-3"><Meta>No library exercise matches “{query}”.</Meta></li>}
             </ul>
             <div className="flex flex-col gap-step-3">
-              <Photo src={lib.image} alt={`Demonstration photo for ${lib.name}`} className="w-full aspect-video rounded-media" />
-              <div><RowTitle>{lib.name}</RowTitle><Meta>{lib.area} · recorded demonstration</Meta></div>
+              {libClip
+                ? <ExerciseGuide key={lib.id} clip={libClip} className="w-full aspect-[4/3]" fallback={still} />
+                : still}
+              <div><RowTitle>{lib.name}</RowTitle><Meta>{lib.area} · {libClip ? 'animated guide' : 'photo'}</Meta></div>
+              <Meta>The animation shows the general movement only. The patient follows the instructions you write, and sees a note saying so.</Meta>
               <Button variant="secondary" size="sm" icon={Plus} onClick={add} disabled={inPlan} className="self-start">Add to sequence</Button>
               {inPlan && <Meta>Already in the sequence.</Meta>}
             </div>

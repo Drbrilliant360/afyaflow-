@@ -31,7 +31,7 @@ export function StepReview({ a }: { a: Answers }) {
     move && `${t('Place', 'Mahali')}: ${pick(lang, PLACE_LABEL[a.facility])}`,
     move && `${t('Equipment', 'Vifaa')}: ${a.equipment.includes(NO_EQUIPMENT) || a.equipment.length === 0 ? l('noEquipment') : a.equipment.join(', ')}`,
     move && `${t('Experience', 'Uzoefu')}: ${a.experience === 'Beginner' ? t('Beginner', 'Mwanzo') : t('Some experience', 'Uzoefu kiasi')}`,
-    move && `${t('Guidance', 'Maelekezo')}: ${a.guidance === 'video' ? t('Video', 'Video') : t('Illustrated, low data', 'Picha, data kidogo')}`,
+    move && `${t('Guidance', 'Maelekezo')}: ${a.guidance === 'video' ? t('3D guide', 'Mwongozo wa 3D') : t('Photo and steps', 'Picha na hatua')}`,
     food && a.pantry.length > 0 && `${t('At home', 'Nyumbani')}: ${a.pantry.join(', ')}`,
     a.region && `${t('Region', 'Mkoa')}: ${a.region}`,
     `${t('Safety questions', 'Maswali ya usalama')}: ${t('Answered', 'Yamejibiwa')}`,

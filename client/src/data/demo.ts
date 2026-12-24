@@ -5,6 +5,7 @@
  */
 import type { Bi } from '../lib/i18n'
 import { PHOTOS } from '../lib/photos'
+import type { ClipId } from '../guide/catalog'
 
 export const DEMO_NOW = { iso: '2026-12-24T06:20:00+03:00', date: '2026-12-24', time: '06:20', tz: 'EAT' }
 export const DEMO_DATE_LABEL: Bi = { en: 'Thursday, 24 December 2026', sw: 'Alhamisi, 24 Desemba 2026' }
@@ -44,21 +45,46 @@ export interface Routine {
   image: string
   alt: string
   /** Chapters for the full-length routine; the player scales these to the chosen duration. */
-  chapters: { title: Bi; cue: Bi; share: number }[]
+  chapters: { title: Bi; cue: Bi; share: number; clip: ClipId }[]
 }
 
+// Each chapter names the animated guide clip that shows it.
+const finish: Routine['chapters'][number] = { title: { en: 'Finish and breathe', sw: 'Maliza na upumue' }, cue: { en: 'Stand tall. Three slow breaths before you go.', sw: 'Simama wima. Pumua polepole mara tatu kabla ya kuondoka.' }, share: 0.2, clip: 'breathe' }
+const sideReach: Routine['chapters'][number] = { title: { en: 'Standing side reach', sw: 'Kunyoosha upande ukiwa umesimama' }, cue: { en: 'Reach one arm overhead and lean gently. Keep both feet flat.', sw: 'Nyoosha mkono mmoja juu na uiname taratibu. Miguu yote ibaki sakafuni.' }, share: 0.3, clip: 'side-reach' }
 const mobilityChapters: Routine['chapters'] = [
-  { title: { en: 'Warm-up', sw: 'Kupasha mwili' }, cue: { en: 'Roll your shoulders slowly and breathe out as they drop.', sw: 'Zungusha mabega polepole, toa pumzi yanaposhuka.' }, share: 0.2 },
-  { title: { en: 'Standing side reach', sw: 'Kunyoosha upande ukiwa umesimama' }, cue: { en: 'Reach one arm overhead and lean gently. Keep both feet flat.', sw: 'Nyoosha mkono mmoja juu na uiname taratibu. Miguu yote ibaki sakafuni.' }, share: 0.3 },
-  { title: { en: 'Hip circles', sw: 'Mizunguko ya nyonga' }, cue: { en: 'Hands on hips. Draw slow circles, five each way.', sw: 'Mikono kiunoni. Chora mizunguko ya polepole, mitano kila upande.' }, share: 0.3 },
-  { title: { en: 'Finish and breathe', sw: 'Maliza na upumue' }, cue: { en: 'Stand tall. Three slow breaths before you go.', sw: 'Simama wima. Pumua polepole mara tatu kabla ya kuondoka.' }, share: 0.2 },
+  { title: { en: 'Warm-up', sw: 'Kupasha mwili' }, cue: { en: 'Roll your shoulders slowly and breathe out as they drop.', sw: 'Zungusha mabega polepole, toa pumzi yanaposhuka.' }, share: 0.2, clip: 'shoulder-roll' },
+  sideReach,
+  { title: { en: 'Hip circles', sw: 'Mizunguko ya nyonga' }, cue: { en: 'Hands on hips. Draw slow circles, five each way.', sw: 'Mikono kiunoni. Chora mizunguko ya polepole, mitano kila upande.' }, share: 0.3, clip: 'hip-circles' },
+  finish,
+]
+const gymChapters: Routine['chapters'] = [
+  { title: { en: 'Warm-up march', sw: 'Kupasha mwili kwa kutembea' }, cue: { en: 'Walk on the spot at an easy pace and let your arms swing.', sw: 'Tembea palepale kwa mwendo wa kawaida huku mikono ikibembea.' }, share: 0.15, clip: 'walk' },
+  { title: { en: 'Bodyweight squat', sw: 'Kuchuchumaa bila uzito' }, cue: { en: 'Sit back as if to a chair, arms forward. Stand up slowly.', sw: 'Rudi nyuma kama unaketi kitini, mikono mbele. Simama polepole.' }, share: 0.2, clip: 'squat' },
+  { title: { en: 'Dumbbell squat', sw: 'Kuchuchumaa na dumbbells' }, cue: { en: 'Hold a light dumbbell at each side. Same slow squat, chest up.', sw: 'Shika dumbbell nyepesi kila upande. Chuchumaa polepole vilevile, kifua juu.' }, share: 0.2, clip: 'squat-dumbbell' },
+  { title: { en: 'Wall push-up', sw: 'Pushapu za ukutani' }, cue: { en: 'Hands on the wall at shoulder height. Bend your elbows, then press away.', sw: 'Mikono ukutani usawa wa mabega. Kunja viwiko, kisha jisukume.' }, share: 0.15, clip: 'wall-pushup' },
+  { title: { en: 'Bridge', sw: 'Daraja' }, cue: { en: 'Lie on your back, knees bent. Lift your hips, hold, lower slowly.', sw: 'Lala chali, magoti yamekunjwa. Inua nyonga, shikilia, shusha polepole.' }, share: 0.15, clip: 'bridge' },
+  { ...finish, share: 0.15 },
+]
+const deskChapters: Routine['chapters'] = [
+  { title: { en: 'Neck stretch', sw: 'Kunyoosha shingo' }, cue: { en: 'Sit tall. Let one ear drift toward your shoulder, hold, then change sides.', sw: 'Keti wima. Inamisha sikio moja kuelekea begani, shikilia, kisha badili upande.' }, share: 0.2, clip: 'neck-stretch' },
+  { title: { en: 'Shoulder rolls', sw: 'Kuzungusha mabega' }, cue: { en: 'Roll your shoulders up, back and down. Keep it slow.', sw: 'Zungusha mabega juu, nyuma na chini. Fanya polepole.' }, share: 0.2, clip: 'shoulder-roll' },
+  { title: { en: 'Overhead reach', sw: 'Kunyoosha mikono juu' }, cue: { en: 'Raise both arms overhead as you breathe in. Lower as you breathe out.', sw: 'Inua mikono yote juu ukivuta pumzi. Ishushe ukitoa pumzi.' }, share: 0.2, clip: 'overhead-reach' },
+  { title: { en: 'Sit to stand', sw: 'Kuketi na kusimama' }, cue: { en: 'Lean forward, stand up tall, and sit back down with control.', sw: 'Inama mbele, simama wima, kisha keti tena taratibu.' }, share: 0.2, clip: 'sit-to-stand' },
+  finish,
+]
+const eveningChapters: Routine['chapters'] = [
+  { title: { en: 'Calf stretch', sw: 'Kunyoosha misuli ya ugoko' }, cue: { en: 'Hands on a wall. Step one leg back, heel down, and lean in. Change legs.', sw: 'Mikono ukutani. Rudisha mguu mmoja nyuma, kisigino chini, uiname mbele. Badili mguu.' }, share: 0.2, clip: 'calf-stretch' },
+  { ...sideReach, share: 0.2 },
+  { title: { en: 'Knee to chest', sw: 'Goti kifuani' }, cue: { en: 'Lie on your back. Draw one knee toward your chest, hold, then change legs.', sw: 'Lala chali. Vuta goti moja kuelekea kifuani, shikilia, kisha badili mguu.' }, share: 0.25, clip: 'knee-to-chest' },
+  { title: { en: 'Bridge', sw: 'Daraja' }, cue: { en: 'Knees bent, feet flat. Lift your hips, hold, lower slowly.', sw: 'Magoti yamekunjwa, miguu sakafuni. Inua nyonga, shikilia, shusha polepole.' }, share: 0.2, clip: 'bridge' },
+  { ...finish, share: 0.15 },
 ]
 
 export const ROUTINES: Routine[] = [
   { id: 'morning-mobility', title: { en: 'Morning mobility', sw: 'Mazoezi mepesi ya asubuhi' }, minutes: 15, place: 'Home', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'video', experience: 'Beginner', image: IMG.mobility, alt: 'Woman in teal activewear reaching sideways in a bright room with tall windows', chapters: mobilityChapters },
-  { id: 'first-day-gym', title: { en: 'First day at the gym', sw: 'Siku ya kwanza gym' }, minutes: 25, place: 'Gym', equipment: { en: 'Dumbbells', sw: 'Dumbbells' }, format: 'video', experience: 'Beginner', image: IMG.gym, alt: 'Woman holding a kettlebell in a wide squat', chapters: mobilityChapters },
-  { id: 'desk-break', title: { en: 'Desk break', sw: 'Mapumziko ya mezani' }, minutes: 10, place: 'Office', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'illustrated', experience: 'Beginner', image: IMG.desk, alt: 'Woman stretching both arms overhead beside a brick wall', chapters: mobilityChapters },
-  { id: 'evening-stretch', title: { en: 'Evening stretch', sw: 'Kunyoosha mwili jioni' }, minutes: 12, place: 'Home', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'video', experience: 'Some experience', image: IMG.evening, alt: 'Person lying on a patterned rug stretching one leg upwards', chapters: mobilityChapters },
+  { id: 'first-day-gym', title: { en: 'First day at the gym', sw: 'Siku ya kwanza gym' }, minutes: 25, place: 'Gym', equipment: { en: 'Dumbbells', sw: 'Dumbbells' }, format: 'video', experience: 'Beginner', image: IMG.gym, alt: 'Woman holding a kettlebell in a wide squat', chapters: gymChapters },
+  { id: 'desk-break', title: { en: 'Desk break', sw: 'Mapumziko ya mezani' }, minutes: 10, place: 'Office', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'illustrated', experience: 'Beginner', image: IMG.desk, alt: 'Woman stretching both arms overhead beside a brick wall', chapters: deskChapters },
+  { id: 'evening-stretch', title: { en: 'Evening stretch', sw: 'Kunyoosha mwili jioni' }, minutes: 12, place: 'Home', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'video', experience: 'Some experience', image: IMG.evening, alt: 'Person lying on a patterned rug stretching one leg upwards', chapters: eveningChapters },
 ]
 export const routineById = (id?: string) => ROUTINES.find((r) => r.id === id) ?? ROUTINES[0]
 
