@@ -96,51 +96,59 @@ export function dress(j: Joints, kit: Kit, d: Size, ribSize: readonly [number, n
   // Over the hips a short band is one piece with the pelvis. Below it the cloth hangs in two flaps hinged across the hips:
   // the front swings forward when a thigh lifts, and the back hangs down when the trunk leans forward.
   const hem = (y: number, pressed = false) => { const t = (y + 0.1) / 0.14; return { w: lerp(0.177, 0.168, t) - (pressed ? 0.022 * smooth(-0.02, 0.04, y) : 0), f: lerp(0.116, 0.112, t), b: 0.103 } }
+  // Where one piece runs in under the next (`under`), it takes the light as if it went straight on, so no line shows across the shirt.
   reshape(kit.mesh(j.pelvis, kit.geometry(new Shape().loft([
-    { y: -0.04, w: 0.169, f: 0.106, b: 0.097, e: 2.15, tip: 0.01, dip: 0.02 }, { y: 0.02, w: 0.166, f: 0.108, b: 0.099, e: 2.15 }, { y: 0.07, w: 0.162, f: 0.11, b: 0.101, e: 2.15 }, { y: 0.12, w: 0.155, f: 0.104, b: 0.098 },
+    { y: -0.04, w: 0.1725, f: 0.106, b: 0.1012, e: 2.15, tip: 0.01, dip: 0.02 }, { y: 0.02, w: 0.166, f: 0.108, b: 0.099, e: 2.15 }, { y: 0.07, w: 0.162, f: 0.11, b: 0.101, e: 2.15 }, { y: 0.12, w: 0.155, f: 0.104, b: 0.098, under: true },
   ], {
     paint: tee, around: 28, start: { lip: 0.005, depth: 0.02, inside: teeIn }, end: { cap: 0.02 },
-    other: [{ y: -0.04, w: 0.165, f: 0.106, b: 0.097, e: 2.15, tip: 0.01, dip: 0.02 }, { y: 0.02, w: 0.147, f: 0.108, b: 0.099, e: 2.15 }, { y: 0.07, w: 0.142, f: 0.11, b: 0.101, e: 2.15 }, { y: 0.12, w: 0.14, f: 0.104, b: 0.098 }],
+    other: [{ y: -0.04, w: 0.167, f: 0.106, b: 0.1012, e: 2.15, tip: 0.01, dip: 0.02 }, { y: 0.02, w: 0.147, f: 0.108, b: 0.099, e: 2.15 }, { y: 0.07, w: 0.142, f: 0.11, b: 0.101, e: 2.15 }, { y: 0.12, w: 0.14, f: 0.104, b: 0.098, under: true }],
   })), kit.cloth), onHip)
   // Rows down the outside of a flap, round its edge and back up the inside: height, how far it is drawn in, and whether it is the inside.
   // The front flap reaches up under the band; the back one starts at the hinge, so that nothing of it swings out behind when it hangs forward.
   const edge = [[-0.1, 0, 0], [-0.102, 0.4, 0], [-0.1, 1, 1], [-0.06, 1, 1]]
   const frontRows = [[0.07, 0.12, 0], [0.04, 0.05, 0], [0.01, 0.006, 0], [-0.03, 0, 0], ...edge, [-0.02, 1.2, 1], [0.03, 2.4, 1]]
   const backRows = [[-0.022, 0.1, 0], [-0.034, 0.03, 0], [-0.05, 0, 0], [-0.075, 0, 0], ...edge, [-0.045, 1.4, 1], [-0.03, 3, 1]]
-  const flap = (rows: number[][], from: number, to: number, pressed: boolean) => (u: number, v: number, out: Vector3) => {
-    const [y, inset, inside] = rows[Math.round(v * (rows.length - 1))], o = hem(Math.min(y, 0.04), pressed), g = lerp(from, to, u) / DEG
+  // `straight` gives the flap without its tucks, which is how it takes the light.
+  const flap = (rows: number[][], from: number, to: number, pressed: boolean, straight = false) => (u: number, v: number, out: Vector3) => {
+    const row = Math.round(v * (rows.length - 1)), [y, inset, inside] = rows[row], o = hem(Math.min(y, 0.04), pressed), g = lerp(from, to, u) / DEG
     // Both ends of the arc turn in under the other flap at the sides, and the top turns in under the band.
-    const tuck = 0.05 * (1 - smooth(0, 0.1, u)) + 0.05 * smooth(0.9, 1, u), sin = Math.sin(g), cos = Math.cos(g), deep = cos >= 0 ? o.f : o.b
-    const k = 1 - tuck - (inside ? (inset * 0.005 * Math.sin(Math.PI * u) ** 0.4) / deep : inset)
+    const tuck = straight ? 0 : 0.05 * (1 - smooth(0, 0.1, u)) + 0.05 * smooth(0.9, 1, u), sin = Math.sin(g), cos = Math.cos(g), deep = cos >= 0 ? o.f : o.b
+    const k = 1 - tuck - (inside ? (inset * 0.005 * Math.sin(Math.PI * u) ** 0.4) / deep : straight && row < rows.findIndex((r) => !r[1]) ? 0 : inset)
     out.set(o.w * k * Math.sign(sin) * Math.abs(sin) ** (2 / 2.15), y - HIP.y, deep * k * Math.sign(cos) * Math.abs(cos) ** (2 / 2.15))
   }
   const flapMesh = (hinge: Object3D, rows: number[][], from: number, to: number) => reshape(kit.mesh(hinge, kit.geometry(new Shape().surface(28, rows.length - 1, flap(rows, from, to, false), {
-    paint: (_, __, v) => (rows[Math.round(v * (rows.length - 1))][2] ? teeIn : tee), flip: true, other: flap(rows, from, to, true),
+    paint: (_, __, v) => (rows[Math.round(v * (rows.length - 1))][2] ? teeIn : tee), flip: true, other: flap(rows, from, to, true), lit: flap(rows, from, to, false, true), otherLit: flap(rows, from, to, true, true),
   })), kit.cloth), onHip)
   flapMesh(swinging(j.pelvis, HIP.y, j.legL, j.legR, 0.8), frontRows, -98, 98)
   flapMesh(hanging(j.pelvis, HIP.y, j.legL, j.legR, 0.75), backRows, 82, 278)
   reshape(kit.mesh(j.spine, kit.geometry(new Shape().loft([
-    { y: -0.06, w: 0.16, f: 0.108, b: 0.1, e: 2.15 }, { y: 0.03, w: 0.162, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.12, w: 0.162, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.19, w: 0.156, f: 0.104, b: 0.098 },
+    { y: -0.06, w: 0.157, f: 0.104, b: 0.096, e: 2.15, under: true }, { y: 0.03, w: 0.162, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.12, w: 0.162, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.19, w: 0.156, f: 0.104, b: 0.098, under: true },
   ], {
     paint: tee, around: 28, start: { cap: 0.02 }, end: { cap: 0.02 },
-    other: [{ y: -0.06, w: 0.14, f: 0.108, b: 0.1, e: 2.15 }, { y: 0.03, w: 0.142, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.12, w: 0.152, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.19, w: 0.156, f: 0.104, b: 0.098 }],
+    other: [{ y: -0.06, w: 0.14, f: 0.104, b: 0.096, e: 2.15, under: true }, { y: 0.03, w: 0.142, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.12, w: 0.152, f: 0.11, b: 0.1, e: 2.15 }, { y: 0.19, w: 0.156, f: 0.104, b: 0.098, under: true }],
   })), kit.cloth), onHip)
 
   // The chest is the piece that swells with each breath, so it is made to the measure the breath scales. It runs in
   // under the pieces above and below it, so that it swells without a step. A small white leaf sits on the left of it.
   const RIB_Y = 0.062, measure = placed(0, -RIB_Y / ribSize[1], 0, [0, 0, 0], [1 / ribSize[0], 1 / ribSize[1], 1 / ribSize[2]])
   const leaf = measure.clone().multiply(placed(0.074, 0.108, 0.1035, [-14, 19, -32]))
-  const ribs = kit.mesh(j.chest, kit.geometry(new Shape()
-    .loft([
-      { y: -0.13, w: 0.14, f: 0.072, b: 0.09, e: 2.15 }, { y: -0.04, w: 0.156, f: 0.1, b: 0.099, e: 2.15 }, { y: 0.04, w: 0.163, f: 0.112, b: 0.102, e: 2.15 }, { y: 0.09, w: 0.165, f: 0.114, b: 0.102, e: 2.15 }, { y: 0.15, w: 0.154, f: 0.094, b: 0.086 },
-    ], { paint: tee, around: 28, start: { cap: 0.02 }, end: { cap: 0.03 }, at: measure })
-    .surface(8, 2, (u, v, out) => out.set((v - 0.5) * 0.017 * Math.sin(Math.PI * u) ** 0.75 * (1 - 0.35 * u), (u - 0.5) * 0.034, 0), { paint: hex(0xe9e6e0), at: leaf, flip: true })), kit.cloth)
+  // A full breath (see pose.ts) makes the piece this much larger each way and moves it this far forward. Its top edge
+  // is under the yoke, which does not move: the second form holds that edge where it is, so that it does not come out.
+  const BREATH = { x: 0.035, y: 0.015, z: 0.13, forward: 0.012 }
+  const held = (r: Ring): Ring => ({ ...r, y: RIB_Y + (r.y - RIB_Y) / (1 + BREATH.y), w: r.w / (1 + BREATH.x), f: (r.f - BREATH.forward) / (1 + BREATH.z), b: ((r.b ?? r.f) + BREATH.forward) / (1 + BREATH.z) })
+  const chest: Ring[] = [
+    { y: -0.13, w: 0.14, f: 0.072, b: 0.09, e: 2.15, under: true }, { y: -0.04, w: 0.156, f: 0.1, b: 0.099, e: 2.15, under: true }, { y: 0.04, w: 0.163, f: 0.112, b: 0.102, e: 2.15 }, { y: 0.09, w: 0.165, f: 0.114, b: 0.102, e: 2.15 }, { y: 0.15, w: 0.154, f: 0.094, b: 0.086, under: true },
+  ]
+  const ribs = reshape(kit.mesh(j.chest, kit.geometry(new Shape()
+    .loft(chest, { paint: tee, around: 28, start: { cap: 0.02 }, end: { cap: 0.03 }, at: measure, other: chest.map((r, k) => (k === chest.length - 1 ? held(r) : r)) })
+    .surface(8, 2, (u, v, out) => out.set((v - 0.5) * 0.017 * Math.sin(Math.PI * u) ** 0.75 * (1 - 0.35 * u), (u - 0.5) * 0.034, 0), { paint: hex(0xe9e6e0), at: leaf, flip: true })), kit.cloth),
+    () => { const grown = ribs.scale.z / ribSize[2] - 1; return (grown * (1 + BREATH.z)) / (BREATH.z * (1 + grown)) })
   ribs.position.y = RIB_Y
   ribs.scale.set(...ribSize)
   // The top of the shirt does not move with the breath: it slopes from the neck out to the shoulders and ends in a crew neck.
   kit.mesh(j.chest, kit.geometry(new Shape()
     .loft([
-      { y: 0.09, w: 0.16, f: 0.098, b: 0.098, e: 2.15 }, { y: 0.15, w: 0.165, f: 0.103, b: 0.089, e: 2.15 }, { y: 0.19, w: 0.158, f: 0.09, b: 0.073 }, { y: 0.215, w: 0.12, f: 0.074, b: 0.06 }, { y: 0.234, w: 0.072, f: 0.064, b: 0.05 },
+      { y: 0.09, w: 0.16, f: 0.098, b: 0.098, e: 2.15, under: true }, { y: 0.15, w: 0.165, f: 0.103, b: 0.089, e: 2.15 }, { y: 0.19, w: 0.158, f: 0.09, b: 0.073 }, { y: 0.215, w: 0.12, f: 0.074, b: 0.06 }, { y: 0.234, w: 0.072, f: 0.064, b: 0.05 },
     ], { paint: tee, around: 28, start: { cap: 0.02 }, end: { cap: 0.006 } })
     .hoop(0.064, 0.056, 0.007, shade(tee, 1.3), { at: placed(0, 0.236, 0.007, [10, 0, 0]) })), kit.cloth)
   kit.mesh(j.chest, kit.geometry(new Shape().ball(0, 0.226, 0.006, 0.058, 0.02, 0.052, skin)), kit.skin)

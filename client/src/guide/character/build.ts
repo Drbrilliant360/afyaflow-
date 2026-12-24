@@ -17,8 +17,10 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
  * One cross-section of a lofted shape: a rounded outline in the x-z plane at height `y`.
  * `w` is the half-width (x), `f` and `b` how far it reaches to the front (+z) and the back,
  * `e` how square it is (2 is an ellipse), `tip` how far its front edge rises and `dip` how far its back edge falls (as far as the front rises, unless given).
+ * `under` marks a ring that is drawn in under a neighbouring piece. It is lit as if the wall it comes from went straight on,
+ * so that no line shows where one piece hands over to the other.
  */
-export interface Ring { y: number; w: number; f: number; b?: number; x?: number; z?: number; e?: number; tip?: number; dip?: number }
+export interface Ring { y: number; w: number; f: number; b?: number; x?: number; z?: number; e?: number; tip?: number; dip?: number; under?: boolean }
 /** How a loft ends: left open, closed by a dome `cap` metres high, or turned in as the edge of a garment `lip` metres thick. */
 type End = 'open' | { cap: number } | { lip: number; depth: number; inside: Color }
 interface LoftOptions { paint: Paint; around?: number; rows?: number; start?: End; end?: End; at?: Matrix4; other?: Ring[] }
@@ -68,16 +70,19 @@ export class Shape {
   /**
    * A grid of `nu` by `nv` faces over a surface. `closed` joins the last column to the first; rows that
    * shrink to a point (the pole of a dome) are found and smoothed. `flip` turns the faces over.
+   * `lit` is a surface to take the light as, in place of the shape's own: its points give the normals.
    */
-  surface(nu: number, nv: number, point: Point, o: { paint: Paint; closed?: boolean; flip?: boolean; at?: Matrix4; other?: Point }) {
+  surface(nu: number, nv: number, point: Point, o: { paint: Paint; closed?: boolean; flip?: boolean; at?: Matrix4; other?: Point; lit?: Point; otherLit?: Point }) {
     const cols = o.closed ? nu : nu + 1, first = this.position.length / 3, count = cols * (nv + 1)
     const flip = !!o.flip !== (o.at ? o.at.determinant() < 0 : false)
-    const fill = (fn: Point, position: number[], normal: number[]) => {
-      const at = position.length
-      for (let j = 0; j <= nv; j++) for (let i = 0; i < cols; i++) { fn(i / nu, j / nv, a); if (o.at) a.applyMatrix4(o.at); position.push(a.x, a.y, a.z) }
+    const fill = (fn: Point, position: number[], normal: number[], lit?: Point) => {
+      const lay = (form: Point, into: number[]) => { for (let j = 0; j <= nv; j++) for (let i = 0; i < cols; i++) { form(i / nu, j / nv, a); if (o.at) a.applyMatrix4(o.at); into.push(a.x, a.y, a.z) } }
+      const seen = lit ? [] : position, at = seen.length
+      lay(fn, position)
+      if (lit) lay(lit, seen)
       const sum = new Float32Array(count * 3)
       const face = (i0: number, i1: number, i2: number) => {
-        a.fromArray(position, at + i0 * 3); b.fromArray(position, at + i1 * 3).sub(a); c.fromArray(position, at + i2 * 3).sub(a); n.crossVectors(b, c)
+        a.fromArray(seen, at + i0 * 3); b.fromArray(seen, at + i1 * 3).sub(a); c.fromArray(seen, at + i2 * 3).sub(a); n.crossVectors(b, c)
         for (const i of [i0, i1, i2]) { sum[i * 3] += n.x; sum[i * 3 + 1] += n.y; sum[i * 3 + 2] += n.z }
       }
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
@@ -86,7 +91,7 @@ export class Shape {
       }
       // A row whose points all meet is a pole: its points share one normal.
       for (const j of [0, nv]) {
-        a.fromArray(position, at + j * cols * 3); b.fromArray(position, at + (j * cols + Math.floor(cols / 2)) * 3)
+        a.fromArray(seen, at + j * cols * 3); b.fromArray(seen, at + (j * cols + Math.floor(cols / 2)) * 3)
         if (a.distanceToSquared(b) > 1e-12) continue
         n.set(0, 0, 0)
         for (let i = 0; i < cols; i++) { n.x += sum[(j * cols + i) * 3]; n.y += sum[(j * cols + i) * 3 + 1]; n.z += sum[(j * cols + i) * 3 + 2] }
@@ -95,8 +100,8 @@ export class Shape {
       for (let i = 0; i < count; i++) { n.fromArray(sum, i * 3).normalize(); normal.push(n.x, n.y, n.z) }
     }
     if (o.other && !this.other) this.other = { position: [...this.position], normal: [...this.normal] }
-    fill(point, this.position, this.normal)
-    if (this.other) fill(o.other ?? point, this.other.position, this.other.normal)
+    fill(point, this.position, this.normal, o.lit)
+    if (this.other) fill(o.other ?? point, this.other.position, this.other.normal, o.other ? o.otherLit : o.lit)
     for (let j = 0; j <= nv; j++) for (let i = 0; i < cols; i++) {
       const k = first + j * cols + i
       // The colour rule sees the point before it is moved into place.
@@ -114,6 +119,13 @@ export class Shape {
   loft(rings: Ring[], o: LoftOptions) {
     const around = o.around ?? 20, per = o.rows ?? 4, spans = rings.length - 1, down = rings[spans].y < rings[0].y
     const forms = [stack(rings), o.other ? stack(o.other) : null]
+    // A ring drawn in under a neighbour takes the light as the nearest ring that is not: the same outline, at its own height.
+    const straight = (list: Ring[] | undefined) => (list?.some((r) => r.under) ? stack(list.map((r, k) => {
+      let near: Ring | undefined
+      for (let d = 1; r.under && d < list.length && !near; d++) near = [list[k - d], list[k + d]].find((other) => other && !other.under)
+      return near ? { ...near, y: r.y } : r
+    })) : null)
+    const lit = [straight(rings), straight(o.other)]
     const ending = (end: End | undefined, t: number, dir: number): Row[] => {
       if (!end || end === 'open') return []
       // A dome. Its first row repeats the rim, so the dome's curve does not tilt the shading of the wall it closes.
@@ -137,7 +149,9 @@ export class Shape {
     }
     const base = o.paint
     const paint: Paint = shadow ? (p, u, v) => (rows[Math.round(v * (rows.length - 1))].inside ? shadow : base instanceof Color ? base : base(p, u, v)) : base
-    return this.surface(around, rows.length - 1, place(forms[0]!), { paint, closed: true, flip: down, at: o.at, other: forms[1] ? place(forms[1]) : undefined })
+    return this.surface(around, rows.length - 1, place(forms[0]!), {
+      paint, closed: true, flip: down, at: o.at, other: forms[1] ? place(forms[1]) : undefined, lit: lit[0] ? place(lit[0]) : undefined, otherLit: lit[1] ? place(lit[1]) : undefined,
+    })
   }
 
   /** A ball, or with three radii an egg. */
