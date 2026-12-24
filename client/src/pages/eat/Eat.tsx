@@ -4,7 +4,8 @@ import { Clock, MapPin, PackageOpen, Pencil, Plus, Search, SearchX, Wallet } fro
 import { purchaseTotal, totalVerified, useStore } from '../../store'
 import { L, pick, tzs, useL, useT } from '../../lib/i18n'
 import { RECIPES, type Recipe } from '../../data/demo'
-import { Button, ButtonLink, Card, Chip, cn, Dialog, Field, Input, Meta, Mono, Notice, PageTitle, Photo, RemovableChip, RowTitle, SectionTitle, Select, Tabs } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, Chip, cn, Dialog, Field, Input, Meta, Mono, Notice, PageBanner, Photo, RemovableChip, RowTitle, SectionTitle, Select, Tabs } from '../../ui'
 import ShoppingList from './ShoppingList'
 
 type Tab = 'meals' | 'kitchen' | 'list'
@@ -53,16 +54,16 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
 
   return (
     <div className="flex flex-col gap-step-5 rail:gap-step-6">
-      <header className="flex flex-col gap-step-3 rail:gap-step-4">
+      <div className="flex flex-col gap-step-3 rail:gap-step-4">
+        <PageBanner src={PHOTOS.market} position="object-[50%_35%]">{t('What can I make tonight?', 'Naweza kupika nini leo usiku?')}</PageBanner>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-step-3">
-          <PageTitle>{t('What can I make tonight?', 'Naweza kupika nini leo usiku?')}</PageTitle>
+          <Tabs label={t('Eat sections', 'Sehemu za lishe')} value={tab as Tab} onChange={(id) => nav(PATH[id])} tabs={[{ id: 'meals', label: t('Meals', 'Milo') }, { id: 'kitchen', label: t('My kitchen', 'Jiko langu') }, { id: 'list', label: l('shoppingList') }]} />
           <button type="button" onClick={() => setEditBudget(true)} aria-label={t('Edit budget', 'Badili bajeti')} className="pressable inline-flex items-center justify-between gap-step-2 min-h-[44px] px-step-3 md:px-step-4 rounded-control bg-surface border border-outline hover:bg-surface-container shrink-0">
             <span className="inline-flex items-center gap-step-2"><Wallet className="w-4 h-4 text-primary" strokeWidth={1.75} aria-hidden /><Mono as="span" className="!text-on-surface">{tzs(b.amount)} · {b.people} {b.people === 1 ? t('person', 'mtu') : t('people', 'watu')} · {meal}</Mono></span>
             <Pencil className="w-4 h-4 text-on-surface-variant" strokeWidth={1.75} aria-hidden />
           </button>
         </div>
-        <Tabs label={t('Eat sections', 'Sehemu za lishe')} value={tab as Tab} onChange={(id) => nav(PATH[id])} tabs={[{ id: 'meals', label: t('Meals', 'Milo') }, { id: 'kitchen', label: t('My kitchen', 'Jiko langu') }, { id: 'list', label: l('shoppingList') }]} />
-      </header>
+      </div>
 
       {tab === 'meals' && (<>
         <Card aria-label={t('Pantry items', 'Vitu vya jikoni')} className="flex flex-col gap-step-4">
@@ -94,7 +95,7 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
               return (
                 <Card as="article" key={r.id} elevated={i === 0} className="flex flex-col md:flex-row md:items-center justify-between gap-step-3 md:gap-step-6">
                   <div className="flex items-center gap-step-3 md:gap-step-6 min-w-0">
-                    <Photo src={r.image} alt={r.alt} className="w-24 h-20 md:w-44 md:h-auto md:aspect-[4/3] rounded-media shrink-0" />
+                    <Photo src={r.image} alt={r.alt} sizes="180px" className="w-24 h-20 md:w-44 md:h-auto md:aspect-[4/3] rounded-media shrink-0" />
                     <div className="min-w-0 flex flex-col gap-step-1 md:gap-step-2">
                       <RowTitle className="md:!text-headline-section text-balance">{pick(lang, r.title)}</RowTitle>
                       {/* No affordability claim when a price is missing. */}

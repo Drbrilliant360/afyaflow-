@@ -4,20 +4,25 @@
  * All prices are illustrative; nothing here asserts a real partnership or medical outcome.
  */
 import type { Bi } from '../lib/i18n'
+import { PHOTOS } from '../lib/photos'
 
 export const DEMO_NOW = { iso: '2026-12-24T06:20:00+03:00', date: '2026-12-24', time: '06:20', tz: 'EAT' }
 export const DEMO_DATE_LABEL: Bi = { en: 'Thursday, 24 December 2026', sw: 'Alhamisi, 24 Desemba 2026' }
 export const DEMO_DATE_SHORT: Bi = { en: 'Thu, 24 Dec 2026', sw: 'Alh, 24 Des 2026' }
 
-// Stitch-generated photography. Replace with licensed Tanzanian photography before release;
-// <Photo> falls back to a neutral tile if a URL stops resolving.
+// Generated stand-ins, kept where no free photo shows the right thing: the ugali meal and the clinic
+// exercise library. Replace before release; <Photo> falls back to a neutral tile if a URL stops resolving.
 const G = 'https://lh3.googleusercontent.com/aida/'
 export const IMG = {
-  mobility: G + 'ALJJyrB3q_fbP_zJIxcSYw-YFcA6zSItB9rB0ccfCrn4s6fi6ucHTD06PE7x0wlAD0420yEHKeZva8tXYjH8y9ZXKvmMOMj848m1bdcE8ups31c4ig_15y4QsP2qAu9zWbPynAJPA2KAc_bfTXoqxnEpQ57hLcfYvZRFupf2vRZZxDZvWu-s6K-EVDM1-MeVJK8y91O-NwEVhzQfMH_Kvhhq_VgeBhfaiXfetcG-oH2Exh7IMk8h-xA7p2tLvPFj4k3VyyqCWSE4JA',
-  gym: G + 'ALJJyrCVvh9u_J9IRFe0W8uG71FA4-Ws7WLfx5CL3W20Jwa1yV16ny4Yt64fTq_FoWjeZ9Ulbdc_L7AvUnp6EDwkc_viliNwmQaaXdXH_f1_QqDCq1JcZCRVNCENGtUn50OStYtoRg8jLVqa6em2cCxaYu-cW9YAQtMbNQiTdFJQE6_Jdjsahy2AtdP2tlJH6vqv81rT4u9zKF0EgmI6xJY0uebnQnvFJbY88U1-GQoM225okioz5irTmg',
-  desk: G + 'ALJJyrAvzcb5OtAYD0Rth7zuWmJoqwkTblVFhWmvIyqquT22aYGbU85bjGtLq9Yq5jNbQN2s3SvzIM6Ijf9sQvji1I8ngzkfi0_y49ENYMMJhv0lO_Jh52vRGJI_ahm8QRTARI4LikRLuejmMLjoI-WuhevRaF8VMbPCZerIRtgYkHNz_6-j0ExeIuHcQcVYRzQ2Oepcvs4d4OvAld928qxL6dwAsW7HVtpKtCypNmd6uxF5X3Y142-kGMkVJV2r',
-  riceBeans: G + 'ALJJyrAejIfaIi13KF7INNJRS-OETF27yr3SFRatHYQlJFXvmbw9wGvlIMz3YrZETul0LC8CybmzSbAIr3c7HLyI8ZsxpgIxF9IOlvRblo9QpN-Pa2BuF4apL-YgkwmIupvp3D_iJWv1radu2MYwsPN_5zMgN60Bg8iAum9SBrjLzqO0TQGwmZiiWiKQOpGnqod_5lQl0_ksrCUGcK6xu1OqY56ibzp7DiqDFN7WbnOs9geebMDxaDP5H7E9ELZHmA',
+  mobility: PHOTOS.sideReach,
+  gym: PHOTOS.kettlebell,
+  desk: PHOTOS.armsUp,
+  evening: PHOTOS.legStretch,
+  riceBeans: PHOTOS.beansBowl,
   ugali: G + 'ALJJyrCK1zWlBrxL5Y6-GziniMfkyG7KX9oNdz_9cls0w2W8WjSGyBM0xLwzqe6cEc8fP58F_AigYbb07FCwyHo1C0KsE6hGRUZsNytdNoA644dOTRYyP1bQaC6_6DVTXUg-qRH9cnOyqon_TveUy24to4JNxjqZlaW0WBoZr5pALBynmE-rF87SpxKzKGn6JLdElKNblFE-_lBVC2NQjPKkUdKGXmvKToR5DDkzAFnfh6UaWJxuqUSR1YwifqzUvQ',
+  libStanding: G + 'ALJJyrB3q_fbP_zJIxcSYw-YFcA6zSItB9rB0ccfCrn4s6fi6ucHTD06PE7x0wlAD0420yEHKeZva8tXYjH8y9ZXKvmMOMj848m1bdcE8ups31c4ig_15y4QsP2qAu9zWbPynAJPA2KAc_bfTXoqxnEpQ57hLcfYvZRFupf2vRZZxDZvWu-s6K-EVDM1-MeVJK8y91O-NwEVhzQfMH_Kvhhq_VgeBhfaiXfetcG-oH2Exh7IMk8h-xA7p2tLvPFj4k3VyyqCWSE4JA',
+  libGym: G + 'ALJJyrCVvh9u_J9IRFe0W8uG71FA4-Ws7WLfx5CL3W20Jwa1yV16ny4Yt64fTq_FoWjeZ9Ulbdc_L7AvUnp6EDwkc_viliNwmQaaXdXH_f1_QqDCq1JcZCRVNCENGtUn50OStYtoRg8jLVqa6em2cCxaYu-cW9YAQtMbNQiTdFJQE6_Jdjsahy2AtdP2tlJH6vqv81rT4u9zKF0EgmI6xJY0uebnQnvFJbY88U1-GQoM225okioz5irTmg',
+  libDesk: G + 'ALJJyrAvzcb5OtAYD0Rth7zuWmJoqwkTblVFhWmvIyqquT22aYGbU85bjGtLq9Yq5jNbQN2s3SvzIM6Ijf9sQvji1I8ngzkfi0_y49ENYMMJhv0lO_Jh52vRGJI_ahm8QRTARI4LikRLuejmMLjoI-WuhevRaF8VMbPCZerIRtgYkHNz_6-j0ExeIuHcQcVYRzQ2Oepcvs4d4OvAld928qxL6dwAsW7HVtpKtCypNmd6uxF5X3Y142-kGMkVJV2r',
 }
 
 export type Place = 'Home' | 'Gym' | 'Outdoors' | 'Office'
@@ -50,10 +55,10 @@ const mobilityChapters: Routine['chapters'] = [
 ]
 
 export const ROUTINES: Routine[] = [
-  { id: 'morning-mobility', title: { en: 'Morning mobility', sw: 'Mazoezi mepesi ya asubuhi' }, minutes: 15, place: 'Home', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'video', experience: 'Beginner', image: IMG.mobility, alt: 'Instructor demonstrating a gentle standing morning mobility stretch in a sunlit living room', chapters: mobilityChapters },
-  { id: 'first-day-gym', title: { en: 'First day at the gym', sw: 'Siku ya kwanza gym' }, minutes: 25, place: 'Gym', equipment: { en: 'Dumbbells', sw: 'Dumbbells' }, format: 'video', experience: 'Beginner', image: IMG.gym, alt: 'Adult learning a dumbbell movement in a neighbourhood gym', chapters: mobilityChapters },
-  { id: 'desk-break', title: { en: 'Desk break', sw: 'Mapumziko ya mezani' }, minutes: 10, place: 'Office', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'illustrated', experience: 'Beginner', image: IMG.desk, alt: 'Office worker doing a gentle standing shoulder stretch beside a desk', chapters: mobilityChapters },
-  { id: 'evening-stretch', title: { en: 'Evening stretch', sw: 'Kunyoosha mwili jioni' }, minutes: 12, place: 'Home', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'video', experience: 'Some experience', image: IMG.mobility, alt: 'Evening floor and standing stretch routine at home', chapters: mobilityChapters },
+  { id: 'morning-mobility', title: { en: 'Morning mobility', sw: 'Mazoezi mepesi ya asubuhi' }, minutes: 15, place: 'Home', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'video', experience: 'Beginner', image: IMG.mobility, alt: 'Woman in teal activewear reaching sideways in a bright room with tall windows', chapters: mobilityChapters },
+  { id: 'first-day-gym', title: { en: 'First day at the gym', sw: 'Siku ya kwanza gym' }, minutes: 25, place: 'Gym', equipment: { en: 'Dumbbells', sw: 'Dumbbells' }, format: 'video', experience: 'Beginner', image: IMG.gym, alt: 'Woman holding a kettlebell in a wide squat', chapters: mobilityChapters },
+  { id: 'desk-break', title: { en: 'Desk break', sw: 'Mapumziko ya mezani' }, minutes: 10, place: 'Office', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'illustrated', experience: 'Beginner', image: IMG.desk, alt: 'Woman stretching both arms overhead beside a brick wall', chapters: mobilityChapters },
+  { id: 'evening-stretch', title: { en: 'Evening stretch', sw: 'Kunyoosha mwili jioni' }, minutes: 12, place: 'Home', equipment: { en: 'No equipment', sw: 'Bila vifaa' }, format: 'video', experience: 'Some experience', image: IMG.evening, alt: 'Person lying on a patterned rug stretching one leg upwards', chapters: mobilityChapters },
 ]
 export const routineById = (id?: string) => ROUTINES.find((r) => r.id === id) ?? ROUTINES[0]
 
@@ -85,7 +90,7 @@ export const RECIPES: Recipe[] = [
     minutes: 30,
     method: { en: '1 pot', sw: 'Sufuria 1' },
     image: IMG.riceBeans,
-    alt: 'Steamed rice, stewed kidney beans and sautéed mchicha greens on a wooden table',
+    alt: 'Bowl of stewed beans, cooked greens and grains',
     allergens: { en: 'No common allergens listed. Check your own restrictions.', sw: 'Hakuna vizio vya kawaida vilivyoorodheshwa. Angalia vikwazo vyako.' },
     ingredients: [
       { id: 'rice', name: { en: 'Rice', sw: 'Mchele' }, qty: '1 cup', group: 'Pantry', price: 0, atHome: true },

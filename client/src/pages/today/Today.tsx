@@ -5,7 +5,8 @@ import { sessionsDone, sessionsPlanned, useStore, type DayStatus } from '../../s
 import { L, pick, tzs, useL, useT } from '../../lib/i18n'
 import { PLACE_LABEL, recipeById, routineById, WEEK_DAYS, type Place } from '../../data/demo'
 import { sessionMeta, sessionTitle } from '../../lib/session'
-import { Button, ButtonLink, Card, Chip, cn, DayLine, Dialog, Field, Input, Marker, Meta, Mono, Notice, PageTitle, Photo, RowTitle, SectionTitle, TextButton, TextLink, Time24, type DayLineItem, type MarkerState } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, Chip, cn, DayLine, Dialog, Field, Input, Marker, Meta, Mono, Notice, PageBanner, Photo, RowTitle, SectionTitle, TextButton, TextLink, Time24, type DayLineItem, type MarkerState } from '../../ui'
 
 const weekMarker: Record<DayStatus, MarkerState> = { done: 'done', rest: 'rest', today: 'next', planned: 'scheduled', skipped: 'skipped', unrecorded: 'unrecorded' }
 
@@ -36,7 +37,7 @@ export default function Today({ edit }: { edit?: boolean }) {
   return (
     <div className="grid grid-cols-1 rail:grid-cols-12 gap-step-5 rail:gap-step-6 items-start">
       <div className="rail:col-span-8 flex flex-col gap-step-5 rail:gap-step-8">
-        <PageTitle sub={t('What fits your morning?', 'Nini kinakufaa asubuhi hii?')}>{account === 'neema' ? 'Habari, Neema' : 'Habari, Asha'}</PageTitle>
+        <PageBanner src={PHOTOS.goldenSea} position="object-[50%_60%]" sub={t('What fits your morning?', 'Nini kinakufaa asubuhi hii?')}>{account === 'neema' ? 'Habari, Neema' : 'Habari, Asha'}</PageBanner>
 
         {urgent ? (
           <Notice tone="urgent" icon={ShieldAlert} role="alert" className="p-step-5">

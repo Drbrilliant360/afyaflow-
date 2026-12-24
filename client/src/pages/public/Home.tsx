@@ -4,7 +4,8 @@ import { ChevronDown, Eye, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useStore } from '../../store'
 import { tzs, useT } from '../../lib/i18n'
 import { IMG } from '../../data/demo'
-import { ButtonLink, Card, Checkbox, Chip, cn, Meta, Mono, Notice, Photo, Pill, RowTitle, TextLink } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Backdrop, ButtonLink, Card, Checkbox, Chip, cn, Meta, Mono, Notice, Photo, Pill, RowTitle, TextLink } from '../../ui'
 
 const wrap = 'max-w-[1200px] mx-auto px-step-4 md:px-step-8'
 const h2 = 'font-display text-[30px] leading-[36px] md:text-[40px] md:leading-[46px] tracking-[-0.03em] font-[550] text-on-surface text-balance'
@@ -25,6 +26,8 @@ export default function Home() {
 
   return (
     <div className="flex flex-col">
+      <div className="relative isolate overflow-hidden bg-canvas">
+      <div className="leaf-shadow absolute inset-0 -z-10 opacity-70" aria-hidden />
       <section className={cn(wrap, 'w-full py-step-8 md:py-step-16 grid grid-cols-1 rail:grid-cols-12 gap-step-6 rail:gap-step-8 items-center')}>
         <div className="rail:col-span-7 flex flex-col gap-step-5 md:gap-step-6 items-start">
           <h1 className="font-display text-display-public-mobile md:text-display-public text-on-surface">
@@ -32,7 +35,7 @@ export default function Home() {
             <span className="block">
               {t('that fits your', 'unaoendana na')}{' '}
               <span aria-hidden className="hidden md:inline-block align-middle w-[1.5em] h-[0.72em] rounded-full overflow-hidden bg-primary-container -translate-y-[0.06em]">
-                <img src={IMG.riceBeans} alt="" className="w-full h-full object-cover" />
+                <Photo src={IMG.riceBeans} alt="" sizes="120px" className="w-full h-full" />
               </span>{' '}
               {t('day.', 'siku yako.')}
             </span>
@@ -43,29 +46,31 @@ export default function Home() {
           </p>
           <ButtonLink to="/setup" className="w-full sm:w-auto">{t('Build my plan', 'Tengeneza mpango wangu')}</ButtonLink>
         </div>
-        <Figure className="hidden rail:block rail:col-span-5" />
+        <Figure className="hidden rail:flex rail:col-span-5" />
       </section>
+      </div>
 
-      <Demo id="movement" title={t('Only ten minutes?', 'Una dakika kumi tu?')} to="/how-it-works#fits" link={t('See how it works', 'Ona inavyofanya kazi')}
+      <Demo id="movement" photo={PHOTOS.armsUp} title={t('Only ten minutes?', 'Una dakika kumi tu?')} to="/how-it-works#fits" link={t('See how it works', 'Ona inavyofanya kazi')}
         body={t('Tell AfyaFlow how long you have. A shorter routine keeps its own warm-up and finish, so nothing is skipped.', 'Iambie AfyaFlow una muda gani. Mazoezi mafupi yana sehemu yake ya kupasha mwili na kumaliza, hakuna kinachorukwa.')}>
         <DurationPreview />
       </Demo>
-      <Demo id="food" flip title={t('What’s in your kitchen?', 'Una nini jikoni?')} to="/how-it-works#week" link={t('See a first week', 'Ona wiki ya kwanza')}
+      <Demo id="food" flip photo={PHOTOS.market} title={t('What’s in your kitchen?', 'Una nini jikoni?')} to="/how-it-works#week" link={t('See a first week', 'Ona wiki ya kwanza')}
         body={t('Tick what you already have. The meal plan starts from your pantry and only lists what is left to buy.', 'Weka alama kwa ulivyonavyo. Mpango wa mlo unaanza na ulivyonavyo na kuorodhesha vinavyobaki kununua tu.')}>
         <PantryPreview />
       </Demo>
-      <Demo id="recovery" title={t('Between appointments', 'Kati ya miadi')} to="/how-it-works#recovery-explained" link={t('How clinician assignment works', 'Jinsi mtaalamu anavyopanga mazoezi')}
+      <Demo id="recovery" photo={PHOTOS.clinicians} title={t('Between appointments', 'Kati ya miadi')} to="/how-it-works#recovery-explained" link={t('How clinician assignment works', 'Jinsi mtaalamu anavyopanga mazoezi')}
         body={t('Follow the exercises your physiotherapist assigned. Repetitions and duration stay exactly as they set them.', 'Fuata mazoezi uliyopangiwa na mtaalamu wako wa fiziotherapia. Marudio na muda hubaki kama alivyoweka.')}>
         <AssignedPreview />
       </Demo>
 
-      <section id="privacy" aria-labelledby="privacy-h" className="scroll-mt-[88px] bg-canvas border-y border-outline-variant">
+      <section id="privacy" aria-labelledby="privacy-h" className="scroll-mt-[88px] relative isolate bg-primary-container border-y border-outline-variant">
+        <div className="paper absolute inset-0 -z-10 opacity-80" aria-hidden />
         <div className={cn(wrap, 'py-step-12 md:py-step-24 grid grid-cols-1 rail:grid-cols-12 gap-step-6 rail:gap-step-8')}>
           <div className="rail:col-span-5 flex flex-col gap-step-3">
             <h2 id="privacy-h" className={h2}>{t('You choose what to share', 'Wewe unachagua cha kushiriki')}</h2>
             <p className="font-body text-body-reading text-on-surface-variant max-w-[48ch]">{t('Research, reminders and clinic sharing are separate choices. All of them start switched off.', 'Utafiti, vikumbusho na kushiriki na kliniki ni chaguo tofauti. Zote huanza zikiwa zimezimwa.')}</p>
           </div>
-          <ul className="rail:col-span-7 flex flex-col divide-y divide-outline-variant border-y border-outline-variant">
+          <ul className="rail:col-span-7 flex flex-col divide-y divide-outline border-y border-outline">
             {[
               { icon: ShieldCheck, title: t('Nothing is shared by default', 'Hakuna kinachoshirikiwa bila ruhusa'), text: t('You decide during setup and can change your mind in Settings.', 'Unaamua wakati wa kuanza na unaweza kubadili kwenye Mipangilio.') },
               { icon: Eye, title: t('See exactly what a clinic receives', 'Ona hasa kliniki inapokea nini'), text: t('Sharing lists each item and a review date before you agree.', 'Kushiriki huorodhesha kila kipengele na tarehe ya mapitio kabla hujakubali.') },
@@ -108,6 +113,17 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <section aria-labelledby="start-h" className="relative isolate overflow-hidden bg-primary">
+        <Backdrop src={PHOTOS.goldenSea} className="-z-20" />
+        <span className="scrim absolute inset-0 -z-10" aria-hidden />
+        <span className="khanga absolute inset-x-0 bottom-0 h-[10px] -z-10" aria-hidden />
+        <div className={cn(wrap, 'py-step-16 md:py-step-24 flex flex-col items-start gap-step-5')}>
+          <h2 id="start-h" className={cn(h2, '!text-on-primary max-w-[16ch]')}>{t('Start with tomorrow morning', 'Anza na kesho asubuhi')}</h2>
+          <p className="font-body text-body-reading text-on-primary/90 max-w-[44ch]">{t('It takes about three minutes to set up your plan.', 'Inachukua takribani dakika tatu kuandaa mpango wako.')}</p>
+          <ButtonLink to="/setup" variant="secondary" className="w-full sm:w-auto">{t('Build my plan', 'Tengeneza mpango wangu')}</ButtonLink>
+        </div>
+      </section>
     </div>
   )
 }
@@ -116,13 +132,16 @@ function Figure({ className }: { className?: string }) {
   const t = useT()
   return (
     <figure className={cn('flex flex-col gap-step-2', className)}>
-      <Photo src={IMG.mobility} alt={t('An adult preparing to exercise at home in morning light', 'Mtu mzima akijiandaa kufanya mazoezi nyumbani asubuhi')} className="w-full aspect-[4/3] rail:aspect-[4/5] rounded-panel" />
-      <figcaption className="font-mono text-mono-data text-on-surface-variant">{t('Dar es Salaam · Morning routine', 'Dar es Salaam · Ratiba ya asubuhi')}</figcaption>
+      <div className="relative isolate">
+        <span className="diamonds absolute -z-10 -right-step-4 -bottom-step-4 md:-right-step-8 md:-bottom-step-8 w-1/2 h-1/2 rounded-panel" aria-hidden />
+        <Photo eager src={IMG.mobility} alt={t('A woman in teal activewear stretching sideways in a bright room', 'Mwanamke aliyevaa nguo za mazoezi akinyoosha mwili upande kwenye chumba chenye mwanga')} sizes="(min-width: 1024px) 460px, 100vw" className="w-full aspect-[4/3] rail:aspect-[4/5] rounded-panel rail:rounded-t-[240px]" />
+      </div>
+      <figcaption className="font-mono text-mono-data text-on-surface-variant">{t('Morning routine', 'Ratiba ya asubuhi')}</figcaption>
     </figure>
   )
 }
 
-function Demo({ id, title, body, to, link, flip, children }: { id: string; title: string; body: string; to: string; link: string; flip?: boolean; children: ReactNode }) {
+function Demo({ id, title, body, to, link, flip, photo, children }: { id: string; photo: string; title: string; body: string; to: string; link: string; flip?: boolean; children: ReactNode }) {
   const t = useT()
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-[88px] border-t border-outline-variant">
@@ -134,7 +153,11 @@ function Demo({ id, title, body, to, link, flip, children }: { id: string; title
         </div>
         <div className={cn('rail:col-span-6 flex flex-col gap-step-2', flip ? 'rail:order-1 rail:col-start-1' : 'rail:col-start-7')}>
           <Meta>{t('Try it. Nothing here is saved.', 'Jaribu. Hakuna kinachohifadhiwa hapa.')}</Meta>
-          {children}
+          <div className="relative isolate overflow-hidden rounded-panel bg-primary-container px-step-3 pb-step-3 pt-[140px] md:px-step-8 md:pb-step-8 md:pt-[220px]">
+            <span className="diamonds absolute inset-0 -z-20" aria-hidden />
+            <Backdrop src={photo} className="-z-10 object-[50%_25%]" sizes="(min-width: 1024px) 600px, 100vw" />
+            {children}
+          </div>
         </div>
       </div>
     </section>
@@ -150,7 +173,7 @@ function DurationPreview() {
   return (
     <Card elevated className="flex flex-col gap-step-4">
       <div className="flex gap-step-4 items-center">
-        <Photo src={IMG.mobility} alt="" className="w-20 h-20 rounded-media shrink-0" />
+        <Photo src={IMG.mobility} alt="" sizes="180px" className="w-20 h-20 rounded-media shrink-0" />
         <div className="min-w-0 flex flex-col gap-step-1" aria-live="polite">
           <RowTitle>{t(`${min}-minute morning mobility`, `Mazoezi mepesi ya asubuhi ya dakika ${min}`)}</RowTitle>
           <Mono>06:30 · {min} {unit} · {t('No equipment', 'Bila vifaa')}</Mono>

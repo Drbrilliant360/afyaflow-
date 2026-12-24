@@ -4,7 +4,8 @@ import { useStore, type PlanExercise } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
 import { toEAT } from '../../lib/time'
-import { Button, ButtonLink, Card, Dialog, EmptyState, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Chip, Tabs, TextButton, TextLink } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, Chip, Dialog, EmptyState, Meta, Mono, Notice, PageBanner, PageTitle, Pill, RowTitle, SectionTitle, Tabs, TextButton, TextLink } from '../../ui'
 import { DELIVERY, DeliveryPill, fmtDate, PLAN_STATUS } from './status'
 
 type Tab = 'plan' | 'checkins' | 'clinic'
@@ -56,7 +57,7 @@ function Linked({ paused }: { paused: boolean }) {
 
   return (
     <>
-      <PageTitle sub={t('Neema K. · Assigned by your physiotherapist', 'Neema K. · Umepangiwa na mtaalamu wako wa fiziotherapia')}>{l('recovery')}</PageTitle>
+      {paused ? <PageTitle>{l('recovery')}</PageTitle> : <PageBanner src={PHOTOS.clinicians} position="object-[50%_30%]" sub={t('Neema K. · Assigned by your physiotherapist', 'Neema K. · Umepangiwa na mtaalamu wako wa fiziotherapia')}>{l('recovery')}</PageBanner>}
       <Tabs label={l('recovery')} value={tab} onChange={setTab} tabs={[{ id: 'plan', label: t('My plan', 'Mpango wangu') }, { id: 'checkins', label: t('Check-ins', 'Tathmini') }, { id: 'clinic', label: t('Clinic', 'Kliniki') }]} />
 
       {tab === 'plan' && (

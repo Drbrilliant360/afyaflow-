@@ -169,6 +169,7 @@ npm start
 | `server/db/migrations/`, `server/db/seed.sql` | Ordered SQL migrations; fictional demo records |
 | `server/test/` | Integration tests |
 | `docs/screen-spec.md` | Screen-by-screen product spec the UI follows |
+| `docs/photo-credits.md`, `client/src/lib/photos.ts` | Photographers and licence; photo list and responsive sizes |
 | `vercel.json` | Vercel build settings and page routing |
 | `dist/` | Built web app, created by `npm run build`; not committed |
 
