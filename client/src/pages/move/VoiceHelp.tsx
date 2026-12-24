@@ -12,7 +12,7 @@ export function useCommandList() {
     next: t('Goes to the next step', 'Huenda hatua inayofuata'),
     repeat: t('Starts this step again', 'Huanza hatua hii upya'),
     stop: t('Opens the stop window, where you choose to save or exit', 'Hufungua dirisha la kumaliza, ambapo unachagua kuhifadhi au kuondoka'),
-    instructions: t('Says the instruction for this step again', 'Husema tena maelekezo ya hatua hii'),
+    instructions: t('Shows the instructions for this step and reads them again', 'Huonyesha maelekezo ya hatua hii na kuyasoma tena'),
     louder: t('Turns the music up', 'Huongeza sauti ya muziki'),
     quieter: t('Turns the music down', 'Hupunguza sauti ya muziki'),
   }

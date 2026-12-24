@@ -27,7 +27,8 @@ export class Listener {
   private rec: Rec | null = null
   private wanted = false
   private english = false
-  private restarts = 0
+  private since = 0
+  private quick = 0
 
   constructor(private onHeard: (transcript: string) => void, private onState: (s: ListenState) => void) {}
 
@@ -51,7 +52,7 @@ export class Listener {
     const r = new C()
     r.lang = code; r.continuous = true; r.interimResults = false; r.maxAlternatives = 1
     r.onresult = (e) => {
-      this.restarts = 0
+      this.quick = 0
       for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) this.onHeard(e.results[i][0].transcript)
     }
     r.onerror = (e) => {
@@ -60,13 +61,15 @@ export class Listener {
       else if (e.error === 'audio-capture' || e.error === 'network') { this.wanted = false; this.rec = null; this.onState({ mic: 'failed', english: this.english }) }
       // 'no-speech' and 'aborted' are ordinary: the recogniser ends and is started again below.
     }
-    // Browsers end recognition after a silence. While voice control is on, start it again.
+    // Browsers end recognition after a silence. While voice control is on, it is started again. Recognition
+    // that ends as soon as it starts, several times running, is not working, and is given up on.
     r.onend = () => {
       if (!this.wanted || this.rec !== r) return
-      if (++this.restarts > 40) { this.wanted = false; this.rec = null; this.onState({ mic: 'failed', english: this.english }); return }
-      window.setTimeout(() => { if (this.wanted && this.rec === r) try { r.start() } catch { /* still stopping */ } }, 250)
+      this.quick = Date.now() - this.since < 1000 ? this.quick + 1 : 0
+      if (this.quick > 5) { this.wanted = false; this.rec = null; this.onState({ mic: 'failed', english: this.english }); return }
+      window.setTimeout(() => { if (this.wanted && this.rec === r) try { this.since = Date.now(); r.start() } catch { /* still stopping */ } }, 250)
     }
     this.rec = r
-    try { r.start(); this.onState({ mic: 'listening', english: this.english }) } catch { this.rec = null; this.wanted = false; this.onState({ mic: 'failed', english: this.english }) }
+    try { this.since = Date.now(); r.start(); this.onState({ mic: 'listening', english: this.english }) } catch { this.rec = null; this.wanted = false; this.onState({ mic: 'failed', english: this.english }) }
   }
 }

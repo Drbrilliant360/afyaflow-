@@ -56,9 +56,11 @@ const ramp = (g: AudioParam, ctx: BaseAudioContext, to: number, seconds: number)
   g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(to, now + seconds)
 }
 
-const FADE_IN = 0.7, FADE_OUT = 0.45, DUCK = 0.25
+const FADE_IN = 0.7, FADE_OUT = 0.5, SWITCH = 0.45, DUCK = 0.25
 type Ctor = typeof AudioContext
 const AudioCtor = (): Ctor | undefined => (typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as unknown as { webkitAudioContext?: Ctor }).webkitAudioContext)
+/** Whether the person has tapped or pressed a key on this page yet. Browsers that cannot say are treated as "not yet". */
+const touched = () => typeof navigator !== 'undefined' && !!navigator.userActivation?.hasBeenActive
 
 export class Music {
   private ctx: AudioContext | null = null
@@ -71,32 +73,30 @@ export class Music {
   private volume = 0.35
   private enabled = true
   private muted = false
+  private wanted = false
   private live = false
   private paused = false
 
-  /** Call from a tap or key press, so the browser allows sound later. Safe to call twice. */
+  /** Opens the audio device. Call it from the tap or key press that starts a session: browsers only allow sound that follows one. */
   unlock() {
     const C = AudioCtor()
     if (!C) return
     if (!this.ctx) {
       try { this.ctx = new C(); this.bus = bus(this.ctx); this.bus.master.gain.value = 0 } catch { this.ctx = null; return }
       // Opened for a session that then never started: close it again rather than leave it idle.
-      window.setTimeout(() => { if (!this.live) this.stop() }, 8000)
+      window.setTimeout(() => { if (!this.wanted) this.stop() }, 8000)
     }
     if (this.ctx.state === 'suspended' && !this.paused) void this.ctx.resume().catch(() => {})
   }
-  /** Starts the bed, fading in. If the browser still wants a gesture, the next tap or key starts it. */
+  /**
+   * Starts the bed, fading in. The audio device is never opened before the person has touched the page:
+   * if they have not yet (a session opened from a link), the music starts with their first tap or key press.
+   */
   start(opts: { mood: Mood; volume: number; enabled: boolean }) {
     this.mood = opts.mood; this.volume = opts.volume; this.enabled = opts.enabled
-    this.paused = false; this.muted = false
-    this.unlock()
-    if (!this.ctx || !this.bus || this.live) return
-    this.live = true
-    this.nextBar = this.ctx.currentTime + 0.15; this.index = 0
-    this.timer = window.setInterval(this.schedule, 200)
-    this.schedule()
-    ramp(this.bus.master.gain, this.ctx, this.level(), FADE_IN)
-    if (this.ctx.state !== 'running') { addEventListener('pointerdown', this.gesture, true); addEventListener('keydown', this.gesture, true) }
+    this.paused = false; this.muted = false; this.wanted = true
+    if (this.ctx || touched()) this.begin()
+    else this.awaitGesture()
   }
   pause() {
     this.paused = true
@@ -116,7 +116,7 @@ export class Music {
     const ctx = this.ctx, b = this.bus
     window.clearInterval(this.timer)
     removeEventListener('pointerdown', this.gesture, true); removeEventListener('keydown', this.gesture, true)
-    this.ctx = null; this.bus = null; this.live = false; this.paused = false
+    this.ctx = null; this.bus = null; this.wanted = false; this.live = false; this.paused = false
     if (!ctx || !b) return
     const ring = chime && this.enabled && !this.muted && ctx.state === 'running'
     ramp(b.music.gain, ctx, 0, FADE_OUT)
@@ -124,10 +124,11 @@ export class Music {
     else ramp(b.master.gain, ctx, 0, FADE_OUT)
     window.setTimeout(() => void ctx.close().catch(() => {}), ring ? 2200 : FADE_OUT * 1000 + 60)
   }
-  setVolume(v: number) { this.volume = Math.max(0, Math.min(1, v)); this.apply() }
-  setEnabled(on: boolean) { this.enabled = on; this.apply() }
+  /** The slider answers at once. */
+  setVolume(v: number) { this.volume = Math.max(0, Math.min(1, v)); this.apply(0.12) }
+  setEnabled(on: boolean) { this.enabled = on; this.apply(SWITCH) }
   /** Silences everything for now without changing the saved setting. */
-  setMuted(on: boolean) { this.muted = on; this.apply() }
+  setMuted(on: boolean) { this.muted = on; this.apply(SWITCH) }
   setMood(mood: Mood) { this.mood = mood }
   /** Follows the pace of the movement loosely: 1 is normal. */
   setTempo(t: number) { this.tempo = 0.8 + 0.2 * Math.max(0.5, Math.min(1.2, t)) }
@@ -138,15 +139,24 @@ export class Music {
     if (!this.ctx || !this.bus || this.ctx.state !== 'running') return
     tone(this.ctx, this.bus.cue, 'sine', 880, this.ctx.currentTime + 0.01, 0.005, 0.02, 0.12, 0.09)
   }
-  /** What the engine is doing, for automated checks. */
-  debug() {
-    return { context: this.ctx, state: this.ctx?.state ?? 'none', master: this.bus?.master.gain.value ?? 0, duck: this.bus?.duck.gain.value ?? 1, target: this.level(), mood: this.mood, live: this.live, paused: this.paused }
-  }
 
   private level() { return this.enabled && !this.muted ? this.volume * 0.9 : 0 }
-  private apply() { if (this.ctx && this.bus && !this.paused) ramp(this.bus.master.gain, this.ctx, this.level(), 0.2) }
+  private apply(seconds: number) { if (this.ctx && this.bus && this.live && !this.paused) ramp(this.bus.master.gain, this.ctx, this.level(), seconds) }
+  private begin() {
+    this.unlock()
+    if (!this.ctx || !this.bus || this.live) return
+    this.live = true
+    this.nextBar = this.ctx.currentTime + 0.15; this.index = 0
+    this.timer = window.setInterval(this.schedule, 200)
+    this.schedule()
+    ramp(this.bus.master.gain, this.ctx, this.level(), FADE_IN)
+    if (this.ctx.state !== 'running') this.awaitGesture()
+  }
+  private awaitGesture() { addEventListener('pointerdown', this.gesture, true); addEventListener('keydown', this.gesture, true) }
   private gesture = () => {
     removeEventListener('pointerdown', this.gesture, true); removeEventListener('keydown', this.gesture, true)
+    if (!this.wanted) return
+    if (!this.live) { this.begin(); return }
     if (this.ctx && !this.paused) void this.ctx.resume().then(() => { if (this.ctx && this.bus && !this.paused) ramp(this.bus.master.gain, this.ctx, this.level(), FADE_IN) }).catch(() => {})
   }
   private ring(ctx: AudioContext, b: Bus) {
@@ -176,18 +186,4 @@ export function previewMusic(volume: number, seconds = 6): () => void {
   m.start({ mood: 'warm', volume, enabled: true })
   const id = window.setTimeout(() => m.stop(), seconds * 1000)
   return () => { window.clearTimeout(id); m.stop() }
-}
-
-/** Renders the same graph without playing it and measures the result. For automated checks. */
-export async function renderMusic(seconds: number, mood: Mood, volume = 1) {
-  const rate = 44100
-  const ctx = new OfflineAudioContext(1, Math.ceil(rate * seconds), rate)
-  const b = bus(ctx)
-  b.master.gain.value = volume * 0.9
-  const beat = 60 / MOODS[mood].bpm
-  for (let i = 0, at = 0.05; at < seconds; i++, at += beat * 4) bar(ctx, b.music, mood, i, at, beat)
-  const data = (await ctx.startRendering()).getChannelData(0)
-  let peak = 0, sum = 0, squares = 0
-  for (const v of data) { const a = Math.abs(v); if (a > peak) peak = a; sum += v; squares += v * v }
-  return { seconds, mood, peak, rms: Math.sqrt(squares / data.length), dc: sum / data.length }
 }

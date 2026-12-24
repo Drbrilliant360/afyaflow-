@@ -74,12 +74,12 @@ export default function Player() {
   const spoken = spokenLanguage(lang, prefs, voices)
   const speakIn = muted ? null : spoken.lang
 
-  /** Says a line and shows the same words on screen. */
-  const say = (line: Bi, wait = 0) => {
+  /** Says a line and shows the same words on screen. `onEnd` is told when it has been said to the end. */
+  const say = (line: Bi, wait = 0, onEnd?: () => void) => {
     window.clearTimeout(sayTimer.current)
     if (!speakIn) return
     const text = pick(speakIn, line)
-    const go = () => { setSaid(text); speaker.speak(text, speakIn, RATE[prefs.speechRate]) }
+    const go = () => { setSaid(text); speaker.speak(text, speakIn, RATE[prefs.speechRate], onEnd) }
     if (wait) sayTimer.current = window.setTimeout(() => { if (live.current.running) go() }, wait)
     else go()
   }
@@ -101,6 +101,8 @@ export default function Player() {
   useEffect(() => {
     if (elapsed < total) return
     finished.current = true
+    window.clearTimeout(sayTimer.current)
+    speaker.cancel()
     handoff.savedAt = Date.now()
     completeSession(today.minutes)
     nav('/session/finish', { replace: true })
@@ -129,23 +131,8 @@ export default function Player() {
   useEffect(() => { music.setTempo(tempo) }, [tempo])
 
   // ---- spoken instructions ----
-  const firstStep = useRef(true)
-  useEffect(() => {
-    if (!running) return
-    speaker.cancel()
-    // A soft tick marks a new step; the instruction follows once it has rung.
-    if (!firstStep.current) music.tick()
-    firstStep.current = false
-    say(stepLine(), 350)
-  }, [step, restart, speakIn]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!running) return
-    const length = current.end - current.start, left = current.end - elapsed
-    const withNext = (b: Bi): Bi => (next ? { en: `${b.en} Next up: ${next.title.en}.`.trim(), sw: `${b.sw} Inayofuata: ${pick('sw', next.title)}.`.trim() } : b)
-    if (length >= 60 && elapsed === current.start + Math.floor(length / 2)) say({ en: 'Halfway through this step.', sw: 'Umefika nusu ya hatua hii.' })
-    else if (length >= 40 && left === 10) say(withNext({ en: '10 seconds left.', sw: 'Zimebaki sekunde 10.' }))
-    else if (length < 40 && length >= 15 && left === 5 && next) say(withNext({ en: '', sw: '' }))
-  }, [elapsed]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Pausing, or opening the Stop window, cuts speech off. This runs before the step is read below,
+  // so that coming back from a pause can read it again.
   const wasPaused = useRef(false)
   useEffect(() => {
     window.clearTimeout(sayTimer.current)
@@ -153,6 +140,34 @@ export default function Player() {
     if (paused && !wasPaused.current && !stopOpen && !safety) say({ en: 'Paused.', sw: 'Imesitishwa.' })
     wasPaused.current = paused
   }, [paused, stopOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Each step is read once: its title and cue. If something cut that short (a pause, Mute, no voice
+  // yet), it is read when the session is next running with a voice to read it.
+  const stepKey = `${step}:${restart}`
+  const reading = useRef<{ key: string | null; done: boolean }>({ key: null, done: false })
+  useEffect(() => {
+    const r = reading.current
+    if (r.key !== stepKey) {
+      const first = r.key === null
+      r.key = stepKey; r.done = false
+      window.clearTimeout(sayTimer.current)
+      speaker.cancel()
+      // A soft tick marks a new step; the instruction follows once it has rung.
+      if (!first && running) music.tick()
+    }
+    if (running && speakIn && !r.done) say(stepLine(), 350, () => { r.done = true })
+  }, [stepKey, running, speakIn]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!running) return
+    const length = current.end - current.start, left = current.end - elapsed
+    const withNext = (b: Bi): Bi => (next ? { en: `${b.en} Next up: ${next.title.en}.`.trim(), sw: `${b.sw} Inayofuata: ${pick('sw', next.title)}.`.trim() } : b)
+    const line: Bi | null = length >= 60 && elapsed === current.start + Math.floor(length / 2) ? { en: 'Halfway through this step.', sw: 'Umefika nusu ya hatua hii.' }
+      : length >= 40 && left === 10 ? withNext({ en: '10 seconds left.', sw: 'Zimebaki sekunde 10.' })
+        : length < 40 && length >= 15 && left === 5 && next ? withNext({ en: '', sw: '' }) : null
+    if (!line) return
+    // By now the step itself has had its turn.
+    reading.current.done = true
+    say(line)
+  }, [elapsed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- voice control ----
   const live = useRef({ running, act: (_: Intent) => {} })
@@ -166,7 +181,8 @@ export default function Player() {
     if (talking && (intent !== 'safety' || normalise(speaker.text).includes(normalise(transcript)))) return
     live.current.act(intent)
   }, setMic)
-  const listening = voice && !stopOpen
+  // The microphone is on only while there is a session to steer: not behind the Stop window, and not once the time is up.
+  const listening = voice && !stopOpen && elapsed < total
   useEffect(() => { if (listening) listener.current.start(lang); else listener.current.stop() }, [listening, lang])
   useEffect(() => { if (mic.mic === 'blocked' || mic.mic === 'failed') { setMicProblem(mic.mic); setVoice(false) } }, [mic.mic])
   useEffect(() => {
@@ -196,7 +212,8 @@ export default function Player() {
       else if (intent === 'next') { if (next) setElapsed(current.end); else show(t('Next: this is the last step. Say “stop” to finish.', 'Inayofuata: hii ni hatua ya mwisho. Sema “maliza” ili kumaliza.')) }
       else if (intent === 'repeat') replayStep()
       else if (intent === 'stop') stop()
-      else if (intent === 'instructions') say(stepLine())
+      // The written instructions open too, so the command does something when nothing can be read aloud.
+      else if (intent === 'instructions') { setInstructions(true); say(stepLine()) }
       else setPrefs({ musicVolume: Math.round(Math.max(0.05, Math.min(1, prefs.musicVolume + (intent === 'louder' ? 0.15 : -0.15))) * 100) / 100 })
     },
   }

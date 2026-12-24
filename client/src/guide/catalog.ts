@@ -51,8 +51,10 @@ let gl: boolean | null = null
 export function webglAvailable(): boolean {
   if (gl !== null) return gl
   try {
-    const c = document.createElement('canvas')
-    gl = !!(c.getContext('webgl2') || c.getContext('webgl'))
+    const c = document.createElement('canvas'), probe = c.getContext('webgl2') ?? c.getContext('webgl')
+    gl = !!probe
+    // The probe is not needed again: its context is handed straight back rather than left to be collected.
+    probe?.getExtension('WEBGL_lose_context')?.loseContext()
   } catch { gl = false }
   return gl
 }

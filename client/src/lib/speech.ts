@@ -27,10 +27,12 @@ export function useVoices() {
   useEffect(() => {
     const s = synth()
     if (!s) return
-    const on = () => setV(read())
+    const on = () => setV((old) => { const now = read(); return now.en === old.en && now.sw === old.sw && now.supported === old.supported ? old : now })
     s.addEventListener?.('voiceschanged', on)
     on()
-    return () => s.removeEventListener?.('voiceschanged', on)
+    // Not every browser announces its voices: look once more after they have had time to load.
+    const later = window.setTimeout(on, 1500)
+    return () => { s.removeEventListener?.('voiceschanged', on); window.clearTimeout(later) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return v
 }
@@ -57,15 +59,20 @@ class Speaker {
   text = ''
   private turn = 0
   private timer = 0
+  private watchdog = 0
   private listeners = new Set<Listener>()
   constructor() { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.cancel() }) }
 
-  /** Says `text`, replacing anything still being said, so two instructions never overlap. */
-  speak(text: string, lang: Lang, rate: number) {
+  /**
+   * Says `text`, replacing anything still being said, so two instructions never overlap.
+   * `onEnd` is called if it is said to the end, and not if something cuts it off.
+   */
+  speak(text: string, lang: Lang, rate: number, onEnd?: () => void) {
     const s = synth(), voice = pickVoice(lang)
     this.cancel()
     if (!s || !voice || !text.trim() || document.visibilityState === 'hidden') return false
     const turn = this.turn, parts = sentences(text)
+    const finish = (whole: boolean) => { if (turn !== this.turn) return; this.turn++; window.clearTimeout(this.watchdog); this.set(false); if (whole) onEnd?.() }
     this.text = text
     this.set(true)
     // Chrome can drop an utterance queued in the same breath as cancel().
@@ -73,16 +80,19 @@ class Speaker {
       parts.forEach((part, i) => {
         const u = new SpeechSynthesisUtterance(part)
         u.voice = voice; u.lang = voice.lang; u.rate = rate
-        const done = () => { if (turn === this.turn && i === parts.length - 1) this.set(false) }
-        u.onend = done; u.onerror = () => { if (turn === this.turn) this.set(false) }
+        u.onend = () => { if (i === parts.length - 1) finish(true) }
+        u.onerror = () => finish(false)
         s.speak(u)
       })
     }, 60)
+    // Some browsers never report the end of an utterance. Speech is then taken to be over after a generous
+    // allowance for its length, so the music comes back up and voice commands are listened to again.
+    this.watchdog = window.setTimeout(() => finish(false), 4000 + (text.length * 140) / rate)
     return true
   }
   cancel() {
     this.turn++
-    window.clearTimeout(this.timer)
+    window.clearTimeout(this.timer); window.clearTimeout(this.watchdog)
     synth()?.cancel()
     this.set(false)
   }
