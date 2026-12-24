@@ -91,9 +91,9 @@ export function buildFace(head: Object3D, kit: Kit, liftCheeks: (smile: number) 
   }
   // A brow set well above the eye, with a gentle arch that is highest past its middle and a fine tail.
   const brow = (look: Look): Point => (u, v, out) => {
-    const centre = 0.1244 + 0.0036 * Math.sin(Math.PI * u ** 1.25) - 0.0026 * u + look.brow + look.inner * (1 - u) ** 2
+    const centre = 0.1246 + 0.0036 * Math.sin(Math.PI * u ** 1.25) - 0.003 * u + look.brow + look.inner * (1 - u) ** 2
     const thick = 0.0021 * (1 - 0.62 * u ** 1.8) * (0.42 + 0.58 * smooth(0, 0.24, u))
-    onFace(lerp(0.0155, 0.0515, u), centre + (v * 2 - 1) * thick, 0.0007 + 0.0006 * Math.sin(Math.PI * v), out)
+    onFace(lerp(0.016, 0.0505, u), centre + (v * 2 - 1) * thick, 0.0007 + 0.0006 * Math.sin(Math.PI * v), out)
   }
   const mouth = (look: Look) => {
     const half = MOUTH_HALF + look.wide

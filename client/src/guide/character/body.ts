@@ -135,7 +135,7 @@ export function dress(j: Joints, kit: Kit, d: Size, ribSize: readonly [number, n
   // A full breath (see pose.ts) makes the piece this much larger each way and moves it this far forward. Its top edge
   // is under the yoke, which does not move: the second form holds that edge where it is, so that it does not come out.
   const BREATH = { x: 0.035, y: 0.015, z: 0.13, forward: 0.012 }
-  const held = (r: Ring): Ring => ({ ...r, y: RIB_Y + (r.y - RIB_Y) / (1 + BREATH.y), w: r.w / (1 + BREATH.x), f: (r.f - BREATH.forward) / (1 + BREATH.z), b: ((r.b ?? r.f) + BREATH.forward) / (1 + BREATH.z) })
+  const held = (r: Ring): Ring => ({ ...r, y: RIB_Y + (r.y - RIB_Y) / (1 + BREATH.y), w: r.w / (1 + BREATH.x), z: ((r.z ?? 0) - BREATH.forward) / (1 + BREATH.z), f: r.f / (1 + BREATH.z), b: (r.b ?? r.f) / (1 + BREATH.z) })
   const chest: Ring[] = [
     { y: -0.13, w: 0.14, f: 0.072, b: 0.09, e: 2.15, under: true }, { y: -0.04, w: 0.156, f: 0.1, b: 0.099, e: 2.15, under: true }, { y: 0.04, w: 0.163, f: 0.112, b: 0.102, e: 2.15 }, { y: 0.09, w: 0.165, f: 0.114, b: 0.102, e: 2.15 }, { y: 0.15, w: 0.154, f: 0.094, b: 0.086, under: true },
   ]

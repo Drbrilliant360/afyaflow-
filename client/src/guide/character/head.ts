@@ -171,8 +171,10 @@ export function buildHead(joint: Object3D, kit: Kit) {
   const shape = new Shape().surface(COLS, ROWS, surface(0), { paint: skinAt, closed: true, flip: true, other: surface(1) })
   for (const side of [1, -1] as const) {
     const at = placed(side * 0.0735, 0.093, -0.009, [-8, side * -20, side * -3], [side, 1, 1])
-    shape.ball(0, 0, 0, 0.0046, 0.0265, 0.0145, skin, { around: 14, rows: 10, at })
+    // An ear: a shallow shell, the darker hollow in it, and the rolled rim round its edge.
+    shape.ball(0, 0, 0, 0.0046, 0.0258, 0.0138, skin, { around: 14, rows: 10, at })
     shape.ball(0.0031, -0.002, 0.002, 0.0027, 0.016, 0.0075, shade(skin, 0.72), { around: 12, rows: 8, at })
+    shape.hoop(0.0242, 0.0126, 0.0025, skin, { around: 16, sides: 5, at: at.clone().multiply(placed(0.0022, 0.0004, -0.0006, [0, 0, 90])) })
   }
   // The nostrils: a small dark hollow on each side under the tip of the nose, fading into the skin round it.
   const hollow = shade(skin, 0.3), RINGS = [0, 0.35, 0.6, 0.82, 1], spot = new Vector3()

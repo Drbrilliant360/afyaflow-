@@ -104,6 +104,21 @@ describe('exercise guide clips', () => {
     assert.match(lowest, /^(foot|toe)/, 'and it is a shoe')
   })
 
+  it('breathes in the chest of the T-shirt: the front comes forward, and its top edge stays where it is under the shoulders', () => {
+    const data = compile(CLIPS.stand), ribs = rig.ribs, made = ribs.geometry.attributes.position, held = ribs.geometry.morphAttributes.position![0]
+    // Where each point of the chest piece is, as the chest joint sees it.
+    const points = (t: number) => {
+      applyPose(rig, data, t)
+      const p = new Vector3(), q = new Vector3(), form = ribs.morphTargetInfluences![0]
+      return Array.from({ length: made.count }, (_, i) => p.fromBufferAttribute(made, i).lerp(q.fromBufferAttribute(held, i), form).applyMatrix4(ribs.matrix).clone())
+    }
+    const out = points(0), breathIn = points(3.2), top = Math.max(...out.map((p) => p.y))
+    let forward = 0, edge = 0
+    out.forEach((p, i) => { forward = Math.max(forward, breathIn[i].z - p.z); if (p.y > top - 0.025) edge = Math.max(edge, breathIn[i].distanceTo(p)) })
+    assert.ok(forward > 0.015, `the chest comes forward ${(forward * 1000).toFixed(1)} mm`)
+    assert.ok(edge < 0.001, `the top edge moves ${(edge * 1000).toFixed(2)} mm`)
+  })
+
   it('blinks every few seconds, turns its eyes to what it looks at, and holds still when asked', () => {
     const face = rig.joints.head.getObjectByName('face') as Mesh, points = face.geometry.attributes.position.array as Float32Array
     applyPose(rig, compile(CLIPS.stand), 0)
