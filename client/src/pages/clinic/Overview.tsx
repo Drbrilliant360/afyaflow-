@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { ChevronRight, CircleCheck, ClockAlert, Flag, Inbox, MoonStar, ShieldOff } from 'lucide-react'
 import { useStore, type DeliveryStatus } from '../../store'
 import { CLINIC, DEMO_NOW } from '../../data/demo'
-import { ButtonLink, Card, Chip, EmptyState, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, TextLink } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { ButtonLink, Card, Chip, EmptyState, Meta, Mono, Notice, PageBanner, Pill, RowTitle, SectionTitle, TextLink } from '../../ui'
 import { DeliveryPill, fmtDate } from '../recovery/status'
 import { NAMES, outOfHours } from './shared'
 
@@ -44,7 +45,7 @@ export default function Overview() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-step-5 xl:gap-step-6 items-start">
       <div className="xl:col-span-9 min-w-0 flex flex-col gap-step-5">
-        <PageTitle sub={`Review queue · ${fmtDate(DEMO_NOW.date)}, ${DEMO_NOW.time} ${DEMO_NOW.tz}`}>{CLINIC.name}</PageTitle>
+        <PageBanner src={PHOTOS.doctor} position="object-[50%_35%]" className="md:!min-h-[160px]" sub={`Review queue · ${fmtDate(DEMO_NOW.date)}, ${DEMO_NOW.time} ${DEMO_NOW.tz}`}>{CLINIC.name}</PageBanner>
         <div className="flex flex-wrap gap-step-2" role="group" aria-label="Filter queue">
           {filters.map((f) => <Chip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</Chip>)}
         </div>

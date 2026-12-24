@@ -7,14 +7,14 @@ import { fmtDate } from '../recovery/status'
 
 // Reviewed library entries are names and demonstrations only. Dose and wording are the clinician's.
 const LIBRARY = [
-  { id: 'lib-knee-ext', name: 'Seated knee extension', area: 'Knee', image: IMG.desk },
-  { id: 'lib-heel-raise', name: 'Supported heel raise', area: 'Ankle and calf', image: IMG.mobility },
-  { id: 'lib-walk', name: 'Short walk', area: 'General', image: IMG.mobility },
-  { id: 'lib-sit-stand', name: 'Sit to stand', area: 'Hip and knee', image: IMG.desk },
-  { id: 'lib-shoulder-roll', name: 'Shoulder roll', area: 'Shoulder', image: IMG.desk },
-  { id: 'lib-wall-press', name: 'Wall press', area: 'Shoulder and arm', image: IMG.gym },
-  { id: 'lib-ankle-circle', name: 'Ankle circles', area: 'Ankle and calf', image: IMG.mobility },
-  { id: 'lib-side-reach', name: 'Standing side reach', area: 'Trunk', image: IMG.mobility },
+  { id: 'lib-knee-ext', name: 'Seated knee extension', area: 'Knee', image: IMG.libDesk },
+  { id: 'lib-heel-raise', name: 'Supported heel raise', area: 'Ankle and calf', image: IMG.libStanding },
+  { id: 'lib-walk', name: 'Short walk', area: 'General', image: IMG.libStanding },
+  { id: 'lib-sit-stand', name: 'Sit to stand', area: 'Hip and knee', image: IMG.libDesk },
+  { id: 'lib-shoulder-roll', name: 'Shoulder roll', area: 'Shoulder', image: IMG.libDesk },
+  { id: 'lib-wall-press', name: 'Wall press', area: 'Shoulder and arm', image: IMG.libGym },
+  { id: 'lib-ankle-circle', name: 'Ankle circles', area: 'Ankle and calf', image: IMG.libStanding },
+  { id: 'lib-side-reach', name: 'Standing side reach', area: 'Trunk', image: IMG.libStanding },
 ]
 interface Draft { exercises: PlanExercise[]; restrictions: string; reviewDate: string; reason: string }
 let savedDraft: Draft | null = null

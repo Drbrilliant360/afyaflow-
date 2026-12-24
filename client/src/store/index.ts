@@ -154,8 +154,15 @@ export interface State {
   care: { messages: ClinicMessage[]; appointments: ClinicAppointment[] }
   /** Clinic workspace lists for a clinician session. Filled from the server. */
   clinic: { patients: { id: string; displayName: string }[]; appointments: ClinicAppointment[]; messages: ClinicMessage[] }
-  toast: null | { id: number; text: string }
+  toast: null | { id: number; text: string; tone: ToastTone }
+  /** Lists being read from the server right now, by name. */
+  loading: Record<string, boolean>
+  /** Changes a signed-in person made that the server has not taken yet. */
+  unsaved: number
+  savingUnsaved: boolean
 }
+
+export type ToastTone = 'success' | 'error' | 'info'
 
 export interface Actions {
   setLang: (l: Lang) => void
@@ -212,7 +219,10 @@ export interface Actions {
   deleteClinicMessage: (id: string) => Promise<Saved>
   loadCare: () => Promise<boolean>
   respondAppointment: (id: string, confirmation: 'confirmed' | 'declined') => Promise<Saved>
-  showToast: (text: string) => void
+  /** 'success' for a finished action, 'error' when something did not happen, 'info' for anything else. */
+  showToast: (text: string, tone?: ToastTone) => void
+  /** Sends the changes counted in `unsaved` again, oldest first. */
+  retryUnsaved: () => Promise<void>
   hideToast: () => void
   hydrate: (p: Partial<State>) => void
   /** Takes a /api/bootstrap answer: switches the device to that account's record. */
@@ -297,6 +307,9 @@ export const initialState = (): State => ({
     messages: [{ id: 'm1', patientId: 'neema', to: 'Neema K.', text: 'Your review is booked for 28 Dec at 10:00. Reply here if the time no longer suits you.', urgent: false, state: 'failed', at: '2026-12-23T15:40:00+03:00' }],
   },
   toast: null,
+  loading: {},
+  unsaved: 0,
+  savingUnsaved: false,
 })
 
 const STATE_KEYS = new Set(Object.keys(initialState()))
@@ -313,7 +326,47 @@ export const useStore = create<State & Actions>()(
       let queue: Promise<unknown> = Promise.resolve()
       const sync = (fn: () => Promise<unknown>) => {
         if (!get().sessionUser) return
-        queue = queue.then(() => (get().sessionUser ? fn() : undefined)).catch((e: unknown) => { if (isApiError(e) && e.unauthenticated) set({ sessionUser: null }) })
+        // Once one write is waiting, later ones wait behind it, so an old value never lands on top of a new one.
+        if (outbox.length) { outbox.push(fn); set({ unsaved: outbox.length }); return }
+        queue = queue.then(async () => {
+          if (!get().sessionUser) return
+          if (outbox.length) { outbox.push(fn); set({ unsaved: outbox.length }); return }
+          try { await fn() } catch (e) { if (keep(e)) { outbox.push(fn); set({ unsaved: outbox.length }) } }
+        })
+      }
+      /** Writes the server did not answer. Kept in memory while the page is open. */
+      const outbox: (() => Promise<unknown>)[] = []
+      const dropUnsaved = () => { outbox.length = 0; set({ unsaved: 0 }) }
+      const say = (en: string, sw: string) => get().showToast(get().lang === 'sw' ? sw : en, 'error')
+      /** Sorts out a failed write. True when it is worth sending again. */
+      const keep = (e: unknown): boolean => {
+        if (isApiError(e) && e.unauthenticated) {
+          dropUnsaved(); set({ sessionUser: null })
+          say('Your session ended, so the last change is only on this device. Sign in again to save it.', 'Muda wako wa kuingia umekwisha, kwa hiyo badiliko la mwisho lipo kwenye kifaa hiki tu. Ingia tena ili kulihifadhi.')
+          return false
+        }
+        if (isApiError(e) && !e.unreachable && e.status < 500 && e.status !== 429) {
+          say('The server did not accept the last change. It is only on this device.', 'Seva haikukubali badiliko la mwisho. Lipo kwenye kifaa hiki tu.')
+          return false
+        }
+        return true
+      }
+      const flush = async () => {
+        if (get().savingUnsaved || !outbox.length) return
+        set({ savingUnsaved: true })
+        let stuck = false
+        while (outbox.length && !stuck) {
+          const fn = outbox[0]
+          try { await fn(); outbox.shift() } catch (e) { if (keep(e)) stuck = true; else outbox.shift() }
+          set({ unsaved: outbox.length })
+        }
+        set({ savingUnsaved: false })
+        if (stuck) say('Still not saved: the server could not be reached. Check your connection and try again.', 'Bado haijahifadhiwa: seva haikupatikana. Kagua mtandao wako kisha ujaribu tena.')
+        else if (get().sessionUser) get().showToast(get().lang === 'sw' ? 'Mabadiliko yote yamehifadhiwa' : 'All changes saved')
+      }
+      if (typeof window !== 'undefined') {
+        window.addEventListener('online', () => void flush())
+        window.addEventListener('beforeunload', (e) => { if (outbox.length) e.preventDefault() })
       }
       /**
        * Sends a review request and keeps the local status honest: it only stays
@@ -346,10 +399,11 @@ export const useStore = create<State & Actions>()(
         // One read of a list at a time: a second caller gets the answer of the one in flight.
         const running = reading.get(key)
         if (running) return running
+        set((s) => ({ loading: { ...s.loading, [key]: true } }))
         const p = fn().then(() => true, (e: unknown) => {
           if (isApiError(e) && e.unauthenticated) { set({ sessionUser: null }); return true }
           return false
-        }).finally(() => reading.delete(key))
+        }).finally(() => { reading.delete(key); set((s) => ({ loading: { ...s.loading, [key]: false } })) })
         reading.set(key, p)
         return p
       }
@@ -370,7 +424,7 @@ export const useStore = create<State & Actions>()(
         set((s) => ({ auth: { ...s.auth, ...p } }))
         if (p.onboarded !== undefined || p.onboardingStep !== undefined) sync(() => api.patch('/onboarding', { onboarded: p.onboarded, step: p.onboardingStep }))
         // Signing out ends the server session too, not just the local flag.
-        if (p.signedIn === false && get().sessionUser) { void api.post('/auth/logout').catch(() => {}); set({ sessionUser: null }) }
+        if (p.signedIn === false && get().sessionUser) { dropUnsaved(); void api.post('/auth/logout').catch(() => {}); set({ sessionUser: null }) }
       },
       setAccount: (account, role = 'member') => set({ account, role }),
       setOnline: (online) => {
@@ -444,7 +498,7 @@ export const useStore = create<State & Actions>()(
           queue = queue.then(() => api.patch(`/clinic/patients/${encodeURIComponent(before.patient)}/reviews/${encodeURIComponent(id)}`, body)).catch((e: unknown) => {
             if (isApiError(e) && e.unauthenticated) { set({ sessionUser: null }); return }
             set((s) => ({ reviews: s.reviews.map((r) => (r.id === id ? before : r)) }))
-            get().showToast(isApiError(e) && e.unreachable ? 'The server could not be reached. The request was not changed.' : 'The server did not save this change. The request is shown as stored.')
+            get().showToast(isApiError(e) && e.unreachable ? 'The server could not be reached. The request was not changed.' : 'The server did not save this change. The request is shown as stored.', 'error')
           })
         } else if (p.status && p.status !== 'reviewed') {
           postReview({ ...before, ...p }, p.status)
@@ -468,7 +522,7 @@ export const useStore = create<State & Actions>()(
             if (!isApiError(e) || e.unreachable) return
             if (e.unauthenticated) { set({ sessionUser: null }); return }
             // Refused (changed elsewhere, sharing stopped, ...): show what the server really holds.
-            get().showToast(get().lang === 'sw' ? 'Mpango haukuhifadhiwa kwenye seva. Toleo la sasa limepakiwa upya.' : 'The plan was not saved on the server. The current version was reloaded.')
+            get().showToast(get().lang === 'sw' ? 'Mpango haukuhifadhiwa kwenye seva. Toleo la sasa limepakiwa upya.' : 'The plan was not saved on the server. The current version was reloaded.', 'error')
             void api.get<Record<string, unknown>>('/bootstrap').then((d) => get().applySession(d)).catch(() => {})
           })
       },
@@ -601,13 +655,14 @@ export const useStore = create<State & Actions>()(
         if (out.ok) set((s) => ({ care: { ...s.care, appointments: s.care.appointments.map((a) => (a.id === id ? { ...a, confirmation } : a)) } }))
         return out
       },
-      showToast: (text) => set({ toast: { id: Date.now(), text } }),
+      showToast: (text, tone = 'success') => set({ toast: { id: Date.now(), text, tone } }),
+      retryUnsaved: () => flush(),
       hideToast: () => set({ toast: null }),
       // Server data wins field by field; anything the API does not return keeps its local value.
       hydrate: (p) => set((s) => {
         const next: Record<string, unknown> = {}
         for (const [k, v] of Object.entries(p)) {
-          if (!STATE_KEYS.has(k) || k === 'toast' || k === 'online') continue
+          if (!STATE_KEYS.has(k) || k === 'toast' || k === 'online' || k === 'loading' || k === 'unsaved' || k === 'savingUnsaved') continue
           const cur = (s as unknown as Record<string, unknown>)[k]
           next[k] = v && cur && typeof v === 'object' && !Array.isArray(v) && typeof cur === 'object' ? { ...cur, ...v } : v
         }
@@ -618,6 +673,7 @@ export const useStore = create<State & Actions>()(
         if (!u || typeof u.id !== 'string') return
         // A different account on this device starts from a clean local record, so
         // one person's data is never shown to, or uploaded for, the next.
+        if (get().sessionUser?.id !== u.id) dropUnsaved()
         if (get().sessionUser?.id !== u.id) set({ ...initialState(), lang: get().lang, online: get().online })
         // What this device holds that the server never received survives the reload of the same account.
         const unsent = get().clinic.messages.filter((m) => m.local)
@@ -632,14 +688,14 @@ export const useStore = create<State & Actions>()(
           if (!Array.isArray(data.reminders)) get().reminders.forEach((r) => syncReminder(r.id))
         }
       },
-      clearSession: () => set({ sessionUser: null }),
+      clearSession: () => { dropUnsaved(); set({ sessionUser: null }) },
       resetDemo: () => set({ ...initialState(), lang: get().lang, sessionUser: get().sessionUser }),
-      eraseDevice: () => { const s = initialState(); set({ ...s, lang: get().lang, online: get().online, auth: { ...s.auth, signedIn: false } }) },
+      eraseDevice: () => { dropUnsaved(); const s = initialState(); set({ ...s, lang: get().lang, online: get().online, auth: { ...s.auth, signedIn: false } }) },
       }
     },
     {
       name: 'afyaflow-v1',
-      partialize: ({ toast: _t, ...rest }) => rest,
+      partialize: ({ toast: _t, loading: _l, unsaved: _u, savingUnsaved: _s, ...rest }) => rest,
       version: 1,
       // v0 kept the clinic lists in the Reviews screen; give an on-device demo its starting rows.
       migrate: (persisted, version) => {

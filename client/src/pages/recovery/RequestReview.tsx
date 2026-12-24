@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import { pick, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
 import { sessionTitle } from '../../lib/session'
-import { Button, ButtonLink, Card, Checkbox, Field, Meta, Mono, Notice, PageTitle, RowTitle, Select, Textarea, TextLink } from '../../ui'
+import { Button, ButtonLink, Card, Checkbox, Field, FieldError, focusFirstInvalid, Meta, Mono, Notice, PageTitle, RowTitle, Select, Textarea, TextLink } from '../../ui'
 import { DELIVERY, fmtDate } from './status'
 
 // Stored in English so the clinic workspace reads one consistent vocabulary.
@@ -93,7 +93,7 @@ export default function RequestReview() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!valid) return
+    if (!valid) { focusFirstInvalid(); return }
     setSentId(addReview({ patient: account, activity, changed, noticed, note: note.trim() }))
   }
   const required = t('Choose one.', 'Chagua moja.')
@@ -113,13 +113,13 @@ export default function RequestReview() {
           </Select>
         </Field>
         <Field label={t('What changed?', 'Nini kimebadilika?')} htmlFor="rv-changed" error={tried && !changed ? required : undefined}>
-          <Select id="rv-changed" value={changed} onChange={(e) => setChanged(e.target.value)} aria-invalid={tried && !changed || undefined}>
+          <Select id="rv-changed" value={changed} onChange={(e) => setChanged(e.target.value)}>
             <option value="">{t('Select', 'Chagua')}</option>
             {CHANGED.map((c) => <option key={c.en} value={c.en}>{pick(lang, c)}</option>)}
           </Select>
         </Field>
         <Field label={t('When did you notice it?', 'Uligundua lini?')} htmlFor="rv-noticed" error={tried && !noticed ? required : undefined}>
-          <Select id="rv-noticed" value={noticed} onChange={(e) => setNoticed(e.target.value)} aria-invalid={tried && !noticed || undefined}>
+          <Select id="rv-noticed" value={noticed} onChange={(e) => setNoticed(e.target.value)}>
             <option value="">{t('Select', 'Chagua')}</option>
             {NOTICED.map((c) => <option key={c.en} value={c.en}>{pick(lang, c)}</option>)}
           </Select>
@@ -139,7 +139,7 @@ export default function RequestReview() {
         </div>
         {!online && <Notice icon={WifiOff} tone="warn" role="status">{t('You are offline. The request will be queued on this device and shown as not sent until you reconnect.', 'Huna mtandao. Ombi litasubiri kwenye kifaa hiki na litaonyeshwa kuwa halijatumwa hadi urudi mtandaoni.')}</Notice>}
         <Checkbox checked={consent} onChange={setConsent}>{t(`I agree to send these answers to ${CLINIC.name}.`, `Nakubali kutuma majibu haya kwa ${CLINIC.name}.`)}</Checkbox>
-        {tried && !consent && <p role="alert" className="font-label text-label-meta text-danger">{t('Your consent is needed before anything is sent.', 'Ridhaa yako inahitajika kabla ya chochote kutumwa.')}</p>}
+        {tried && !consent && <FieldError>{t('Your consent is needed before anything is sent.', 'Ridhaa yako inahitajika kabla ya chochote kutumwa.')}</FieldError>}
         <Meta>{receipt}</Meta>
         <div className="flex flex-col sm:flex-row gap-step-2">
           <Button type="submit" icon={Send}>{t('Send to clinic', 'Tuma kwa kliniki')}</Button>

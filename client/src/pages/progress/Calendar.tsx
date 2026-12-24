@@ -3,7 +3,7 @@ import { Activity as ActivityIcon, Building2, CalendarDays, Check, ChevronLeft, 
 import { useStore, type Activity } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { DEMO_NOW } from '../../data/demo'
-import { Button, ButtonLink, Checkbox, cn, Dialog, EmptyState, Field, IconButton, Input, Marker, Meta, Mono, Notice, PageTitle, Pill, Segmented, Select, type MarkerState , Time24 } from '../../ui'
+import { Button, ButtonLink, Checkbox, cn, Dialog, EmptyState, Field, FieldError, focusFirstInvalid, IconButton, Input, Marker, Meta, Mono, Notice, PageTitle, Pill, Segmented, Select, Time24, type MarkerState } from '../../ui'
 
 type Slot = Activity['slot']
 type Scope = 'one' | 'future'
@@ -177,6 +177,7 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
   const [time, setTime] = useState(item?.time ?? '')
   const [scope, setScope] = useState<Scope | null>(null)
   const [confirmed, setConfirmed] = useState(false)
+  const [moveTried, setMoveTried] = useState(false)
   if (!item) return null
 
   const Kind = KIND_ICON[item.kind]
@@ -196,6 +197,11 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
     showToast(status === 'done' ? t('Marked as done', 'Imewekwa kuwa imekamilika') : status === 'skipped' ? t('Skipped. Your other plans are unchanged.', 'Imerukwa. Mipango mingine haijabadilika.') : t('Back on your plan', 'Imerudishwa kwenye ratiba'))
     onClose()
   }
+  const blocked = !date ? t('Choose a new date.', 'Chagua tarehe mpya.')
+    : !changed ? t('Choose a different date, part of the day or time.', 'Chagua tarehe, kipindi au muda tofauti.')
+    : recurring && !scope ? t('Choose whether to move only this one or all future ones.', 'Chagua kama unahamisha hii tu au zote zijazo.')
+    : conflicts.length > 0 && !confirmed ? t('Confirm that you want both activities at the same time of day.', 'Thibitisha kwamba unataka shughuli zote mbili katika kipindi hicho.') : ''
+  const trySave = () => { if (canSave) saveMove(); else setMoveTried(true) }
   const saveMove = () => {
     updateActivity(item.id, { date, slot, time, ...(scope === 'one' ? { recurrence: 'Once' as const } : {}) })
     showToast(scope === 'future' ? t('This and future items moved', 'Hii na zijazo zimehamishwa') : t('Activity moved', 'Shughuli imehamishwa'))
@@ -205,7 +211,7 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
   return (
     <Dialog open onClose={onClose} title={moving ? t('Move to date', 'Hamishia tarehe') : title(item)}
       footer={moving
-        ? <><Button variant="secondary" onClick={() => (target ? onClose() : setMoving(false))}>{l('cancel')}</Button><Button onClick={saveMove} disabled={!canSave}>{t('Save move', 'Hifadhi uhamisho')}</Button></>
+        ? <><Button variant="secondary" onClick={() => (target ? onClose() : setMoving(false))}>{l('cancel')}</Button><Button onClick={trySave}>{t('Save move', 'Hifadhi uhamisho')}</Button></>
         : item.locked ? <><Button variant="secondary" onClick={onClose}>{t('Close', 'Funga')}</Button><ButtonLink to="/recovery/review" icon={MessageSquareWarning}>{t('Request a change', 'Omba mabadiliko')}</ButtonLink></>
         : item.status === 'planned' ? <><Button variant="secondary" icon={SkipForward} onClick={() => setStatus('skipped')}>{t('Skip', 'Ruka')}</Button><Button icon={Check} onClick={() => setStatus('done')}>{t('Mark as done', 'Weka imekamilika')}</Button></>
         : <Button variant="secondary" icon={Undo2} onClick={() => setStatus('planned')}>{t('Put back on plan', 'Rudisha kwenye ratiba')}</Button>}>
@@ -232,6 +238,7 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
                 <Checkbox checked={confirmed} onChange={setConfirmed}>{t('Keep both in this part of the day', 'Weka zote mbili katika kipindi hiki')}</Checkbox>
               </>
             ) : changed && date ? <Notice>{t(`No conflicts on ${short(date)}, ${slotLabel[slot].toLowerCase()}.`, `Hakuna mgongano ${short(date)}, ${slotLabel[slot].toLowerCase()}.`)}</Notice> : null}
+            {moveTried && blocked && <FieldError>{blocked}</FieldError>}
           </div>
         </>
       ) : (
@@ -270,7 +277,7 @@ function AddDialog({ open, onClose, items, defaultDate, slotLabel }: { open: boo
   const clash = items.filter((a) => a.date === date && a.slot === slot)
   const save = () => {
     setTried(true)
-    if (!title.trim() || !date) return
+    if (!title.trim() || !date) { focusFirstInvalid(); return }
     addActivity({ title: title.trim(), date, slot, time, kind, status: 'planned', recurrence })
     showToast(t('Activity added', 'Shughuli imeongezwa'))
     onClose()
