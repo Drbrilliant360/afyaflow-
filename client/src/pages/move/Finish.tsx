@@ -35,6 +35,10 @@ export default function Finish() {
   return (
     <FocusShell backTo="/today" backLabel={l('today')} center={<Mono as="span">{title}</Mono>}>
       <div className="flex flex-col gap-step-3">
+        <svg className="tick-badge w-14 h-14" viewBox="0 0 56 56" fill="none" aria-hidden>
+          <circle cx="28" cy="28" r="28" className="fill-primary" />
+          <path className="tick-path" pathLength={1} d="M17.5 29L25 36.5L39 21" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
         <PageTitle>{t('Session saved', 'Mazoezi yamehifadhiwa')}</PageTitle>
         <p className="flex items-baseline gap-step-2">
           <span className="font-mono tnum text-mono-timer-mobile md:text-mono-timer text-on-surface">{today.minutesDone}</span>

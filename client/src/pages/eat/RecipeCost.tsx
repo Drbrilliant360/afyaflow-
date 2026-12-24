@@ -6,7 +6,9 @@ import { pick, tzs, useL, useT } from '../../lib/i18n'
 import { DEMO_NOW, recipeById, type Ingredient } from '../../data/demo'
 import type { SavedPriceReport } from '../../lib/api'
 import { fmtDate } from '../recovery/status'
-import { Button, Card, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, Select, Tabs, TextLink } from '../../ui'
+import { Button, Card, Field, FieldError, focusFirstInvalid, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, Select, Tabs, TextLink } from '../../ui'
+import { SkeletonRows } from '../../ui/feedback'
+import { SharedPhoto } from '../../ui/motion'
 
 type Tab = 'ingredients' | 'method'
 type Row = Ingredient & { swappedFrom?: string }
@@ -63,10 +65,10 @@ export default function RecipeCost() {
 
       <div className="grid grid-cols-1 rail:grid-cols-12 gap-step-5 rail:gap-step-8 items-start">
         <div className="rail:col-span-8 flex flex-col gap-step-5">
-          <Photo src={recipe.image} alt={recipe.alt} className="w-full aspect-video rounded-media" />
+          <SharedPhoto name={`recipe-${recipe.id}`}><Photo src={recipe.image} alt={recipe.alt} className="w-full aspect-video rounded-media" /></SharedPhoto>
           <div className="flex items-start justify-between gap-step-3">
             <PageTitle>{pick(lang, recipe.title)}</PageTitle>
-            <IconButton icon={saved ? BookmarkCheck : Bookmark} aria-pressed={saved} label={saved ? t('Remove bookmark', 'Ondoa alamisho') : t('Bookmark this meal', 'Alamisha mlo huu')} onClick={() => toggleSaved(recipe.id)} />
+            <IconButton icon={saved ? BookmarkCheck : Bookmark} aria-pressed={saved} label={saved ? t('Remove bookmark', 'Ondoa alamisho') : t('Bookmark this meal', 'Alamisha mlo huu')} onClick={() => { toggleSaved(recipe.id); showToast(saved ? t('Removed from Saved', 'Imeondolewa kwenye Vilivyohifadhiwa') : t('Saved', 'Imehifadhiwa')) }} />
           </div>
 
           <dl className="grid grid-cols-2 md:grid-cols-4 gap-step-4 border-y border-outline-variant py-step-4">
@@ -160,15 +162,21 @@ function Line({ label, value, strong, danger }: { label: string; value: string; 
 
 function PriceEntry({ id, onSave }: { id: string; onSave: (v: string) => void }) {
   const t = useT()
+  const showToast = useStore((s) => s.showToast)
   const [v, setV] = useState('')
+  const [bad, setBad] = useState(false)
   return (
-    <form className="flex items-end gap-step-2" onSubmit={(e) => { e.preventDefault(); onSave(v) }}>
+    <form noValidate className="flex items-start gap-step-2" onSubmit={(e) => {
+      e.preventDefault()
+      if (v.trim() === '' || !(Number(v) >= 0)) { setBad(true); focusFirstInvalid(e.currentTarget); return }
+      onSave(v); showToast(t('Price added to this recipe', 'Bei imeongezwa kwenye mapishi haya'))
+    }}>
       <div className="flex-1 max-w-[240px]">
-        <Field label={t('Enter local price', 'Weka bei ya eneo lako')} htmlFor={`price-${id}`} hint="TZS">
-          <Input id={`price-${id}`} mono type="number" inputMode="numeric" min={0} value={v} onChange={(e) => setV(e.target.value)} />
+        <Field label={t('Enter local price', 'Weka bei ya eneo lako')} htmlFor={`price-${id}`} hint="TZS" error={bad ? t('Enter the price in shillings.', 'Weka bei kwa shilingi.') : undefined}>
+          <Input id={`price-${id}`} mono type="number" inputMode="numeric" min={0} value={v} onChange={(e) => { setV(e.target.value); setBad(false) }} />
         </Field>
       </div>
-      <Button type="submit" variant="secondary" disabled={!v} className="mb-[28px]">{t('Use price', 'Tumia bei')}</Button>
+      <Button type="submit" variant="secondary" className="mt-[28px]">{t('Use price', 'Tumia bei')}</Button>
     </form>
   )
 }
@@ -197,18 +205,24 @@ function LocalPriceForm({ rows, reports, loadFailed }: { rows: Row[]; reports: S
   const [f, setF] = useState(EMPTY)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  const [wrong, setWrong] = useState<Partial<Record<keyof typeof EMPTY, string>>>({})
+  const loading = useStore((s) => !!s.loading.prices)
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setWrong({ ...wrong, [k]: undefined }) }
   const name = (id?: string) => { const i = rows.find((x) => x.id === id); return i ? pick(lang, i.name) : t('Ingredient', 'Kiungo') }
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const price = Number(f.price)
-    const problem = !rows.some((i) => i.id === f.ingredient) ? t('Choose the ingredient.', 'Chagua kiungo.')
-      : !f.area.trim() || !f.qty.trim() || !f.source.trim() ? t('Fill in the area, the quantity and the price source.', 'Jaza eneo, kiasi na chanzo cha bei.')
-      : !/^\d{4}-\d{2}-\d{2}$/.test(f.date) || f.date > DEMO_NOW.date ? t('Enter the date you saw the price. It cannot be in the future.', 'Weka tarehe uliyoiona bei. Haiwezi kuwa ya baadaye.')
-      : f.price.trim() === '' || !Number.isInteger(price) || price < 0 || price > 100_000_000 ? t('Enter the price in whole shillings.', 'Weka bei kwa shilingi kamili.')
-      : ''
-    setError(problem)
-    if (problem) return
+    const need = (v: string, msg: string) => (v.trim() ? undefined : msg)
+    const problems: typeof wrong = {
+      ingredient: rows.some((i) => i.id === f.ingredient) ? undefined : t('Choose the ingredient.', 'Chagua kiungo.'),
+      area: need(f.area, t('Enter the area or market.', 'Weka eneo au soko.')),
+      date: !/^\d{4}-\d{2}-\d{2}$/.test(f.date) ? t('Enter the date you saw the price.', 'Weka tarehe uliyoiona bei.') : f.date > DEMO_NOW.date ? t('The date cannot be in the future.', 'Tarehe haiwezi kuwa ya baadaye.') : undefined,
+      qty: need(f.qty, t('Enter the quantity, for example 1 bunch.', 'Weka kiasi, kwa mfano fungu 1.')),
+      price: f.price.trim() === '' || !Number.isInteger(price) || price < 0 || price > 100_000_000 ? t('Enter the price in whole shillings.', 'Weka bei kwa shilingi kamili.') : undefined,
+      source: need(f.source, t('Say where you saw the price.', 'Taja ulikoiona bei.')),
+    }
+    setWrong(problems); setError('')
+    if (Object.values(problems).some(Boolean)) { focusFirstInvalid(e.currentTarget); return }
     setBusy(true)
     const out = await reportPrice({ ingredientId: f.ingredient, area: f.area.trim(), observedOn: f.date, quantity: f.qty.trim(), price, source: f.source.trim() })
     setBusy(false)
@@ -224,17 +238,18 @@ function LocalPriceForm({ rows, reports, loadFailed }: { rows: Row[]; reports: S
       <summary className="min-h-[56px] flex items-center cursor-pointer font-label text-label-control rounded-control">{t('Record a local price', 'Andika bei ya eneo lako')}</summary>
       <form onSubmit={(e) => void submit(e)} noValidate className="pb-step-4 grid grid-cols-1 md:grid-cols-2 gap-step-4">
         <p className="md:col-span-2 font-label text-label-meta text-on-surface-variant">{t('Every detail is needed before a price can be considered for a verified label. Saving it does not verify it.', 'Kila taarifa inahitajika kabla bei haijafikiriwa kupewa alama ya kuthibitishwa. Kuihifadhi hakuithibitishi.')}</p>
-        <Field label={t('Ingredient', 'Kiungo')} htmlFor="lp-ingredient"><Select id="lp-ingredient" required value={f.ingredient} onChange={set('ingredient')}><option value="">{t('Choose…', 'Chagua…')}</option>{rows.map((i) => <option key={i.id} value={i.id}>{pick(lang, i.name)}</option>)}</Select></Field>
-        <Field label={t('Area', 'Eneo')} htmlFor="lp-area"><Input id="lp-area" required maxLength={120} value={f.area} onChange={set('area')} placeholder={t('e.g. your ward or market', 'mf. kata au soko lako')} /></Field>
-        <Field label={t('Observed date', 'Tarehe uliyoiona')} htmlFor="lp-date"><Input id="lp-date" type="date" mono required max={DEMO_NOW.date} value={f.date} onChange={set('date')} /></Field>
-        <Field label={t('Quantity', 'Kiasi')} htmlFor="lp-qty"><Input id="lp-qty" required maxLength={60} value={f.qty} onChange={set('qty')} placeholder={t('e.g. 1 bunch', 'mf. fungu 1')} /></Field>
-        <Field label={t('Price', 'Bei')} htmlFor="lp-price" hint="TZS"><Input id="lp-price" mono type="number" inputMode="numeric" min={0} step={1} required value={f.price} onChange={set('price')} /></Field>
-        <Field label={t('Price source', 'Chanzo cha bei')} htmlFor="lp-source"><Input id="lp-source" required maxLength={120} value={f.source} onChange={set('source')} placeholder={t('e.g. market stall, shop, receipt', 'mf. genge, duka, risiti')} /></Field>
-        {error && <p role="alert" className="md:col-span-2 font-label text-label-meta text-danger">{error}</p>}
-        <div className="md:col-span-2"><Button type="submit" variant="secondary" disabled={busy}>{t('Save observation', 'Hifadhi taarifa')}</Button></div>
+        <Field label={t('Ingredient', 'Kiungo')} htmlFor="lp-ingredient" error={wrong.ingredient}><Select id="lp-ingredient" required value={f.ingredient} onChange={set('ingredient')}><option value="">{t('Choose…', 'Chagua…')}</option>{rows.map((i) => <option key={i.id} value={i.id}>{pick(lang, i.name)}</option>)}</Select></Field>
+        <Field label={t('Area', 'Eneo')} htmlFor="lp-area" error={wrong.area}><Input id="lp-area" required maxLength={120} value={f.area} onChange={set('area')} placeholder={t('e.g. your ward or market', 'mf. kata au soko lako')} /></Field>
+        <Field label={t('Observed date', 'Tarehe uliyoiona')} htmlFor="lp-date" error={wrong.date}><Input id="lp-date" type="date" mono required max={DEMO_NOW.date} value={f.date} onChange={set('date')} /></Field>
+        <Field label={t('Quantity', 'Kiasi')} htmlFor="lp-qty" error={wrong.qty}><Input id="lp-qty" required maxLength={60} value={f.qty} onChange={set('qty')} placeholder={t('e.g. 1 bunch', 'mf. fungu 1')} /></Field>
+        <Field label={t('Price', 'Bei')} htmlFor="lp-price" error={wrong.price} hint="TZS"><Input id="lp-price" mono type="number" inputMode="numeric" min={0} step={1} required value={f.price} onChange={set('price')} /></Field>
+        <Field label={t('Price source', 'Chanzo cha bei')} htmlFor="lp-source" error={wrong.source}><Input id="lp-source" required maxLength={120} value={f.source} onChange={set('source')} placeholder={t('e.g. market stall, shop, receipt', 'mf. genge, duka, risiti')} /></Field>
+        {error && <div className="md:col-span-2"><FieldError>{error}</FieldError></div>}
+        <div className="md:col-span-2"><Button type="submit" variant="secondary" busy={busy}>{busy ? t('Saving…', 'Inahifadhi…') : t('Save observation', 'Hifadhi taarifa')}</Button></div>
       </form>
     </details>
       {loadFailed && <Notice tone="warn" icon={Info} role="status">{t('Your saved prices could not be loaded from the server. Only prices kept on this device are shown.', 'Bei ulizohifadhi hazikuweza kupakiwa kutoka kwenye seva. Zinaonyeshwa bei zilizopo kwenye kifaa hiki tu.')}</Notice>}
+      {loading && reports.length === 0 && <SkeletonRows rows={2} label={t('Loading your saved prices', 'Inapakia bei ulizohifadhi')} />}
       {reports.length > 0 && (
         <section aria-labelledby="lp-saved" className="flex flex-col gap-step-2">
           <RowTitle as="h3"><span id="lp-saved">{t('Your recorded prices', 'Bei ulizorekodi')}</span></RowTitle>

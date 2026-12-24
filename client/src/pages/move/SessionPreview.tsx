@@ -6,6 +6,7 @@ import { pick, useL, useT, type Bi } from '../../lib/i18n'
 import { PLACE_LABEL, routineById } from '../../data/demo'
 import { mmss, sessionTitle } from '../../lib/session'
 import { Button, ButtonLink, Card, cn, IconButton, Meta, Mono, Notice, OptionCard, PageTitle, Photo, Pill, RowTitle, SectionTitle, Segmented, Switch, TextLink } from '../../ui'
+import { SharedPhoto } from '../../ui/motion'
 
 type View = 'front' | 'side' | 'left'
 const VIEW_LABEL: Record<View, Bi> = {
@@ -55,7 +56,7 @@ export default function SessionPreview() {
 
       <div className="grid grid-cols-1 rail:grid-cols-12 gap-step-5 rail:gap-step-8 items-start">
         <div className="rail:col-span-7 flex flex-col gap-step-3">
-          <Photo src={routine.image} alt={routine.alt} className="w-full aspect-video rounded-media" />
+          <SharedPhoto name={`routine-${routine.id}`}><Photo src={routine.image} alt={routine.alt} className="w-full aspect-video rounded-media" /></SharedPhoto>
           <Notice icon={EyeOff}>{t('Recorded demonstration. Your movements are not being watched.', 'Maonyesho yaliyorekodiwa. Mienendo yako haifuatiliwi.')}</Notice>
         </div>
 

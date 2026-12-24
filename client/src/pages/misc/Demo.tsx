@@ -5,7 +5,7 @@ import { loadSession, useStore, type Account, type State } from '../../store'
 import { auth as authApi } from '../../lib/api'
 import { useT } from '../../lib/i18n'
 import { LanguageSwitch, Toast } from '../../shell/shells'
-import { Button, Card, Dialog, Emblem, Meta, Notice, PageTitle, Pill, RowTitle, SectionTitle, Switch, TextLink } from '../../ui'
+import { Button, Card, Dialog, Emblem, Meta, Notice, PageTitle, Pill, RowTitle, SectionTitle, Spinner, Switch, TextLink } from '../../ui'
 import { useAskHistory } from '../ask/responder'
 
 interface Entry { account: Account; role: State['role']; to: string; icon: LucideIcon; title: string; body: string }
@@ -23,6 +23,7 @@ export default function Demo() {
   const showToast = useStore((s) => s.showToast)
   const resetAsk = useAskHistory((s) => s.reset)
   const [confirm, setConfirm] = useState(false)
+  const [opening, setOpening] = useState<string | null>(null)
 
   const entries: Entry[] = [
     { account: 'asha', role: 'member', to: '/today', icon: UserRound, title: t('Asha M. · member', 'Asha M. · mwanachama'), body: t('Everyday movement and meals. No clinic linked.', 'Mazoezi na milo ya kila siku. Hakuna kliniki iliyounganishwa.') },
@@ -37,6 +38,8 @@ export default function Demo() {
    * written to a real account.
    */
   const enter = async (e: Entry) => {
+    if (opening) return
+    setOpening(e.title)
     try {
       await authApi.demo(e.role === 'clinician' ? 'clinician' : e.account)
       await loadSession()
@@ -68,8 +71,8 @@ export default function Demo() {
               const current = account === e.account && role === e.role
               return (
                 <li key={e.title}>
-                  <button type="button" onClick={() => { void enter(e) }} className="pressable w-full text-left bg-surface border border-outline-variant rounded-panel p-step-4 md:p-step-5 flex items-center gap-step-4 hover:bg-surface-container">
-                    <e.icon className="w-6 h-6 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
+                  <button type="button" aria-busy={opening === e.title || undefined} onClick={() => { void enter(e) }} className="pressable w-full text-left bg-surface border border-outline-variant rounded-panel p-step-4 md:p-step-5 flex items-center gap-step-4 hover:bg-surface-container">
+                    {opening === e.title ? <Spinner className="!w-6 !h-6 text-primary" /> : <e.icon className="w-6 h-6 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />}
                     <span className="flex-1 min-w-0 flex flex-col gap-step-1">
                       <span className="flex flex-wrap items-center gap-step-2"><RowTitle as="span">{e.title}</RowTitle>{current && <Pill tone="teal">{t('Open now', 'Imefunguliwa sasa')}</Pill>}</span>
                       <span className="font-body text-label-meta md:text-body-reading text-on-surface-variant">{e.body}</span>

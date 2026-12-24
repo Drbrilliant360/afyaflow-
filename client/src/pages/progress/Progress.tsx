@@ -3,7 +3,8 @@ import { CalendarDays, ChartNoAxesColumn, List, LockKeyhole, Pause, Play } from 
 import { sessionsDone, sessionsPlanned, useStore, type DayStatus } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { WEEK_DAYS } from '../../data/demo'
-import { Button, ButtonLink, Card, cn, Field, Marker, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Tabs, TextButton, TextLink, Textarea, type MarkerState } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, cn, Field, Marker, Meta, Mono, Notice, PageBanner, Pill, RowTitle, SectionTitle, Tabs, Textarea, TextButton, TextLink, type MarkerState } from '../../ui'
 import { MILESTONES, PAST_WEEKS, THIS_WEEK_RANGE } from './history'
 
 type Tab = 'week' | 'month' | 'milestones'
@@ -44,7 +45,7 @@ export default function Progress() {
 
   return (
     <div className="flex flex-col gap-step-5 rail:gap-step-6 max-w-[920px]">
-      <PageTitle sub={t('Your own week, in your own time. Nothing here is compared with anyone else.', 'Wiki yako, kwa wakati wako. Hakuna kinacholinganishwa na mtu mwingine.')}>{l('progress')}</PageTitle>
+      <PageBanner src={PHOTOS.dhow} position="object-[50%_78%]" sub={t('Your own week, in your own time. Nothing here is compared with anyone else.', 'Wiki yako, kwa wakati wako. Hakuna kinacholinganishwa na mtu mwingine.')}>{l('progress')}</PageBanner>
       <Tabs label={l('progress')} value={tab} onChange={setTab} tabs={[{ id: 'week', label: t('Week', 'Wiki') }, { id: 'month', label: t('Month', 'Mwezi') }, { id: 'milestones', label: t('Milestones', 'Hatua muhimu') }]} />
 
       {tab === 'week' && (

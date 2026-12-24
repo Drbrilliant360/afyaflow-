@@ -4,7 +4,9 @@ import { Bookmark, BookmarkCheck, Play, Search, SearchX } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { PLACE_LABEL, ROUTINES, routineById, type Place, type Routine } from '../../data/demo'
-import { ButtonLink, Card, Chip, EmptyState, IconButton, Input, Meta, Mono, PageTitle, Photo, RowTitle, SectionTitle, Tabs, TextButton, Button } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, Chip, EmptyState, IconButton, Input, Meta, Mono, PageBanner, Photo, RowTitle, SectionTitle, Tabs, TextButton } from '../../ui'
+import { SharedPhoto, useOpenPhoto } from '../../ui/motion'
 
 type Tab = 'for-you' | 'browse' | 'saved'
 type Dur = 'any' | '10' | '15' | '30'
@@ -17,11 +19,13 @@ const DUR: { id: Dur; en: string; sw: string; max: number }[] = [
 
 /** M01 · Move. One featured routine, then compact media rows. */
 export default function Move() {
+  const openPhoto = useOpenPhoto()
   const t = useT(), l = useL()
   const lang = useStore((s) => s.lang)
   const today = useStore((s) => s.today)
   const saved = useStore((s) => s.saved)
   const toggleSaved = useStore((s) => s.toggleSaved)
+  const showToast = useStore((s) => s.showToast)
   const urgent = useStore((s) => s.urgent)
   const [tab, setTab] = useState<Tab>('for-you')
   const [q, setQ] = useState('')
@@ -46,13 +50,13 @@ export default function Move() {
   const meta = (r: Routine, full: boolean) => [`${r.minutes} ${l('min')}`, pick(lang, PLACE_LABEL[r.place]), pick(lang, r.equipment), ...(full ? [r.format === 'video' ? t('Recorded instructor', 'Mwalimu aliyerekodiwa') : t('Illustrated steps', 'Hatua kwa picha'), 'EN / SW'] : [])].join(' · ')
   const bookmark = (r: Routine) => {
     const on = saved.includes(r.id)
-    return <IconButton icon={on ? BookmarkCheck : Bookmark} aria-pressed={on} label={`${on ? t('Remove bookmark', 'Ondoa alamisho') : t('Bookmark', 'Alamisha')}: ${pick(lang, r.title)}`} onClick={() => toggleSaved(r.id)} className={on ? '!bg-primary-container !border-primary !text-primary' : ''} />
+    return <IconButton icon={on ? BookmarkCheck : Bookmark} aria-pressed={on} label={`${on ? t('Remove bookmark', 'Ondoa alamisho') : t('Bookmark', 'Alamisha')}: ${pick(lang, r.title)}`} onClick={() => { toggleSaved(r.id); showToast(on ? t('Removed from Saved', 'Imeondolewa kwenye Vilivyohifadhiwa') : t('Saved', 'Imehifadhiwa')) }} className={on ? '!bg-primary-container !border-primary !text-primary' : ''} />
   }
 
   return (
     <div className="flex flex-col gap-step-5 rail:gap-step-6">
       <header className="flex flex-col gap-step-3 rail:gap-step-4">
-        <PageTitle>{l('move')}</PageTitle>
+        <PageBanner src={PHOTOS.kettlebell} position="object-[50%_12%]">{l('move')}</PageBanner>
         <Tabs label={t('Move sections', 'Sehemu za mazoezi')} value={tab} onChange={setTab} tabs={[{ id: 'for-you', label: t('For you', 'Kwa ajili yako') }, { id: 'browse', label: t('Browse', 'Vinjari') }, { id: 'saved', label: l('saved') }]} />
       </header>
 
@@ -74,13 +78,13 @@ export default function Move() {
       {tab === 'for-you' && !filtered && !urgent && (
         <Card as="article" elevated aria-labelledby="featured">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-step-4 md:gap-step-6 items-center">
-            <div className="md:col-span-5"><Photo src={featured.image} alt={featured.alt} className="w-full h-[176px] md:h-auto md:aspect-video rounded-media" /></div>
+            <div className="md:col-span-5"><SharedPhoto name={`routine-${featured.id}`}><Photo src={featured.image} alt={featured.alt} className="w-full h-[176px] md:h-auto md:aspect-video rounded-media" /></SharedPhoto></div>
             <div className="md:col-span-7 flex flex-col gap-step-3">
               <Meta className="!text-primary">{t('Recommended for your morning', 'Inapendekezwa kwa asubuhi yako')}</Meta>
               <h2 id="featured" className="font-headline text-headline-section-mobile md:text-headline-section">{pick(lang, featured.title)}</h2>
               <Mono>{meta(featured, true)}</Mono>
               <div className="flex items-center gap-step-3 pt-step-1">
-                <ButtonLink to={`/move/${featured.id}`} icon={Play} className="flex-1 sm:flex-none">{t('Preview session', 'Angalia muhtasari')}</ButtonLink>
+                <ButtonLink {...openPhoto(`/move/${featured.id}`)} icon={Play} className="flex-1 sm:flex-none">{t('Preview session', 'Angalia muhtasari')}</ButtonLink>
                 {bookmark(featured)}
               </div>
             </div>
@@ -98,8 +102,8 @@ export default function Move() {
           <ul className="flex flex-col divide-y divide-outline-variant border border-outline-variant bg-surface rounded-panel overflow-hidden">
             {results.map((r) => (
               <li key={r.id} className="p-step-3 md:p-step-4 flex items-center justify-between gap-step-3 md:gap-step-4 hover:bg-surface-container transition-colors duration-press">
-                <Link to={`/move/${r.id}`} className="flex items-center gap-step-3 md:gap-step-4 min-w-0 flex-1 rounded-control">
-                  <Photo src={r.image} alt="" className="w-20 md:w-28 aspect-video rounded-control shrink-0" />
+                <Link {...openPhoto(`/move/${r.id}`)} className="flex items-center gap-step-3 md:gap-step-4 min-w-0 flex-1 rounded-control">
+                  <SharedPhoto name={`routine-${r.id}`}><Photo src={r.image} alt="" sizes="180px" className="w-20 md:w-28 aspect-video rounded-control shrink-0" /></SharedPhoto>
                   <span className="min-w-0 flex flex-col gap-step-1">
                     <RowTitle as="span" className="truncate">{pick(lang, r.title)}</RowTitle>
                     <Mono as="span" className="md:hidden">{meta(r, false)}</Mono>
