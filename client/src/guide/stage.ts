@@ -47,7 +47,7 @@ export class GuideStage {
   private made: { dispose: () => void }[] = []
   private propSet: Partial<Record<Solid, Object3D>> = {}
   private dumbbells: Object3D[] = []
-  private wall: { at: Object3D; pane: MeshStandardMaterial; edge: MeshStandardMaterial } | null = null
+  private wall: { at: Object3D; pane: MeshStandardMaterial; rim: Object3D; edge: MeshStandardMaterial } | null = null
   private floor: Mesh
   private shadow: Mesh
   private clip: Clip
@@ -194,11 +194,12 @@ export class GuideStage {
     this.camera.position.set(target.x + distance * Math.sin(a) * Math.cos(e), target.y + distance * Math.sin(e), target.z + distance * Math.cos(a) * Math.cos(e))
     this.camera.lookAt(target)
     // A solid wall between the camera and the figure would hide the movement. Seen from in front it
-    // clears to a pane of glass, and its edge darkens so that it still reads as the wall being pressed.
+    // clears to a pane of glass with a rim, which darkens so that it still reads as the wall being pressed.
     if (this.wall) {
       const through = MathUtils.clamp((this.camera.position.z - this.wall.at.position.z) / 0.9, 0, 1)
       this.wall.pane.opacity = 1 - 0.88 * through
       this.wall.pane.depthWrite = through === 0
+      this.wall.rim.visible = through > 0
       this.wall.edge.color.set(WALL_COLOR).lerp(edgeColor, through)
     }
     this.renderer.render(this.scene, this.camera)
@@ -315,10 +316,11 @@ export class GuideStage {
       // A wall that receives shadows would also cast one with this shadow type; it should do neither.
       this.part(g, new RoundedBoxGeometry(w - 0.006, h - 0.003, d, 2, 0.01), pane, 0, (h - 0.003) / 2, d / 2, false).receiveShadow = false
       // A narrow rim, a little proud of the pane all round, that stays solid when the pane clears.
-      const rim = 0.028, upright = new BoxGeometry(rim, h, d + 0.006), rail = new BoxGeometry(w - rim * 2, rim, d + 0.006)
-      for (const x of [-1, 1]) this.part(g, upright, edge, (x * (w - rim)) / 2, h / 2, d / 2, false).receiveShadow = false
-      for (const y of [rim / 2, h - rim / 2]) this.part(g, rail, edge, 0, y, d / 2, false).receiveShadow = false
-      this.wall = { at: g, pane, edge }
+      const rim = new Group(), r = 0.028, upright = new BoxGeometry(r, h, d + 0.006), rail = new BoxGeometry(w - r * 2, r, d + 0.006)
+      for (const x of [-1, 1]) this.part(rim, upright, edge, (x * (w - r)) / 2, h / 2, d / 2, false).receiveShadow = false
+      for (const y of [r / 2, h - r / 2]) this.part(rim, rail, edge, 0, y, d / 2, false).receiveShadow = false
+      g.add(rim)
+      this.wall = { at: g, pane, rim, edge }
     } else {
       this.part(g, new RoundedBoxGeometry(0.66, MAT, 1.9, 2, 0.006), this.material(0xbfd0cc), 0, MAT / 2, 0, false)
     }
