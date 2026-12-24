@@ -64,9 +64,14 @@ export interface SessionUser { id: string; role: 'member' | 'clinician'; display
 export interface CodeRequested { ok: true; sentTo: string; expiresInSeconds: number; /** Present only when the server runs with AUTH_DEV_CODES=true. */ devCode?: string }
 export interface CodeVerified { ok: true; created: boolean; user: SessionUser; onboarded: boolean; onboardingStep: number; contact: string }
 export interface DataRequest { id: string; kind: 'copy' | 'correction' | 'deletion'; status: string }
+/** A data request as listed. `local` marks one kept on this device only (no server session when it was made). */
+export interface DataRequestEntry extends DataRequest { detail: string; createdAt: string; completedAt: string | null; local?: boolean }
+export interface AccessLogEntry { action: string; resource: string; outcome: string; clinic: string; at: string }
+/** A price report as stored. `local` marks one kept on this device only. Status stays 'unverified' until a reviewer changes it. */
+export interface SavedPriceReport extends PriceReport { id: string; status: string; local?: boolean }
 export interface PriceReport { ingredientId?: string; area: string; observedOn: string; quantity: string; price: number; source: string }
 export interface ClinicAppointment { id: string; patientId: string; patient: string; date: string; time: string; format: 'In person' | 'Phone call'; availability: string; confirmation: 'proposed' | 'confirmed' | 'declined' }
-export interface ClinicMessage { id: string; patientId: string; to: string; text: string; urgent: boolean; state: 'draft' | 'sent' | 'failed'; at: string }
+export interface ClinicMessage { id: string; patientId: string; to: string; text: string; urgent: boolean; state: 'draft' | 'sent' | 'failed'; at: string; /** Kept on this device only: the server has not stored it. */ local?: boolean }
 
 export const auth = {
   config: () => api.get<{ demoMode: boolean; devCodes: boolean }>('/auth/config'),
@@ -80,15 +85,15 @@ export const auth = {
 /** Data rights. `deleteAccount` erases the account on the server and cannot be undone. */
 export const privacy = {
   request: (kind: DataRequest['kind'], detail?: string) => api.post<DataRequest>('/data-requests', { kind, detail }),
-  list: () => api.get<{ requests: (DataRequest & { detail: string; createdAt: string; completedAt: string | null })[] }>('/data-requests'),
+  list: () => api.get<{ requests: DataRequestEntry[] }>('/data-requests'),
   exportRecord: () => api.get<Record<string, unknown>>('/account/export'),
   deleteAccount: () => api.post<{ ok: true; deleted: true }>('/account/delete', { confirm: 'DELETE' }),
-  accessLog: () => api.get<{ entries: { action: string; resource: string; outcome: string; clinic: string; at: string }[] }>('/access-log'),
+  accessLog: () => api.get<{ entries: AccessLogEntry[] }>('/access-log'),
 }
 
 export const prices = {
   report: (p: PriceReport) => api.post<{ id: string; status: 'unverified' }>('/price-reports', p),
-  list: () => api.get<{ reports: (PriceReport & { id: string; status: string })[] }>('/price-reports'),
+  list: () => api.get<{ reports: SavedPriceReport[] }>('/price-reports'),
 }
 
 /** Clinic workspace. Every call needs a clinician session and the patient's active sharing. */
@@ -97,8 +102,18 @@ export const clinic = {
   patient: (id: string) => api.get<Record<string, unknown>>(`/clinic/patients/${encodeURIComponent(id)}`),
   appointments: () => api.get<{ appointments: ClinicAppointment[] }>('/clinic/appointments'),
   proposeAppointment: (a: Pick<ClinicAppointment, 'id' | 'patientId' | 'date' | 'time' | 'format'> & { availability?: string }) => api.post<{ ok: true }>('/clinic/appointments', a),
+  updateAppointment: (id: string, p: Partial<Pick<ClinicAppointment, 'date' | 'time' | 'format' | 'availability' | 'confirmation'>>) => api.patch<void>(`/clinic/appointments/${encodeURIComponent(id)}`, p),
   messages: () => api.get<{ routine: ClinicMessage[]; urgent: ClinicMessage[] }>('/clinic/messages'),
   saveMessage: (m: Pick<ClinicMessage, 'id' | 'patientId' | 'text' | 'state'> & { urgent?: boolean }) => api.post<{ ok: true }>('/clinic/messages', m),
+  /** Changes a message that has not been sent. */
+  editMessage: (id: string, p: { text?: string; urgent?: boolean; state?: 'draft' | 'failed' }) => api.patch<void>(`/clinic/messages/${encodeURIComponent(id)}`, p),
+  deleteMessage: (id: string) => api.del<void>(`/clinic/messages/${encodeURIComponent(id)}`),
   /** Sends a draft or retries a failed message. */
   sendMessage: (id: string) => api.post<{ ok: true; state: 'sent' }>(`/clinic/messages/${encodeURIComponent(id)}/send`),
+}
+
+/** The member's side of clinic follow-up: messages a clinic sent and appointments it proposed. */
+export const care = {
+  list: () => api.get<{ messages: ClinicMessage[]; appointments: ClinicAppointment[] }>('/care'),
+  respond: (id: string, confirmation: 'confirmed' | 'declined') => api.patch<void>(`/appointments/${encodeURIComponent(id)}`, { confirmation }),
 }

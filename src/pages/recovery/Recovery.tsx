@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react'
-import { Baby, Building2, CalendarClock, ClipboardList, Clock, Eye, History, Link2, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, ShieldCheck, Stethoscope, Unlink, type LucideIcon } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Baby, Building2, CalendarClock, CalendarX, CircleCheck, ClipboardList, Clock, Eye, History, Link2, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, ShieldCheck, Stethoscope, Unlink, type LucideIcon } from 'lucide-react'
 import { useStore, type PlanExercise } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
+import { toEAT } from '../../lib/time'
 import { Button, ButtonLink, Card, Dialog, EmptyState, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Chip, Tabs, TextButton, TextLink } from '../../ui'
 import { DELIVERY, DeliveryPill, fmtDate, PLAN_STATUS } from './status'
 
@@ -34,8 +35,22 @@ function Linked({ paused }: { paused: boolean }) {
   const sharing = useStore((s) => s.sharing)
   const reviews = useStore((s) => s.reviews).filter((r) => r.patient === 'neema')
   const updateReview = useStore((s) => s.updateReview)
+  const care = useStore((s) => s.care)
+  const signedIn = useStore((s) => !!s.sessionUser)
+  const { loadCare, respondAppointment, showToast } = useStore.getState()
   const [tab, setTab] = useState<Tab>('plan')
   const [open, setOpen] = useState<PlanExercise | null>(null)
+  const [busy, setBusy] = useState(false)
+  // What the clinic sent: read again when the Clinic tab opens, so a new proposal or message shows without a reload.
+  useEffect(() => { if (tab === 'clinic') void loadCare() }, [tab, signedIn, loadCare])
+  const respond = async (id: string, confirmation: 'confirmed' | 'declined') => {
+    setBusy(true)
+    const out = await respondAppointment(id, confirmation)
+    setBusy(false)
+    showToast(out.ok ? (confirmation === 'confirmed' ? t('Appointment confirmed', 'Miadi imethibitishwa') : t('Appointment declined', 'Miadi imekataliwa'))
+      : out.reason === 'unreachable' ? t('The server could not be reached. Your answer was not sent.', 'Seva haikupatikana. Jibu lako halijatumwa.') : t('Your answer was not saved.', 'Jibu lako halijahifadhiwa.'))
+  }
+  const confirmation = { confirmed: { label: t('Confirmed by you', 'Umethibitisha'), tone: 'teal' as const, icon: CircleCheck }, proposed: { label: t('Proposed · waiting for your answer', 'Imependekezwa · inasubiri jibu lako'), tone: 'warn' as const, icon: CalendarClock }, declined: { label: t('Declined by you', 'Umekataa'), tone: 'neutral' as const, icon: CalendarX } }
   const st = PLAN_STATUS[recovery.status]
   const linked = recovery.status !== 'none'
 
@@ -120,7 +135,7 @@ function Linked({ paused }: { paused: boolean }) {
         </section>
       )}
 
-      {tab === 'clinic' && (
+      {tab === 'clinic' && (<>
         <Card className="flex flex-col gap-step-4">
           <div className="flex items-center gap-step-3"><Building2 className="w-6 h-6 text-primary shrink-0" strokeWidth={1.75} aria-hidden /><RowTitle as="h2">{CLINIC.name}</RowTitle></div>
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-step-3">
@@ -135,7 +150,42 @@ function Linked({ paused }: { paused: boolean }) {
             <TextLink to="/recovery/help?urgent=1" icon={ShieldAlert}>{t('View emergency options', 'Angalia msaada wa dharura')}</TextLink>
           </div>
         </Card>
-      )}
+        {care.appointments.length > 0 && (
+          <section aria-labelledby="care-appointments" className="flex flex-col gap-step-3">
+            <SectionTitle id="care-appointments">{t('Appointments', 'Miadi')}</SectionTitle>
+            <ul className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant" aria-live="polite">
+              {care.appointments.map((a) => (
+                <li key={a.id} className="py-step-3 flex flex-col gap-step-2">
+                  <div className="flex flex-wrap items-center justify-between gap-step-2">
+                    <Mono as="span" className="!text-on-surface">{fmtDate(a.date, lang)} · {a.time} EAT</Mono>
+                    <Pill tone={confirmation[a.confirmation].tone} icon={confirmation[a.confirmation].icon}>{confirmation[a.confirmation].label}</Pill>
+                  </div>
+                  <Meta>{a.format === 'Phone call' ? t('Phone call', 'Simu') : t('In person', 'Ana kwa ana')}</Meta>
+                  {a.confirmation === 'proposed' && (
+                    <div className="flex flex-wrap gap-step-2">
+                      <Button size="sm" disabled={busy} onClick={() => void respond(a.id, 'confirmed')}>{t('Confirm', 'Thibitisha')}</Button>
+                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => void respond(a.id, 'declined')}>{t('Decline', 'Kataa')}</Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {care.messages.length > 0 && (
+          <section aria-labelledby="care-messages" className="flex flex-col gap-step-3">
+            <SectionTitle id="care-messages">{t('Messages from your clinic', 'Jumbe kutoka kliniki yako')}</SectionTitle>
+            <ul className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant" aria-live="polite">
+              {care.messages.map((m) => (
+                <li key={m.id} className="py-step-3 flex flex-col gap-step-1">
+                  <p className="font-body text-body-reading text-on-surface">{m.text}</p>
+                  <Mono>{fmtDate(toEAT(m.at), lang, true)} EAT</Mono>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </>)}
 
       <Dialog open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ''} footer={<Button variant="secondary" onClick={() => setOpen(null)}>{t('Close', 'Funga')}</Button>}>
         {open && (

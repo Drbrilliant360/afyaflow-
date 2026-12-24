@@ -4,7 +4,7 @@ import { lockAccount, tx, type Db } from '../db.ts'
 import { conflict, notFound } from '../errors.ts'
 import { user } from '../auth.ts'
 import { h, param } from '../http.ts'
-import { array, bool, date, id, itemId, object, oneOf, optional, parse, partial, str, time, timeOrEmpty, uniqueBy } from '../validate.ts'
+import { array, bool, date, id, itemId, nullable, object, oneOf, optional, parse, partial, str, time, timeOrEmpty, uniqueBy } from '../validate.ts'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 const days = () => uniqueBy(array(oneOf(DAYS), { max: 7 }), (d) => d)
@@ -24,7 +24,7 @@ const reminderFields = {
   on: bool(), snoozedUntil: optional(str({ max: 40 })),
 }
 const reminderSchema = object({ ...reminderFields, on: optional(bool()) })
-const reminderPatch = partial({ label: reminderFields.label, time: reminderFields.time, days: reminderFields.days, on: reminderFields.on, snoozedUntil: str({ max: 40 }) })
+const reminderPatch = partial({ label: reminderFields.label, time: reminderFields.time, days: reminderFields.days, on: reminderFields.on, snoozedUntil: nullable(str({ min: 1, max: 40 })) })
 const idsSchema = object({ ids: array(itemId(), { max: 200 }) })
 const withId = object({ id: id() })
 
@@ -88,8 +88,11 @@ export function scheduleRoutes(db: Db): Router {
   r.patch('/reminders/:id', h(async (req, res) => {
     const u = user(res), b = parse(reminderPatch, req.body), key = parse(id(), param(req, 'id'))
     const out = await db.query(
-      `update reminders set label = coalesce($3, label), time = coalesce($4, time), days = coalesce($5::text[], days), is_on = coalesce($6, is_on), snoozed_until = coalesce($7, snoozed_until)
-       where account_id = $1 and id = $2`, [u.id, key, b.label ?? null, b.time ?? null, b.days ?? null, b.on ?? null, b.snoozedUntil ?? null])
+      `update reminders set label = coalesce($3, label), time = coalesce($4, time), days = coalesce($5::text[], days), is_on = coalesce($6, is_on),
+         snoozed_until = case when $8::boolean then $7 else snoozed_until end
+       where account_id = $1 and id = $2`,
+      // snoozedUntil: a value snoozes, null cancels the snooze, leaving it out keeps what is stored.
+      [u.id, key, b.label ?? null, b.time ?? null, b.days ?? null, b.on ?? null, b.snoozedUntil ?? null, b.snoozedUntil !== undefined])
     if (out.rowCount === 0) throw notFound()
     res.status(204).end()
   }))

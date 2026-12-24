@@ -64,6 +64,33 @@ describe('members own their rows', () => {
     assert.equal((await alice.post('/activities', activity)).status, 409)
   })
 
+  it('a snooze is stored, survives other edits, and is cancelled by null or by a replace without it', async () => {
+    const c = await t.signIn('+255712111077')
+    const snoozed = async () => ((await c.get<{ reminders: { id: string; snoozedUntil?: string }[] }>('/bootstrap')).body.reminders.find((r) => r.id === 'sn1') ?? {}).snoozedUntil
+    assert.equal((await c.put('/reminders/sn1', reminder)).status, 204)
+    assert.equal(await snoozed(), undefined)
+
+    assert.equal((await c.patch('/reminders/sn1', { snoozedUntil: '06:30' })).status, 204)
+    assert.equal(await snoozed(), '06:30')
+    // Changing something else leaves the snooze alone.
+    assert.equal((await c.patch('/reminders/sn1', { label: 'Evening walk' })).status, 204)
+    assert.equal(await snoozed(), '06:30')
+    // null cancels it; an empty or oversized value is refused and changes nothing.
+    assert.equal((await c.patch('/reminders/sn1', { snoozedUntil: '' })).status, 400)
+    assert.equal((await c.patch('/reminders/sn1', { snoozedUntil: 'x'.repeat(41) })).status, 400)
+    assert.equal(await snoozed(), '06:30')
+    assert.equal((await c.patch('/reminders/sn1', { snoozedUntil: null })).status, 204)
+    assert.equal(await snoozed(), undefined)
+
+    // The web app replaces the whole row: with the field it snoozes, without it the snooze is gone.
+    assert.equal((await c.put('/reminders/sn1', { ...reminder, snoozedUntil: '06:40' })).status, 204)
+    assert.equal(await snoozed(), '06:40')
+    assert.equal((await c.put('/reminders/sn1', reminder)).status, 204)
+    assert.equal(await snoozed(), undefined)
+    // Nobody else's reminder can be snoozed through this account.
+    assert.equal((await bob.patch('/reminders/sn1', { snoozedUntil: '07:00' })).status, 404)
+  })
+
   it('a member cannot read or write another member\'s recovery plan or reviews', async () => {
     const neema = await t.demo('neema')
     assert.equal((await neema.get<{ version: number }>('/recovery')).body.version, 2)

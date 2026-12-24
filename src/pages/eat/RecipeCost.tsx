@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, BookmarkCheck, Clock, Flame, House, Info, Minus, Plus, Replace, ShoppingBasket, TriangleAlert, Users, WheatOff, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Clock, Flame, HardDrive, House, Info, MapPin, Minus, Plus, Replace, ShoppingBasket, TriangleAlert, Users, WheatOff, type LucideIcon } from 'lucide-react'
 import { purchaseTotal, totalVerified, useStore } from '../../store'
 import { pick, tzs, useL, useT } from '../../lib/i18n'
-import { recipeById, type Ingredient } from '../../data/demo'
-import { Button, Card, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, RowTitle, Tabs, TextLink } from '../../ui'
+import { DEMO_NOW, recipeById, type Ingredient } from '../../data/demo'
+import type { SavedPriceReport } from '../../lib/api'
+import { fmtDate } from '../recovery/status'
+import { Button, Card, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, Select, Tabs, TextLink } from '../../ui'
 
 type Tab = 'ingredients' | 'method'
 type Row = Ingredient & { swappedFrom?: string }
@@ -21,6 +23,12 @@ export default function RecipeCost() {
   const showToast = useStore((s) => s.showToast)
   const [tab, setTab] = useState<Tab>('ingredients')
   const [local, setLocal] = useState<Record<string, number>>({})
+  const signedIn = useStore((s) => !!s.sessionUser)
+  const priceReports = useStore((s) => s.priceReports)
+  const loadPriceReports = useStore((s) => s.loadPriceReports)
+  const [reportsFailed, setReportsFailed] = useState(false)
+  // Signed in: the member's saved observations come from the server. Otherwise this device's own are shown.
+  useEffect(() => { void loadPriceReports().then((ok) => setReportsFailed(!ok)) }, [signedIn, loadPriceReports])
 
   const recipe = recipeById(id)
   const planned = recipe.id === food.recipeId
@@ -29,6 +37,8 @@ export default function RecipeCost() {
   const verified = totalVerified(rows)
   const total = purchaseTotal(rows) * people
   const remaining = food.budget.amount - total
+  const reports = priceReports.filter((r) => rows.some((i) => i.id === r.ingredientId))
+  const latest = (ingId: string) => reports.find((r) => r.ingredientId === ingId && r.status !== 'rejected')
   const listed = Array.isArray(allergies) ? allergies.map(String).filter(Boolean) : []
 
   const setPrice = (ingId: string, value: string) => {
@@ -90,13 +100,14 @@ export default function RecipeCost() {
                         : i.price !== null ? <Mono className="shrink-0 !text-on-surface">{tzs(i.price * people)}</Mono>
                         : <Meta className="shrink-0">{t('Price unknown', 'Bei haijulikani')}</Meta>}
                     </div>
+                    {latest(i.id) && <LocalPriceLine r={latest(i.id)!} />}
                     {!i.atHome && i.price === null && <PriceEntry id={i.id} onSave={(v) => setPrice(i.id, v)} />}
                     {!i.atHome && planned && <TextLink to={`/eat/${recipe.id}/swap/${i.id}`} icon={Replace} className="self-start">{t('Change ingredient', 'Badilisha kiungo')}</TextLink>}
                   </li>
                 ))}
               </ul>
               <Notice icon={Info}>{t('Illustrative prototype prices. They are examples, not verified market prices.', 'Bei za mfano wa majaribio. Ni mifano tu, si bei za soko zilizothibitishwa.')}</Notice>
-              <LocalPriceForm />
+              <LocalPriceForm rows={rows} reports={reports} loadFailed={reportsFailed} />
             </div>
           ) : (
             <ol role="tabpanel" className="flex flex-col divide-y divide-outline-variant">
@@ -162,29 +173,87 @@ function PriceEntry({ id, onSave }: { id: string; onSave: (v: string) => void })
   )
 }
 
-/** Observation details are required first; saving never produces a "verified" label in the prototype. */
-function LocalPriceForm() {
+/** A member's own observation beside the ingredient. It says where it is stored and never claims to be verified. */
+function LocalPriceLine({ r }: { r: SavedPriceReport }) {
   const t = useT()
+  const lang = useStore((s) => s.lang)
+  return (
+    <Meta className="inline-flex flex-wrap items-center gap-x-step-2 gap-y-step-1">
+      <MapPin className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span>{t('Your local price', 'Bei yako ya eneo')}: <span className="font-mono tnum text-on-surface">{tzs(r.price)}</span> · {r.quantity} · {r.area} · {fmtDate(r.observedOn, lang)}</span>
+      <span>· {r.local ? t('kept on this device, not verified', 'imehifadhiwa kwenye kifaa hiki, haijathibitishwa') : r.status === 'verified' ? t('verified by a reviewer', 'imethibitishwa na mpitiaji') : t('recorded locally, not verified', 'imerekodiwa kieneo, haijathibitishwa')}</span>
+    </Meta>
+  )
+}
+
+const EMPTY = { ingredient: '', area: '', date: '', qty: '', price: '', source: '' }
+
+/** Every detail is required before saving; a saved observation is labelled as locally recorded, never as verified. */
+function LocalPriceForm({ rows, reports, loadFailed }: { rows: Row[]; reports: SavedPriceReport[]; loadFailed: boolean }) {
+  const t = useT()
+  const lang = useStore((s) => s.lang)
   const showToast = useStore((s) => s.showToast)
-  const [f, setF] = useState({ area: '', date: '', qty: '', source: '' })
+  const reportPrice = useStore((s) => s.reportPrice)
+  const [f, setF] = useState(EMPTY)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const name = (id?: string) => { const i = rows.find((x) => x.id === id); return i ? pick(lang, i.name) : t('Ingredient', 'Kiungo') }
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    showToast(t('Local price noted. It stays unverified until it is reviewed.', 'Bei ya eneo imeandikwa. Inabaki bila kuthibitishwa hadi ipitiwe.'))
-    setF({ area: '', date: '', qty: '', source: '' })
-    e.currentTarget.closest('details')?.removeAttribute('open')
+    const price = Number(f.price)
+    const problem = !rows.some((i) => i.id === f.ingredient) ? t('Choose the ingredient.', 'Chagua kiungo.')
+      : !f.area.trim() || !f.qty.trim() || !f.source.trim() ? t('Fill in the area, the quantity and the price source.', 'Jaza eneo, kiasi na chanzo cha bei.')
+      : !/^\d{4}-\d{2}-\d{2}$/.test(f.date) || f.date > DEMO_NOW.date ? t('Enter the date you saw the price. It cannot be in the future.', 'Weka tarehe uliyoiona bei. Haiwezi kuwa ya baadaye.')
+      : f.price.trim() === '' || !Number.isInteger(price) || price < 0 || price > 100_000_000 ? t('Enter the price in whole shillings.', 'Weka bei kwa shilingi kamili.')
+      : ''
+    setError(problem)
+    if (problem) return
+    setBusy(true)
+    const out = await reportPrice({ ingredientId: f.ingredient, area: f.area.trim(), observedOn: f.date, quantity: f.qty.trim(), price, source: f.source.trim() })
+    setBusy(false)
+    if (!out.ok) { setError(`${t('The price was not saved.', 'Bei haikuhifadhiwa.')} ${out.message}`.trim()); return }
+    showToast(out.on === 'server'
+      ? t('Local price saved. It stays unverified until it is reviewed.', 'Bei ya eneo imehifadhiwa. Inabaki bila kuthibitishwa hadi ipitiwe.')
+      : t('Local price kept on this device. It is unverified and has not been sent.', 'Bei ya eneo imehifadhiwa kwenye kifaa hiki. Haijathibitishwa na haijatumwa.'))
+    setF(EMPTY)
   }
   return (
+    <>
     <details className="rounded-panel border border-outline-variant bg-surface px-step-4">
       <summary className="min-h-[56px] flex items-center cursor-pointer font-label text-label-control rounded-control">{t('Record a local price', 'Andika bei ya eneo lako')}</summary>
-      <form onSubmit={submit} className="pb-step-4 grid grid-cols-1 md:grid-cols-2 gap-step-4">
-        <p className="md:col-span-2 font-label text-label-meta text-on-surface-variant">{t('All four details are needed before a price can be considered for a verified label.', 'Taarifa zote nne zinahitajika kabla bei haijafikiriwa kupewa alama ya kuthibitishwa.')}</p>
-        <Field label={t('Area', 'Eneo')} htmlFor="lp-area"><Input id="lp-area" required value={f.area} onChange={set('area')} placeholder={t('e.g. your ward or market', 'mf. kata au soko lako')} /></Field>
-        <Field label={t('Observed date', 'Tarehe uliyoiona')} htmlFor="lp-date"><Input id="lp-date" type="date" mono required max="2026-12-24" value={f.date} onChange={set('date')} /></Field>
-        <Field label={t('Quantity', 'Kiasi')} htmlFor="lp-qty"><Input id="lp-qty" required value={f.qty} onChange={set('qty')} placeholder={t('e.g. 1 bunch', 'mf. fungu 1')} /></Field>
-        <Field label={t('Price source', 'Chanzo cha bei')} htmlFor="lp-source"><Input id="lp-source" required value={f.source} onChange={set('source')} placeholder={t('e.g. market stall, shop, receipt', 'mf. genge, duka, risiti')} /></Field>
-        <div className="md:col-span-2"><Button type="submit" variant="secondary">{t('Save observation', 'Hifadhi taarifa')}</Button></div>
+      <form onSubmit={(e) => void submit(e)} noValidate className="pb-step-4 grid grid-cols-1 md:grid-cols-2 gap-step-4">
+        <p className="md:col-span-2 font-label text-label-meta text-on-surface-variant">{t('Every detail is needed before a price can be considered for a verified label. Saving it does not verify it.', 'Kila taarifa inahitajika kabla bei haijafikiriwa kupewa alama ya kuthibitishwa. Kuihifadhi hakuithibitishi.')}</p>
+        <Field label={t('Ingredient', 'Kiungo')} htmlFor="lp-ingredient"><Select id="lp-ingredient" required value={f.ingredient} onChange={set('ingredient')}><option value="">{t('Choose…', 'Chagua…')}</option>{rows.map((i) => <option key={i.id} value={i.id}>{pick(lang, i.name)}</option>)}</Select></Field>
+        <Field label={t('Area', 'Eneo')} htmlFor="lp-area"><Input id="lp-area" required maxLength={120} value={f.area} onChange={set('area')} placeholder={t('e.g. your ward or market', 'mf. kata au soko lako')} /></Field>
+        <Field label={t('Observed date', 'Tarehe uliyoiona')} htmlFor="lp-date"><Input id="lp-date" type="date" mono required max={DEMO_NOW.date} value={f.date} onChange={set('date')} /></Field>
+        <Field label={t('Quantity', 'Kiasi')} htmlFor="lp-qty"><Input id="lp-qty" required maxLength={60} value={f.qty} onChange={set('qty')} placeholder={t('e.g. 1 bunch', 'mf. fungu 1')} /></Field>
+        <Field label={t('Price', 'Bei')} htmlFor="lp-price" hint="TZS"><Input id="lp-price" mono type="number" inputMode="numeric" min={0} step={1} required value={f.price} onChange={set('price')} /></Field>
+        <Field label={t('Price source', 'Chanzo cha bei')} htmlFor="lp-source"><Input id="lp-source" required maxLength={120} value={f.source} onChange={set('source')} placeholder={t('e.g. market stall, shop, receipt', 'mf. genge, duka, risiti')} /></Field>
+        {error && <p role="alert" className="md:col-span-2 font-label text-label-meta text-danger">{error}</p>}
+        <div className="md:col-span-2"><Button type="submit" variant="secondary" disabled={busy}>{t('Save observation', 'Hifadhi taarifa')}</Button></div>
       </form>
     </details>
+      {loadFailed && <Notice tone="warn" icon={Info} role="status">{t('Your saved prices could not be loaded from the server. Only prices kept on this device are shown.', 'Bei ulizohifadhi hazikuweza kupakiwa kutoka kwenye seva. Zinaonyeshwa bei zilizopo kwenye kifaa hiki tu.')}</Notice>}
+      {reports.length > 0 && (
+        <section aria-labelledby="lp-saved" className="flex flex-col gap-step-2">
+          <RowTitle as="h3"><span id="lp-saved">{t('Your recorded prices', 'Bei ulizorekodi')}</span></RowTitle>
+          <ul className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant" aria-live="polite">
+            {reports.map((r) => (
+              <li key={r.id} className="py-step-3 flex flex-col gap-step-1">
+                <div className="flex flex-wrap items-center justify-between gap-step-2">
+                  <span className="font-label text-label-control text-on-surface">{name(r.ingredientId)} · <span className="font-mono tnum">{tzs(r.price)}</span> · {r.quantity}</span>
+                  {r.local ? <Pill tone="warn" icon={HardDrive}>{t('Kept on this device · not sent', 'Kwenye kifaa hiki · haijatumwa')}</Pill>
+                    : r.status === 'verified' ? <Pill tone="teal">{t('Verified by a reviewer', 'Imethibitishwa na mpitiaji')}</Pill>
+                    : r.status === 'rejected' ? <Pill>{t('Not accepted by a reviewer', 'Haikukubaliwa na mpitiaji')}</Pill>
+                    : <Pill icon={MapPin}>{t('Recorded locally · unverified', 'Imerekodiwa kieneo · haijathibitishwa')}</Pill>}
+                </div>
+                <Meta>{r.area} · {fmtDate(r.observedOn, lang)} · {r.source}</Meta>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   )
 }

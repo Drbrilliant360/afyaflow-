@@ -7,7 +7,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Lang } from '../lib/i18n'
 import { RECIPES, type Ingredient, type Place } from '../data/demo'
-import { api, isApiError, type ClinicAppointment, type ClinicMessage, type SessionUser } from '../lib/api'
+import { api, care as careApi, clinic as clinicApi, isApiError, prices as pricesApi, privacy as privacyApi, type ClinicAppointment, type ClinicMessage, type DataRequestEntry, type PriceReport, type SavedPriceReport, type SessionUser } from '../lib/api'
 
 export type CheckIn = 'ready' | 'low' | 'pain' | 'unwell'
 export type DayStatus = 'done' | 'planned' | 'rest' | 'skipped' | 'unrecorded' | 'today'
@@ -101,6 +101,15 @@ export interface ChatMessage {
 
 type Ing = Ingredient & { swappedFrom?: string }
 
+/**
+ * How a write that needs an answer ended. `device`: there is no server session
+ * (or, where the action allows it, no server to reach) and the change is kept
+ * on this device. `ok: false`: a signed-in write the server did not take.
+ */
+export type Saved =
+  | { ok: true; on: 'server' | 'device' }
+  | { ok: false; reason: 'unreachable' | 'refused'; code: string; message: string }
+
 export interface State {
   lang: Lang
   prefs: { reducedMotion: boolean; captions: boolean; lowData: boolean; guidance: 'video' | 'illustrated' }
@@ -137,6 +146,10 @@ export interface State {
   onboarding: Record<string, unknown>
   consent: { research: boolean; reminders: boolean; clinicSharing: boolean }
   sharing: { recipient: string; fields: string[]; reviewDate: string; active: boolean }
+  /** Copy, correction and deletion requests. From the server when signed in; `local` ones exist on this device only. */
+  dataRequests: DataRequestEntry[]
+  /** The member's own local price observations. Never verified by being recorded. */
+  priceReports: SavedPriceReport[]
   /** What a clinic has sent this member (never drafts). Filled from the server. */
   care: { messages: ClinicMessage[]; appointments: ClinicAppointment[] }
   /** Clinic workspace lists for a clinician session. Filled from the server. */
@@ -182,6 +195,23 @@ export interface Actions {
   setOnboarding: (p: Record<string, unknown>) => void
   setConsent: (p: Partial<State['consent']>) => void
   setSharing: (p: Partial<State['sharing']>) => void
+  // ---- screens that ask the server and wait for its answer -------------------
+  /** Reads the list from the server (after sending anything kept on this device). Resolves false when a signed-in read failed. */
+  loadDataRequests: () => Promise<boolean>
+  requestData: (kind: DataRequestEntry['kind'], detail?: string) => Promise<Saved>
+  loadPriceReports: () => Promise<boolean>
+  reportPrice: (p: PriceReport) => Promise<Saved>
+  loadClinic: () => Promise<boolean>
+  proposeAppointment: (a: { patientId: string; patient: string; date: string; time: string; format: ClinicAppointment['format'] }) => Promise<Saved>
+  updateAppointment: (id: string, p: Partial<Pick<ClinicAppointment, 'date' | 'time' | 'format' | 'availability' | 'confirmation'>>) => Promise<Saved>
+  /** A new message, saved as a draft or sent. A send that cannot reach the server is kept as failed, never as sent. */
+  addClinicMessage: (m: { patientId: string; to: string; text: string }, state: 'draft' | 'sent') => Promise<Saved>
+  editClinicMessage: (id: string, text: string) => Promise<Saved>
+  /** Sends a draft or retries a failed message. */
+  sendClinicMessage: (id: string) => Promise<Saved>
+  deleteClinicMessage: (id: string) => Promise<Saved>
+  loadCare: () => Promise<boolean>
+  respondAppointment: (id: string, confirmation: 'confirmed' | 'declined') => Promise<Saved>
   showToast: (text: string) => void
   hideToast: () => void
   hydrate: (p: Partial<State>) => void
@@ -190,6 +220,8 @@ export interface Actions {
   /** Forget the server session on this device. The app carries on from local data. */
   clearSession: () => void
   resetDemo: () => void
+  /** Clears this device's record and forgets the session. Used after an account is erased, or to clear a device that has no account. */
+  eraseDevice: () => void
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -255,8 +287,15 @@ export const initialState = (): State => ({
   onboarding: {},
   consent: { research: false, reminders: false, clinicSharing: false },
   sharing: { recipient: 'Demo clinic', fields: ['Assigned plan progress', 'Check-in answers', 'Review requests'], reviewDate: '2026-12-28', active: true },
+  dataRequests: [],
+  priceReports: [],
   care: { messages: [], appointments: [] },
-  clinic: { patients: [], appointments: [], messages: [] },
+  // Fictional starting rows for the on-device clinic demo; a clinician session replaces them with the server's lists.
+  clinic: {
+    patients: [],
+    appointments: [{ id: 'a1', patientId: 'neema', patient: 'Neema K.', date: '2026-12-28', time: '10:00', format: 'In person', availability: 'Demo physiotherapist free 10:00–10:30', confirmation: 'confirmed' }],
+    messages: [{ id: 'm1', patientId: 'neema', to: 'Neema K.', text: 'Your review is booked for 28 Dec at 10:00. Reply here if the time no longer suits you.', urgent: false, state: 'failed', at: '2026-12-23T15:40:00+03:00' }],
+  },
   toast: null,
 })
 
@@ -289,6 +328,34 @@ export const useStore = create<State & Actions>()(
             mark(isApiError(e) && !e.unreachable && !e.unauthenticated ? 'failed' : 'queued')
           })
       }
+      /**
+       * A write whose result the screen shows. Unlike `sync` it is awaited and
+       * reports failure. Without a server session it resolves as kept on the device.
+       */
+      const attempt = async (fn: () => Promise<unknown>): Promise<Saved> => {
+        if (!get().sessionUser) return { ok: true, on: 'device' }
+        try { await fn(); return { ok: true, on: 'server' } } catch (e) {
+          if (isApiError(e) && e.unauthenticated) set({ sessionUser: null })
+          return { ok: false, reason: isApiError(e) && e.unreachable ? 'unreachable' : 'refused', code: isApiError(e) ? e.code : 'unknown', message: e instanceof Error ? e.message : '' }
+        }
+      }
+      /** A signed-in read. False when it failed; with no session there is nothing to read and local data stands. */
+      const reading = new Map<string, Promise<boolean>>()
+      const read = (key: string, fn: () => Promise<void>): Promise<boolean> => {
+        if (!get().sessionUser) return Promise.resolve(true)
+        // One read of a list at a time: a second caller gets the answer of the one in flight.
+        const running = reading.get(key)
+        if (running) return running
+        const p = fn().then(() => true, (e: unknown) => {
+          if (isApiError(e) && e.unauthenticated) { set({ sessionUser: null }); return true }
+          return false
+        }).finally(() => reading.delete(key))
+        reading.set(key, p)
+        return p
+      }
+      const setClinic = (fn: (c: State['clinic']) => Partial<State['clinic']>) => set((s) => ({ clinic: { ...s.clinic, ...fn(s.clinic) } }))
+      const patchMessage = (id: string, p: Partial<ClinicMessage>) => setClinic((c) => ({ messages: c.messages.map((m) => (m.id === id ? { ...m, ...p } : m)) }))
+      const now = () => new Date().toISOString()
       const syncShopping = () => sync(() => api.put('/shopping', { items: get().food.shopping }))
       const syncMealPlan = () => sync(() => api.put('/meal-plan', { recipeId: get().food.recipeId, ingredients: get().food.ingredients, receiptTotal: get().food.receiptTotal }))
       // PUT creates or replaces, so a row made while offline still reaches the server later.
@@ -371,8 +438,14 @@ export const useStore = create<State & Actions>()(
         if (!before) return
         if (get().role === 'clinician') {
           // Owner, decision and closing belong to the clinic, per patient.
-          const body = { owner: p.owner ?? undefined, decision: p.decision, status: p.status === 'reviewed' ? 'reviewed' : undefined }
-          if (body.owner || body.decision || body.status) sync(() => api.patch(`/clinic/patients/${before.patient}/reviews/${id}`, body))
+          const body = { owner: p.owner ?? undefined, decision: p.decision || undefined, status: p.status === 'reviewed' ? 'reviewed' : undefined }
+          if (!get().sessionUser || !(body.owner || body.decision || body.status)) return
+          // The clinic's record is the server's. If it does not take the change, the screen goes back to what is stored.
+          queue = queue.then(() => api.patch(`/clinic/patients/${encodeURIComponent(before.patient)}/reviews/${encodeURIComponent(id)}`, body)).catch((e: unknown) => {
+            if (isApiError(e) && e.unauthenticated) { set({ sessionUser: null }); return }
+            set((s) => ({ reviews: s.reviews.map((r) => (r.id === id ? before : r)) }))
+            get().showToast(isApiError(e) && e.unreachable ? 'The server could not be reached. The request was not changed.' : 'The server did not save this change. The request is shown as stored.')
+          })
         } else if (p.status && p.status !== 'reviewed') {
           postReview({ ...before, ...p }, p.status)
         }
@@ -425,6 +498,109 @@ export const useStore = create<State & Actions>()(
         const sh = get().sharing
         if (get().role === 'member') sync(() => api.put('/sharing', { recipient: sh.recipient, fields: sh.fields, reviewDate: sh.reviewDate || null, active: sh.active }))
       },
+      // ---- data rights -----------------------------------------------------
+      loadDataRequests: () => read('requests', async () => {
+        // Requests made while the server was out of reach are sent first, oldest first.
+        for (const r of get().dataRequests.filter((x) => x.local).reverse()) {
+          await privacyApi.request(r.kind, r.detail || undefined)
+          set((s) => ({ dataRequests: s.dataRequests.filter((x) => x.id !== r.id) }))
+        }
+        const { requests } = await privacyApi.list()
+        set((s) => ({ dataRequests: [...s.dataRequests.filter((x) => x.local), ...requests] }))
+      }),
+      requestData: async (kind, detail) => {
+        let entry: DataRequestEntry = { id: `local-${uid()}`, kind, detail: detail ?? '', status: 'received', createdAt: now(), completedAt: null, local: true }
+        const out = await attempt(async () => { const r = await privacyApi.request(kind, detail); entry = { ...entry, id: r.id, status: r.status, local: undefined } })
+        // No server to take it: it is kept here and marked as not sent. A refusal is not kept.
+        if (!out.ok && out.reason !== 'unreachable') return out
+        set((s) => ({ dataRequests: [entry, ...s.dataRequests] }))
+        return out.ok ? out : { ok: true, on: 'device' }
+      },
+      // ---- local prices ----------------------------------------------------
+      loadPriceReports: () => read('prices', async () => {
+        for (const r of get().priceReports.filter((x) => x.local).reverse()) {
+          const { id: _id, status: _status, local: _local, ...body } = r
+          await pricesApi.report(body)
+          set((s) => ({ priceReports: s.priceReports.filter((x) => x.id !== r.id) }))
+        }
+        const { reports } = await pricesApi.list()
+        set((s) => ({ priceReports: [...s.priceReports.filter((x) => x.local), ...reports] }))
+      }),
+      reportPrice: async (p) => {
+        let entry: SavedPriceReport = { ...p, id: `local-${uid()}`, status: 'unverified', local: true }
+        const out = await attempt(async () => { const r = await pricesApi.report(p); entry = { ...p, id: r.id, status: r.status } })
+        if (!out.ok && out.reason !== 'unreachable') return out
+        set((s) => ({ priceReports: [entry, ...s.priceReports] }))
+        return out.ok ? out : { ok: true, on: 'device' }
+      },
+      // ---- clinic workspace -------------------------------------------------
+      loadClinic: () => read('clinic', async () => {
+        if (get().sessionUser?.role !== 'clinician') return
+        const [a, m] = await Promise.all([clinicApi.appointments(), clinicApi.messages()])
+        const stored = [...m.routine, ...m.urgent].sort((x, y) => (x.at < y.at ? 1 : -1))
+        const ids = new Set(stored.map((x) => x.id))
+        // Messages the server never received stay listed (as draft or failed) until they are sent or deleted.
+        setClinic((c) => ({ appointments: a.appointments, messages: [...c.messages.filter((x) => x.local && !ids.has(x.id)), ...stored] }))
+      }),
+      proposeAppointment: async (a) => {
+        const row: ClinicAppointment = { id: uid(), patientId: a.patientId, patient: a.patient, date: a.date, time: a.time, format: a.format, availability: 'Slot held, not confirmed', confirmation: 'proposed' }
+        const out = await attempt(() => clinicApi.proposeAppointment({ id: row.id, patientId: row.patientId, date: row.date, time: row.time, format: row.format, availability: row.availability }))
+        if (out.ok) setClinic((c) => ({ appointments: [...c.appointments, row].sort((x, y) => (x.date + x.time < y.date + y.time ? -1 : 1)) }))
+        return out
+      },
+      updateAppointment: async (id, p) => {
+        const out = await attempt(() => clinicApi.updateAppointment(id, p))
+        if (out.ok) setClinic((c) => ({ appointments: c.appointments.map((x) => (x.id === id ? { ...x, ...p } : x)) }))
+        return out
+      },
+      addClinicMessage: async (m, state) => {
+        const row: ClinicMessage = { id: uid(), patientId: m.patientId, to: m.to, text: m.text, urgent: false, state, at: now() }
+        const out = await attempt(() => clinicApi.saveMessage({ id: row.id, patientId: row.patientId, text: row.text, state }))
+        if (out.ok) setClinic((c) => ({ messages: [row, ...c.messages] }))
+        // The server was not reached: the text is kept here, as a draft or as a failed send. It is never shown as sent.
+        else if (out.reason === 'unreachable') setClinic((c) => ({ messages: [{ ...row, state: state === 'sent' ? 'failed' : 'draft', local: true }, ...c.messages] }))
+        return out
+      },
+      editClinicMessage: async (id, text) => {
+        const cur = get().clinic.messages.find((m) => m.id === id)
+        if (!cur || cur.state === 'sent') return { ok: false, reason: 'refused', code: 'already_sent', message: 'A sent message cannot be changed.' }
+        const out: Saved = cur.local ? { ok: true, on: 'device' } : await attempt(() => clinicApi.editMessage(id, { text }))
+        if (out.ok) patchMessage(id, { text })
+        return out
+      },
+      sendClinicMessage: async (id) => {
+        const cur = get().clinic.messages.find((m) => m.id === id)
+        if (!cur) return { ok: false, reason: 'refused', code: 'not_found', message: 'This message no longer exists.' }
+        // A message the server never stored is created there as sent; one it holds is sent or retried in place.
+        const out = await attempt(async () => {
+          if (!cur.local) return clinicApi.sendMessage(id)
+          try { await clinicApi.saveMessage({ id, patientId: cur.patientId, text: cur.text, state: 'sent' }) } catch (e) {
+            // An earlier attempt did arrive after all: send the stored copy.
+            if (isApiError(e) && e.code === 'already_exists') return clinicApi.sendMessage(id)
+            throw e
+          }
+        })
+        if (out.ok) patchMessage(id, { state: 'sent', at: now(), local: undefined })
+        // Not sent: a device-only message shows as failed; one the server holds keeps the state stored there.
+        else if (cur.local) patchMessage(id, { state: 'failed', at: now() })
+        return out
+      },
+      deleteClinicMessage: async (id) => {
+        const cur = get().clinic.messages.find((m) => m.id === id)
+        const out: Saved = !cur || cur.local ? { ok: true, on: 'device' } : await attempt(() => clinicApi.deleteMessage(id))
+        if (out.ok) setClinic((c) => ({ messages: c.messages.filter((m) => m.id !== id) }))
+        return out
+      },
+      // ---- member's side of clinic follow-up --------------------------------
+      loadCare: () => read('care', async () => {
+        if (get().sessionUser?.role !== 'member') return
+        set({ care: await careApi.list() })
+      }),
+      respondAppointment: async (id, confirmation) => {
+        const out = await attempt(() => careApi.respond(id, confirmation))
+        if (out.ok) set((s) => ({ care: { ...s.care, appointments: s.care.appointments.map((a) => (a.id === id ? { ...a, confirmation } : a)) } }))
+        return out
+      },
       showToast: (text) => set({ toast: { id: Date.now(), text } }),
       hideToast: () => set({ toast: null }),
       // Server data wins field by field; anything the API does not return keeps its local value.
@@ -443,8 +619,11 @@ export const useStore = create<State & Actions>()(
         // A different account on this device starts from a clean local record, so
         // one person's data is never shown to, or uploaded for, the next.
         if (get().sessionUser?.id !== u.id) set({ ...initialState(), lang: get().lang, online: get().online })
+        // What this device holds that the server never received survives the reload of the same account.
+        const unsent = get().clinic.messages.filter((m) => m.local)
         const { user: _user, ...slices } = data
         get().hydrate(slices as Partial<State>)
+        if (unsent.length && u.role === 'clinician') setClinic((c) => ({ messages: [...unsent.filter((m) => !c.messages.some((x) => x.id === m.id)), ...c.messages] }))
         set({ sessionUser: { id: u.id, role: u.role, displayName: u.displayName, demo: u.demo } })
         // Calendar and reminders are saved row by row. If the server holds none yet, send the
         // rows this device shows, so what is on screen and what is stored are the same list.
@@ -455,11 +634,19 @@ export const useStore = create<State & Actions>()(
       },
       clearSession: () => set({ sessionUser: null }),
       resetDemo: () => set({ ...initialState(), lang: get().lang, sessionUser: get().sessionUser }),
+      eraseDevice: () => { const s = initialState(); set({ ...s, lang: get().lang, online: get().online, auth: { ...s.auth, signedIn: false } }) },
       }
     },
     {
       name: 'afyaflow-v1',
       partialize: ({ toast: _t, ...rest }) => rest,
+      version: 1,
+      // v0 kept the clinic lists in the Reviews screen; give an on-device demo its starting rows.
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as Partial<State>
+        if (version < 1 && !p.sessionUser && p.clinic && !p.clinic.appointments?.length && !p.clinic.messages?.length) p.clinic = { ...initialState().clinic, patients: p.clinic.patients ?? [] }
+        return p as State & Actions
+      },
     },
   ),
 )
