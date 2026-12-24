@@ -6,6 +6,7 @@ import { tzs, useT } from '../../lib/i18n'
 import { IMG } from '../../data/demo'
 import { PHOTOS } from '../../lib/photos'
 import { Backdrop, ButtonLink, Card, Checkbox, Chip, cn, Meta, Mono, Notice, Photo, Pill, RowTitle, TextLink } from '../../ui'
+import { delay, Reveal } from '../../ui/motion'
 
 const wrap = 'max-w-[1200px] mx-auto px-step-4 md:px-step-8'
 const h2 = 'font-display text-[30px] leading-[36px] md:text-[40px] md:leading-[46px] tracking-[-0.03em] font-[550] text-on-surface text-balance'
@@ -13,10 +14,11 @@ const h2 = 'font-display text-[30px] leading-[36px] md:text-[40px] md:leading-[4
 /** W01 · Public home. Each demonstration is a working preview built from the app's own components. */
 export default function Home() {
   const t = useT()
+  // Arriving from another page: this page may load after the router moved, so jump to the section on mount.
   const { hash } = useLocation()
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
-  }, [hash])
+  }, [])
 
   const faqs = [
     { q: t('Can I use Kiswahili?', 'Naweza kutumia Kiswahili?'), a: t('Yes. Switch between Kiswahili and English at any time from the top of the page or in Settings. Your plan stays the same.', 'Ndiyo. Badili kati ya Kiswahili na Kiingereza wakati wowote juu ya ukurasa au kwenye Mipangilio. Ratiba yako inabaki ileile.') },
@@ -31,8 +33,8 @@ export default function Home() {
       <section className={cn(wrap, 'w-full py-step-8 md:py-step-16 grid grid-cols-1 rail:grid-cols-12 gap-step-6 rail:gap-step-8 items-center')}>
         <div className="rail:col-span-7 flex flex-col gap-step-5 md:gap-step-6 items-start">
           <h1 className="font-display text-display-public-mobile md:text-display-public text-on-surface">
-            <span className="block">{t('A health plan', 'Mpango wa afya')}</span>
-            <span className="block">
+            <span className="block rise">{t('A health plan', 'Mpango wa afya')}</span>
+            <span className="block rise" style={delay(70)}>
               {t('that fits your', 'unaoendana na')}{' '}
               <span aria-hidden className="hidden md:inline-block align-middle w-[1.5em] h-[0.72em] rounded-full overflow-hidden bg-primary-container -translate-y-[0.06em]">
                 <Photo src={IMG.riceBeans} alt="" sizes="120px" className="w-full h-full" />
@@ -41,10 +43,10 @@ export default function Home() {
             </span>
           </h1>
           <Figure className="rail:hidden w-full" />
-          <p className="font-body text-body-reading md:text-[19px] md:leading-[30px] text-on-surface-variant max-w-[52ch]">
+          <p style={delay(130)} className="rise font-body text-body-reading md:text-[19px] md:leading-[30px] text-on-surface-variant max-w-[52ch]">
             {t('Choose a guided workout, plan a meal with local ingredients or follow exercises from your physiotherapist.', 'Chagua mazoezi yenye maelekezo, panga mlo kwa viungo vya hapa nyumbani au fuata mazoezi kutoka kwa mtaalamu wako wa fiziotherapia.')}
           </p>
-          <ButtonLink to="/setup" className="w-full sm:w-auto">{t('Build my plan', 'Tengeneza mpango wangu')}</ButtonLink>
+          <div style={delay(170)} className="rise w-full sm:w-auto"><ButtonLink to="/setup" className="w-full sm:w-auto">{t('Build my plan', 'Tengeneza mpango wangu')}</ButtonLink></div>
         </div>
         <Figure className="hidden rail:flex rail:col-span-5" />
       </section>
@@ -87,12 +89,12 @@ export default function Home() {
 
       <section aria-labelledby="faq-h" className={cn(wrap, 'w-full py-step-12 md:py-step-24 grid grid-cols-1 rail:grid-cols-12 gap-step-6 rail:gap-step-8')}>
         <h2 id="faq-h" className={cn(h2, 'rail:col-span-5')}>{t('Common questions', 'Maswali ya kawaida')}</h2>
-        <div className="rail:col-span-7 border-t border-outline-variant">
+        <div className="accordion rail:col-span-7 border-t border-outline-variant">
           {faqs.map((f) => (
-            <details key={f.q} className="group border-b border-outline-variant">
+            <details key={f.q} className="border-b border-outline-variant">
               <summary className="min-h-[64px] py-step-3 flex items-center justify-between gap-step-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-control">
                 <RowTitle as="span">{f.q}</RowTitle>
-                <ChevronDown className="w-5 h-5 shrink-0 text-on-surface-variant group-open:rotate-180" strokeWidth={1.75} aria-hidden />
+                <ChevronDown className="w-5 h-5 shrink-0 text-on-surface-variant chevron" strokeWidth={1.75} aria-hidden />
               </summary>
               <p className="pb-step-5 font-body text-body-reading text-on-surface-variant max-w-[60ch]">{f.a}</p>
             </details>
@@ -114,15 +116,15 @@ export default function Home() {
         </div>
       </section>
 
-      <section aria-labelledby="start-h" className="relative isolate overflow-hidden bg-primary">
-        <Backdrop src={PHOTOS.goldenSea} className="-z-20" />
+      <section aria-labelledby="start-h" className="relative isolate overflow-clip bg-primary">
+        <Backdrop drift src={PHOTOS.goldenSea} className="-z-20" />
         <span className="scrim absolute inset-0 -z-10" aria-hidden />
         <span className="khanga absolute inset-x-0 bottom-0 h-[10px] -z-10" aria-hidden />
-        <div className={cn(wrap, 'py-step-16 md:py-step-24 flex flex-col items-start gap-step-5')}>
+        <Reveal className={cn(wrap, 'py-step-16 md:py-step-24 flex flex-col items-start gap-step-5')}>
           <h2 id="start-h" className={cn(h2, '!text-on-primary max-w-[16ch]')}>{t('Start with tomorrow morning', 'Anza na kesho asubuhi')}</h2>
           <p className="font-body text-body-reading text-on-primary/90 max-w-[44ch]">{t('It takes about three minutes to set up your plan.', 'Inachukua takribani dakika tatu kuandaa mpango wako.')}</p>
           <ButtonLink to="/setup" variant="secondary" className="w-full sm:w-auto">{t('Build my plan', 'Tengeneza mpango wangu')}</ButtonLink>
-        </div>
+        </Reveal>
       </section>
     </div>
   )
@@ -134,7 +136,9 @@ function Figure({ className }: { className?: string }) {
     <figure className={cn('flex flex-col gap-step-2', className)}>
       <div className="relative isolate">
         <span className="diamonds absolute -z-10 -right-step-4 -bottom-step-4 md:-right-step-8 md:-bottom-step-8 w-1/2 h-1/2 rounded-panel" aria-hidden />
-        <Photo eager src={IMG.mobility} alt={t('A woman in teal activewear stretching sideways in a bright room', 'Mwanamke aliyevaa nguo za mazoezi akinyoosha mwili upande kwenye chumba chenye mwanga')} sizes="(min-width: 1024px) 460px, 100vw" className="w-full aspect-[4/3] rail:aspect-[4/5] rounded-panel rail:rounded-t-[240px]" />
+        <div className="overflow-hidden rounded-panel rail:rounded-t-[240px]">
+          <Photo eager src={IMG.mobility} alt={t('A woman in teal activewear stretching sideways in a bright room', 'Mwanamke aliyevaa nguo za mazoezi akinyoosha mwili upande kwenye chumba chenye mwanga')} sizes="(min-width: 1024px) 460px, 100vw" className="settle w-full aspect-[4/3] rail:aspect-[4/5]" />
+        </div>
       </div>
       <figcaption className="font-mono text-mono-data text-on-surface-variant">{t('Morning routine', 'Ratiba ya asubuhi')}</figcaption>
     </figure>
@@ -146,19 +150,19 @@ function Demo({ id, title, body, to, link, flip, photo, children }: { id: string
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-[88px] border-t border-outline-variant">
       <div className={cn(wrap, 'py-step-12 md:py-step-24 grid grid-cols-1 rail:grid-cols-12 gap-step-6 rail:gap-step-12 items-center')}>
-        <div className={cn('rail:col-span-5 flex flex-col gap-step-3 items-start', flip && 'rail:order-2 rail:col-start-8')}>
+        <Reveal className={cn('rail:col-span-5 flex flex-col gap-step-3 items-start', flip && 'rail:order-2 rail:col-start-8')}>
           <h2 id={`${id}-h`} className={h2}>{title}</h2>
           <p className="font-body text-body-reading text-on-surface-variant max-w-[46ch]">{body}</p>
           <TextLink to={to}>{link}</TextLink>
-        </div>
-        <div className={cn('rail:col-span-6 flex flex-col gap-step-2', flip ? 'rail:order-1 rail:col-start-1' : 'rail:col-start-7')}>
+        </Reveal>
+        <Reveal after={80} className={cn('rail:col-span-6 flex flex-col gap-step-2', flip ? 'rail:order-1 rail:col-start-1' : 'rail:col-start-7')}>
           <Meta>{t('Try it. Nothing here is saved.', 'Jaribu. Hakuna kinachohifadhiwa hapa.')}</Meta>
-          <div className="relative isolate overflow-hidden rounded-panel bg-primary-container px-step-3 pb-step-3 pt-[140px] md:px-step-8 md:pb-step-8 md:pt-[220px]">
+          <div className="relative isolate overflow-clip rounded-panel bg-primary-container px-step-3 pb-step-3 pt-[140px] md:px-step-8 md:pb-step-8 md:pt-[220px]">
             <span className="diamonds absolute inset-0 -z-20" aria-hidden />
-            <Backdrop src={photo} className="-z-10 object-[50%_25%]" sizes="(min-width: 1024px) 600px, 100vw" />
+            <Backdrop drift src={photo} className="-z-10 object-[50%_25%]" sizes="(min-width: 1024px) 600px, 100vw" />
             {children}
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   )

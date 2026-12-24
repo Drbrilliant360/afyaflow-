@@ -6,6 +6,7 @@ import { L, pick, tzs, useL, useT } from '../../lib/i18n'
 import { RECIPES, type Recipe } from '../../data/demo'
 import { PHOTOS } from '../../lib/photos'
 import { Button, ButtonLink, Card, Chip, cn, Dialog, Field, Input, Meta, Mono, Notice, PageBanner, Photo, RemovableChip, RowTitle, SectionTitle, Select, Tabs } from '../../ui'
+import { SharedPhoto, useOpenPhoto } from '../../ui/motion'
 import ShoppingList from './ShoppingList'
 
 type Tab = 'meals' | 'kitchen' | 'list'
@@ -15,6 +16,7 @@ const SW: Record<string, string> = { Rice: 'Mchele', Onion: 'Kitunguu', Tomato: 
 
 /** E01 · Eat (Meals / My kitchen / Shopping list). */
 export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
+  const openPhoto = useOpenPhoto()
   const t = useT(), l = useL(), nav = useNavigate()
   const lang = useStore((s) => s.lang)
   const food = useStore((s) => s.food)
@@ -95,7 +97,7 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
               return (
                 <Card as="article" key={r.id} elevated={i === 0} className="flex flex-col md:flex-row md:items-center justify-between gap-step-3 md:gap-step-6">
                   <div className="flex items-center gap-step-3 md:gap-step-6 min-w-0">
-                    <Photo src={r.image} alt={r.alt} sizes="180px" className="w-24 h-20 md:w-44 md:h-auto md:aspect-[4/3] rounded-media shrink-0" />
+                    <SharedPhoto name={`recipe-${r.id}`}><Photo src={r.image} alt={r.alt} sizes="180px" className="w-24 h-20 md:w-44 md:h-auto md:aspect-[4/3] rounded-media shrink-0" /></SharedPhoto>
                     <div className="min-w-0 flex flex-col gap-step-1 md:gap-step-2">
                       <RowTitle className="md:!text-headline-section text-balance">{pick(lang, r.title)}</RowTitle>
                       {/* No affordability claim when a price is missing. */}
@@ -105,7 +107,7 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
                       </p>
                     </div>
                   </div>
-                  <ButtonLink to={`/eat/${r.id}`} variant={i === 0 ? 'primary' : 'secondary'} className="shrink-0">{verified ? t('View recipe and cost', 'Angalia mapishi na gharama') : t('View recipe', 'Angalia mapishi')}</ButtonLink>
+                  <ButtonLink {...openPhoto(`/eat/${r.id}`)} variant={i === 0 ? 'primary' : 'secondary'} className="shrink-0">{verified ? t('View recipe and cost', 'Angalia mapishi na gharama') : t('View recipe', 'Angalia mapishi')}</ButtonLink>
                 </Card>
               )
             })}

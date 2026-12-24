@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { useStore } from '../../store'
@@ -88,6 +88,9 @@ export default function Setup() {
     if (s === 6) return relevant(6, x) ? tzs(x.amount) : t('Not needed for your goals', 'Haihitajiki kwa malengo yako')
     return consent.reminders ? t('Reminders on', 'Vikumbusho vimewashwa') : t('Reminders off', 'Vikumbusho vimezimwa')
   }
+  // Which way the last move went, so the new step enters from that side. 0 on first load: no entrance.
+  const [trail, setTrail] = useState({ step, dir: 0 })
+  if (trail.step !== step) setTrail({ step, dir: step > trail.step ? 1 : -1 })
   const stepLabel = t(`Step ${step} of ${TOTAL}`, `Hatua ${step} kati ya ${TOTAL}`)
 
   return (
@@ -101,7 +104,7 @@ export default function Setup() {
           </div>
         </div>
         <div role="progressbar" aria-label={t('Setup progress', 'Maendeleo ya maandalizi')} aria-valuemin={1} aria-valuemax={TOTAL} aria-valuenow={step} aria-valuetext={stepLabel} className="h-[3px] bg-outline-variant">
-          <div className="h-full bg-primary origin-left" style={{ width: `${(step / TOTAL) * 100}%` }} />
+          <div className="grow-x h-full bg-primary" style={{ transform: `scaleX(${step / TOTAL})` }} />
         </div>
       </header>
 
@@ -123,7 +126,7 @@ export default function Setup() {
         </aside>
 
         <main className="min-w-0 flex flex-col">
-          <div className="py-step-5 rail:py-0 flex flex-col gap-step-6">
+          <div key={step} className={cn('py-step-5 rail:py-0 flex flex-col gap-step-6', trail.dir !== 0 && 'step-in')} style={{ '--from': `${trail.dir * 14}px` } as CSSProperties}>
             <div className="flex flex-col gap-step-3">
               <Mono>{stepLabel}{!desktop && groups > 1 && ` · ${group + 1}/${groups}`}</Mono>
               <PageTitle sub={subs[step - 1]}>{titles[step - 1]}</PageTitle>

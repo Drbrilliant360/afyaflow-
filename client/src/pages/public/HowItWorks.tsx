@@ -4,16 +4,18 @@ import { LockKeyhole, UserRoundCheck } from 'lucide-react'
 import { tzs, useT } from '../../lib/i18n'
 import { PHOTOS } from '../../lib/photos'
 import { Backdrop, ButtonLink, Card, Marker, Meta, Mono, Notice, RowTitle, TextLink, type MarkerState } from '../../ui'
+import { delay, Reveal } from '../../ui/motion'
 
 const h2 = 'font-display text-[30px] leading-[36px] md:text-[40px] md:leading-[46px] tracking-[-0.03em] font-[550] text-on-surface text-balance'
 
 /** W02 · How it works. Three steps on one day line, each with its own small example. */
 export default function HowItWorks() {
   const t = useT()
+  // Arriving from another page: this page may load after the router moved, so jump to the section on mount.
   const { hash } = useLocation()
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
-  }, [hash])
+  }, [])
 
   const week: { d: string; label: string; state: MarkerState }[] = [
     { d: t('Mon', 'Jtt'), label: t('Morning mobility · 06:30', 'Mazoezi mepesi · 06:30'), state: 'scheduled' },
@@ -26,17 +28,17 @@ export default function HowItWorks() {
     <div className="max-w-[1200px] mx-auto px-step-4 md:px-step-8 py-step-8 md:py-step-16 flex flex-col gap-step-8 md:gap-step-16">
       <header className="grid grid-cols-1 rail:grid-cols-12 gap-step-6 rail:gap-step-8 items-center">
         <div className="rail:col-span-7 flex flex-col gap-step-4">
-        <h1 className="font-display text-display-public-mobile md:text-display-public text-on-surface text-balance">{t('How it works', 'Inavyofanya kazi')}</h1>
-        <p className="font-body text-body-reading md:text-[19px] md:leading-[30px] text-on-surface-variant max-w-[56ch]">{t('Three steps, in the order your day runs. You can change any answer later.', 'Hatua tatu, kwa mpangilio wa siku yako. Unaweza kubadili jibu lolote baadaye.')}</p>
+        <h1 className="rise font-display text-display-public-mobile md:text-display-public text-on-surface text-balance">{t('How it works', 'Inavyofanya kazi')}</h1>
+        <p style={delay(70)} className="rise font-body text-body-reading md:text-[19px] md:leading-[30px] text-on-surface-variant max-w-[56ch]">{t('Three steps, in the order your day runs. You can change any answer later.', 'Hatua tatu, kwa mpangilio wa siku yako. Unaweza kubadili jibu lolote baadaye.')}</p>
         <nav aria-label={t('Topics', 'Mada')} className="flex flex-wrap gap-x-step-6">
           <TextLink to="/#movement">{t('Movement', 'Mazoezi')}</TextLink>
           <TextLink to="/#food">{t('Food', 'Chakula')}</TextLink>
           <TextLink to="/#recovery">{t('Recovery', 'Urejeshaji wa afya')}</TextLink>
         </nav>
         </div>
-        <div className="rail:col-span-5 relative isolate overflow-hidden rounded-panel rail:rounded-tl-[160px] bg-primary-container h-[180px] rail:h-[320px]">
+        <div className="rail:col-span-5 relative isolate overflow-clip rounded-panel rail:rounded-tl-[160px] bg-primary-container h-[180px] rail:h-[320px]">
           <span className="diamonds absolute inset-0 -z-10" aria-hidden />
-          <Backdrop src={PHOTOS.beachWalk} sizes="(min-width: 1024px) 460px, 100vw" className="object-[50%_70%]" />
+          <Backdrop drift src={PHOTOS.beachWalk} sizes="(min-width: 1024px) 460px, 100vw" className="object-[50%_70%]" />
         </div>
       </header>
 
@@ -118,9 +120,9 @@ function Step({ id, n, state, title, body, exampleTo, exampleLabel, last, childr
     <li id={id} className="scroll-mt-[96px] grid grid-cols-[24px_1fr] gap-x-step-4 md:gap-x-step-8">
       <div className="flex flex-col items-center" aria-hidden>
         <Marker state={state} />
-        {!last && <span className="flex-1 w-[2px] rounded bg-outline-variant my-step-1" />}
+        {!last && <span className="flex-1 w-[2px] rounded bg-outline-variant my-step-1"><span className="day-spine block w-full h-full rounded bg-primary" /></span>}
       </div>
-      <div className="pb-step-12 md:pb-step-16 grid grid-cols-1 rail:grid-cols-2 gap-step-5 rail:gap-step-12 items-start">
+      <Reveal className="pb-step-12 md:pb-step-16 grid grid-cols-1 rail:grid-cols-2 gap-step-5 rail:gap-step-12 items-start">
         <div className="flex flex-col gap-step-3 items-start">
           <Mono>{n} / 3</Mono>
           <h2 className={h2}>{title}</h2>
@@ -128,7 +130,7 @@ function Step({ id, n, state, title, body, exampleTo, exampleLabel, last, childr
           <TextLink to={exampleTo}>{exampleLabel}</TextLink>
         </div>
         {children}
-      </div>
+      </Reveal>
     </li>
   )
 }

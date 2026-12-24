@@ -3,6 +3,7 @@
  * Motion rules (Emil Kowalski): press feedback via .pressable (scale .97, 140ms ease-out),
  * transitions on named properties only, nothing animates on keyboard-driven or
  * high-frequency actions (tabs, chips, nav), panels use interruptible transitions.
+ * Entrances, scroll reveals and shared photos: see motion.tsx.
  */
 import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
@@ -158,11 +159,12 @@ export function Photo({ src, alt, className, sizes = '(min-width: 1024px) 50vw, 
 }
 
 /** Decorative photo that fills its positioned parent. Removed entirely in low-data mode. */
-export function Backdrop({ src, className, sizes = '100vw' }: { src: string; className?: string; sizes?: string }) {
+/** `drift` adds slow scroll parallax; the parent must use overflow-clip, not overflow-hidden (which would capture the scroll timeline). */
+export function Backdrop({ src, className, sizes = '100vw', drift }: { src: string; className?: string; sizes?: string; drift?: boolean }) {
   const lowData = useStore((s) => s.prefs.lowData)
   const [failed, setFailed] = useState(false)
   if (lowData || failed) return null
-  return <img {...photoAttrs(src, false, sizes)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn('absolute inset-0 w-full h-full object-cover', className)} />
+  return <img {...photoAttrs(src, false, sizes)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn('absolute inset-0 w-full h-full object-cover', drift && 'drift', className)} />
 }
 /**
  * Page heading on a photo. The teal scrim keeps white text readable whatever the photo is,

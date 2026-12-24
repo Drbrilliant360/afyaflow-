@@ -7,6 +7,7 @@ import { DEMO_NOW, recipeById, type Ingredient } from '../../data/demo'
 import type { SavedPriceReport } from '../../lib/api'
 import { fmtDate } from '../recovery/status'
 import { Button, Card, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, Select, Tabs, TextLink } from '../../ui'
+import { SharedPhoto } from '../../ui/motion'
 
 type Tab = 'ingredients' | 'method'
 type Row = Ingredient & { swappedFrom?: string }
@@ -63,7 +64,7 @@ export default function RecipeCost() {
 
       <div className="grid grid-cols-1 rail:grid-cols-12 gap-step-5 rail:gap-step-8 items-start">
         <div className="rail:col-span-8 flex flex-col gap-step-5">
-          <Photo src={recipe.image} alt={recipe.alt} className="w-full aspect-video rounded-media" />
+          <SharedPhoto name={`recipe-${recipe.id}`}><Photo src={recipe.image} alt={recipe.alt} className="w-full aspect-video rounded-media" /></SharedPhoto>
           <div className="flex items-start justify-between gap-step-3">
             <PageTitle>{pick(lang, recipe.title)}</PageTitle>
             <IconButton icon={saved ? BookmarkCheck : Bookmark} aria-pressed={saved} label={saved ? t('Remove bookmark', 'Ondoa alamisho') : t('Bookmark this meal', 'Alamisha mlo huu')} onClick={() => toggleSaved(recipe.id)} />

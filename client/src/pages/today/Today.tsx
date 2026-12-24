@@ -7,11 +7,13 @@ import { PLACE_LABEL, recipeById, routineById, WEEK_DAYS, type Place } from '../
 import { sessionMeta, sessionTitle } from '../../lib/session'
 import { PHOTOS } from '../../lib/photos'
 import { Button, ButtonLink, Card, Chip, cn, DayLine, Dialog, Field, Input, Marker, Meta, Mono, Notice, PageBanner, Photo, RowTitle, SectionTitle, TextButton, TextLink, Time24, type DayLineItem, type MarkerState } from '../../ui'
+import { SharedPhoto, useOpenPhoto } from '../../ui/motion'
 
 const weekMarker: Record<DayStatus, MarkerState> = { done: 'done', rest: 'rest', today: 'next', planned: 'scheduled', skipped: 'skipped', unrecorded: 'unrecorded' }
 
 /** A01 · Today. With `edit`, A02 opens as a right panel (desktop) or its own screen (phone). */
 export default function Today({ edit }: { edit?: boolean }) {
+  const openPhoto = useOpenPhoto()
   const t = useT(), l = useL(), nav = useNavigate()
   const lang = useStore((s) => s.lang)
   const today = useStore((s) => s.today)
@@ -62,7 +64,7 @@ export default function Today({ edit }: { edit?: boolean }) {
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-step-2 sm:gap-step-3">
                   {finished
                     ? <ButtonLink to="/progress">{t('See your week', 'Angalia wiki yako')}</ButtonLink>
-                    : <ButtonLink to={`/move/${routine.id}`} icon={Play}>{l('startSession')}</ButtonLink>}
+                    : <ButtonLink {...openPhoto(`/move/${routine.id}`)} icon={Play}>{l('startSession')}</ButtonLink>}
                   {!finished && <ButtonLink to="/today/edit" variant="secondary">{l('changeTime')}</ButtonLink>}
                 </div>
                 <div>
@@ -75,7 +77,7 @@ export default function Today({ edit }: { edit?: boolean }) {
                 </div>
               </div>
               <div className="md:col-span-5 md:order-1">
-                <Photo src={routine.image} alt={routine.alt} className="w-full h-[176px] md:h-auto md:aspect-video rounded-media" />
+                <SharedPhoto name={`routine-${routine.id}`}><Photo src={routine.image} alt={routine.alt} className="w-full h-[176px] md:h-auto md:aspect-video rounded-media" /></SharedPhoto>
               </div>
             </div>
           </Card>
@@ -112,12 +114,12 @@ export default function Today({ edit }: { edit?: boolean }) {
 
         <Card className="flex rail:flex-col items-center rail:items-stretch gap-step-4">
           <RowTitle as="h2" className="hidden rail:block">{t('Tonight’s meal', 'Mlo wa leo usiku')}</RowTitle>
-          <Photo src={recipe.image} alt={recipe.alt} className="w-24 h-24 shrink-0 rail:w-full rail:h-auto rail:aspect-[4/3] rounded-media" />
+          <SharedPhoto name={`recipe-${recipe.id}`}><Photo src={recipe.image} alt={recipe.alt} className="w-24 h-24 shrink-0 rail:w-full rail:h-auto rail:aspect-[4/3] rounded-media" /></SharedPhoto>
           <div className="flex-1 min-w-0 flex flex-col gap-step-1">
             <Meta className="rail:hidden">{t('Tonight’s meal', 'Mlo wa leo usiku')}</Meta>
             <RowTitle>{pick(lang, recipe.title)}</RowTitle>
             <Mono>{t('Budget', 'Bajeti')} {tzs(budget.amount)}</Mono>
-            <TextLink to={`/eat/${recipe.id}`} icon={Carrot} className="self-start">{l('checkIngredients')}</TextLink>
+            <TextLink {...openPhoto(`/eat/${recipe.id}`)} icon={Carrot} className="self-start">{l('checkIngredients')}</TextLink>
           </div>
         </Card>
       </aside>

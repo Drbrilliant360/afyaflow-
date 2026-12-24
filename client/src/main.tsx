@@ -1,8 +1,9 @@
-import { lazy, StrictMode, Suspense, useEffect } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './index.css'
 import { loadSession, useStore } from './store'
+import { motionReduced } from './ui/motion'
 import { useQuietHours } from './pages/progress/quietHours'
 import { AppShell, ClinicShell, PublicShell } from './shell/shells'
 const Home = lazy(() => import('./pages/public/Home'))
@@ -41,9 +42,14 @@ function Effects() {
   const lang = useStore((s) => s.lang)
   const reduced = useStore((s) => s.prefs.reducedMotion)
   const lowData = useStore((s) => s.prefs.lowData)
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
-    else window.scrollTo(0, 0)
+  // A new page starts at its top (or its section) at once; a link within the page glides there.
+  // Layout effect: the position must be set before a shared photo is measured.
+  const lastPath = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const behavior = lastPath.current === pathname && !motionReduced() ? 'smooth' : 'instant'
+    lastPath.current = pathname
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior })
+    else window.scrollTo({ top: 0, behavior })
   }, [pathname, hash])
   useEffect(() => { document.documentElement.lang = lang }, [lang])
   useEffect(() => {

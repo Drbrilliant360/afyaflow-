@@ -50,10 +50,16 @@ function OfflineBar() {
 export function Toast() {
   const toast = useStore((s) => s.toast), hide = useStore((s) => s.hideToast)
   useEffect(() => { if (!toast) return; const id = setTimeout(hide, 3200); return () => clearTimeout(id) }, [toast, hide])
-  if (!toast) return null
+  // Keep the last message mounted while it leaves.
+  const [shown, setShown] = useState(toast)
+  if (toast && toast !== shown) setShown(toast)
   return (
-    <div key={toast.id} role="status" className="enter fixed z-50 left-1/2 -translate-x-1/2 bottom-[96px] rail:bottom-step-8 bg-ink text-on-ink rounded-control px-step-4 py-step-3 font-label text-label-meta shadow-panel max-w-[calc(100%-32px)]">
-      {toast.text}
+    <div role="status" className="fixed z-50 inset-x-step-4 bottom-[96px] rail:bottom-step-8 flex justify-center pointer-events-none">
+      {shown && (
+        <div key={shown.id} data-open={!!toast} onTransitionEnd={() => { if (!toast) setShown(null) }} className="toast pointer-events-auto bg-ink text-on-ink rounded-control px-step-4 py-step-3 font-label text-label-meta shadow-panel">
+          {shown.text}
+        </div>
+      )}
     </div>
   )
 }
@@ -204,7 +210,7 @@ export function PublicShell() {
           </div>
         </div>
         {open && (
-          <nav aria-label={t('Site', 'Tovuti')} className="md:hidden border-t border-outline-variant px-step-4 py-step-3 flex flex-col">
+          <nav aria-label={t('Site', 'Tovuti')} className="menu-down md:hidden border-t border-outline-variant px-step-4 py-step-3 flex flex-col">
             {[...links, { to: '/sign-in', label: t('Sign in', 'Ingia') }].map((l) => <Link key={l.to} to={l.to} className="min-h-[48px] flex items-center font-label text-label-control text-on-surface border-b border-outline-variant last:border-0">{l.label}</Link>)}
           </nav>
         )}

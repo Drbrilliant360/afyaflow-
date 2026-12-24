@@ -157,6 +157,7 @@ npm start
 | `client/src/main.tsx` | Entry point and routes |
 | `client/src/pages/` | One folder per area: public, today, move, eat, ask, recovery, progress, settings, clinic, misc |
 | `client/src/ui/` | Shared components (buttons, chips, tabs, dialog, day line) |
+| `client/src/ui/motion.tsx`, `client/src/index.css` | Scroll reveals, shared photos, entrances and their reduced-motion rules |
 | `client/src/shell/` | Member, focus-flow, public and clinic layouts |
 | `client/src/store/` | App state, persisted locally and mirrored to the API |
 | `client/src/lib/api.ts` | API client: credentials, typed errors, typed endpoint calls |

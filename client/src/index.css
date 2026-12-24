@@ -59,9 +59,63 @@
   .enter { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
   @starting-style { .enter { opacity: 0; transform: translateY(6px); } }
 
+  /* First-view entrance for public pages: --delay sets the order. */
+  .rise { animation: rise 600ms var(--ease-out) var(--delay, 0ms) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  /* The hero photo is never transparent, so it does not delay the largest paint. */
+  .settle { animation: settle 1000ms var(--ease-out) both; }
+  @keyframes settle { from { transform: scale(1.06); } }
+
+  /* Scroll reveal: ui/motion.tsx sets the attribute, once per element. */
+  [data-reveal] { transition: opacity 600ms var(--ease-out) var(--delay, 0ms), transform 600ms var(--ease-out) var(--delay, 0ms); }
+  [data-reveal='out'] { opacity: 0; transform: translateY(20px); }
+
+  /* Setup steps move the way the person is going: --from is positive for next, negative for back. */
+  .step-in { animation: stepIn 260ms var(--ease-out) both; }
+  @keyframes stepIn { from { opacity: 0; transform: translateX(var(--from, 0)); } }
+  .grow-x { transform-origin: left; transition: transform 300ms var(--ease-in-out); }
+
+  /* Session saved: the badge lands, then the tick draws. */
+  .tick-badge { animation: tickBadge 300ms var(--ease-out) both; }
+  @keyframes tickBadge { from { opacity: 0; transform: scale(0.9); } }
+  .tick-path { stroke-dasharray: 1; animation: tickDraw 320ms var(--ease-out) 200ms both; }
+  @keyframes tickDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+  /* Toast: enters and leaves through the bottom edge; a transition, so it can be interrupted. */
+  .toast { transition: opacity 400ms ease, transform 400ms ease; }
+  .toast[data-open='false'] { opacity: 0; transform: translateY(100%); transition-duration: 250ms; }
+  @starting-style { .toast[data-open='true'] { opacity: 0; transform: translateY(100%); } }
+
+  .menu-down { transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  @starting-style { .menu-down { opacity: 0; transform: translateY(-8px); } }
+
+  /* Accordion on native <details>. Browsers without interpolate-size open it instantly. */
+  .accordion details::details-content { interpolate-size: allow-keywords; overflow: clip; contain: layout; }
+  .accordion details:not([open])::details-content { block-size: 0; opacity: 0; }
+  .accordion .chevron { transition: transform 220ms var(--ease-out); }
+  .accordion details[open] .chevron { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    .accordion details::details-content { transition: block-size 220ms var(--ease-out), opacity 220ms var(--ease-out), content-visibility 220ms allow-discrete; }
+  }
+
   .day-marker-breathe { animation: dayMarkerBreathe 3.6s ease-in-out infinite; }
   @keyframes dayMarkerBreathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: 0.85; } }
 }
+
+/* Scroll-linked: decoration, so browsers without support simply show the still page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .drift { animation: drift linear both; animation-timeline: view(); }
+    .day-spine { transform-origin: top; animation: daySpine linear both; animation-timeline: view(); animation-range: cover 30% cover 75%; }
+  }
+}
+@keyframes drift { from { transform: scale(1.14) translateY(-5%); } to { transform: scale(1.14) translateY(5%); } }
+@keyframes daySpine { from { transform: scaleY(0); } }
+
+/* Shared photo between a list and its detail page. The page behind it swaps with a short fade. */
+::view-transition-old(root) { animation-duration: 160ms; animation-timing-function: var(--ease-out); }
+::view-transition-group(.photo-morph) { animation-duration: 320ms; animation-timing-function: var(--ease-drawer); }
+::view-transition-old(.photo-morph), ::view-transition-new(.photo-morph) { height: 100%; object-fit: cover; border-radius: 16px; overflow: clip; animation-duration: 320ms; }
 
 /* Reduced motion: keep opacity, drop movement. Also driven by the in-app switch. */
 @media (prefers-reduced-motion: reduce) {
@@ -72,3 +126,16 @@ html[data-reduced-motion='true'] .pressable:active:not(:disabled),
 html[data-reduced-motion='true'] .enter,
 html[data-reduced-motion='true'] dialog.af-dialog { transform: none !important; }
 html[data-reduced-motion='true'] .day-marker-breathe { animation: none; }
+
+/* The same for the newer pieces: entrances appear at once, state changes keep a short fade. */
+@media (prefers-reduced-motion: reduce) {
+  .rise, .settle, .step-in, .tick-badge, .tick-path { animation: none; }
+  .toast, .menu-down { transform: none !important; }
+  .grow-x, .accordion .chevron { transition: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+html[data-reduced-motion='true'] :is(.rise, .settle, .step-in, .tick-badge, .tick-path, .drift, .day-spine) { animation: none; }
+html[data-reduced-motion='true'] :is(.toast, .menu-down) { transform: none !important; }
+html[data-reduced-motion='true'] :is(.grow-x, .accordion .chevron), html[data-reduced-motion='true'] .accordion details::details-content { transition: none; }
+html[data-reduced-motion='true']::view-transition-group(*), html[data-reduced-motion='true']::view-transition-old(*), html[data-reduced-motion='true']::view-transition-new(*) { animation: none !important; }
+@media print { [data-reveal='out'] { opacity: 1; transform: none; } }
