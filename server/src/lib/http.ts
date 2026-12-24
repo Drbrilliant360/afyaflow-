@@ -13,7 +13,10 @@ export const param = (req: Request, name: string): unknown => req.params[name]
 export const clientIp = (req: Request) => req.ip ?? req.socket.remoteAddress ?? 'unknown'
 
 export function securityHeaders(config: Config): RequestHandler {
-  const appCsp = "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  // Receipt photos go from the browser straight to object storage, so its origin is the one extra place the app may connect to.
+  let storageOrigin = ''
+  try { if (config.storage) storageOrigin = ` ${new URL(config.storage.endpoint).origin}` } catch { /* not a URL: nothing to allow */ }
+  const appCsp = `default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'${storageOrigin}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`
   return (req, res, next) => {
     const isApi = req.path.startsWith('/api')
     res.setHeader('X-Content-Type-Options', 'nosniff')

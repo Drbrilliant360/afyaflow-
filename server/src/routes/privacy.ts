@@ -6,12 +6,13 @@ import { ApiError, forbidden } from '../lib/errors.ts'
 import { clearSessionCookie, user } from '../services/auth.ts'
 import { h } from '../lib/http.ts'
 import { memberCare, memberRecord, memberReviews, readPlan, readSharing } from '../services/record.ts'
+import { removeObjects, type ObjectStore } from '../services/storage.ts'
 import { literal, object, oneOf, optional, parse, str } from '../lib/validate.ts'
 
 const requestSchema = object({ kind: oneOf(['copy', 'correction', 'deletion']), detail: optional(str({ max: 2000 })) })
 const deleteSchema = object({ confirm: literal('DELETE') })
 
-export function privacyRoutes(db: Db, config: Config): Router {
+export function privacyRoutes(db: Db, config: Config, store: ObjectStore | null = null): Router {
   const r = Router()
 
   r.get('/data-requests', h(async (_req, res) => {
@@ -35,7 +36,7 @@ export function privacyRoutes(db: Db, config: Config): Router {
   /** Everything stored about the signed-in account, as JSON. Completes any open copy request. */
   r.get('/account/export', h(async (_req, res) => {
     const u = user(res)
-    const [record, plan, sharing, reviews, care, sessions, prices, consentEvents, access, requests, contact] = await Promise.all([
+    const [record, plan, sharing, reviews, care, sessions, prices, consentEvents, access, requests, contact, uploads] = await Promise.all([
       memberRecord(db, u.id), readPlan(db, u.id), readSharing(db, u.id), memberReviews(db, u.id), memberCare(db, u.id),
       q(db, 'select routine_id, minutes_done, partial, created_at from session_logs where account_id = $1 order by created_at', [u.id]),
       q(db, `select area, to_char(observed_on,'YYYY-MM-DD') as observed_on, quantity, price, source, status from price_reports where account_id = $1 order by created_at`, [u.id]),
@@ -43,10 +44,12 @@ export function privacyRoutes(db: Db, config: Config): Router {
       q(db, 'select action, resource, outcome, created_at from access_log where subject = $1 order by created_at', [u.id]),
       q(db, 'select kind, detail, status, created_at, completed_at from data_requests where account_id = $1 order by created_at', [u.id]),
       q(db, 'select kind, contact, verified_at from account_contacts where account_id = $1', [u.id]),
+      // Stored photos are listed here; the images themselves are fetched from GET /uploads/receipts.
+      q(db, `select id::text, purpose, content_type, size, created_at from uploads where account_id = $1 and status = 'ready' order by created_at`, [u.id]),
     ])
     await db.query(`update data_requests set status = 'completed', completed_at = now() where account_id = $1 and kind = 'copy' and status in ('received','in_progress')`, [u.id])
     res.setHeader('Content-Disposition', 'attachment; filename="afyaflow-record.json"')
-    res.json({ exportedAt: new Date().toISOString(), account: { id: u.id, role: u.role, displayName: u.displayName }, contact: contact[0] ?? null, record, recovery: plan, sharing, reviews, care, sessions, priceReports: prices, consentHistory: consentEvents, clinicAccess: access, dataRequests: requests })
+    res.json({ exportedAt: new Date().toISOString(), account: { id: u.id, role: u.role, displayName: u.displayName }, contact: contact[0] ?? null, record, recovery: plan, sharing, reviews, care, sessions, priceReports: prices, consentHistory: consentEvents, clinicAccess: access, dataRequests: requests, uploads })
   }))
 
   /** Who at a clinic opened or changed this member's record, and when. */
@@ -61,17 +64,23 @@ export function privacyRoutes(db: Db, config: Config): Router {
    * Erases the account. Every table that holds the member's rows references
    * accounts with ON DELETE CASCADE, so one delete in one transaction removes
    * contact details, activity, care records, sessions and requests together.
+   * Uploaded photos live in object storage, outside that transaction: their keys
+   * are read first and the objects removed straight after the commit. That step
+   * is best effort and logged, so a storage outage cannot block an erasure.
    */
   r.post('/account/delete', h(async (req, res) => {
     const u = user(res)
     parse(deleteSchema, req.body)
     if (u.demo) throw forbidden('demo_account', 'The fictional demo accounts cannot be deleted. Reset them with npm run db:seed.')
-    await tx(db, async (c) => {
+    const objects = await tx(db, async (c) => {
+      const keys = await c.query<{ key: string }>('select key from uploads where account_id = $1', [u.id])
       await c.query('delete from access_log where subject = $1', [u.id])
       await c.query(`update access_log set actor = 'deleted-account' where actor = $1`, [u.id])
       await c.query('delete from accounts where id = $1', [u.id])
       await c.query('insert into deletion_log (role) values ($1)', [u.role])
+      return keys.rows.map((k) => k.key)
     })
+    await removeObjects(store, objects, 'Account deletion')
     clearSessionCookie(res, config)
     res.json({ ok: true, deleted: true })
   }))

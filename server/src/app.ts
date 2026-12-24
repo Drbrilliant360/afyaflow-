@@ -15,10 +15,17 @@ import { scheduleRoutes } from './routes/schedule.ts'
 import { careRoutes } from './routes/care.ts'
 import { privacyRoutes } from './routes/privacy.ts'
 import { clinicRoutes } from './routes/clinic.ts'
+import { uploadRoutes } from './routes/uploads.ts'
+import { createObjectStore, type ObjectStore } from './services/storage.ts'
 
-export interface AppDeps { db: Db | null; config: Config; notifier: Notifier; serveStatic?: boolean }
+export interface AppDeps {
+  db: Db | null; config: Config; notifier: Notifier; serveStatic?: boolean
+  /** Defaults to Neon Object Storage from `config.storage`. Null: the upload routes answer 503. Tests pass a fake. */
+  store?: ObjectStore | null
+}
 
-export function createApp({ db, config, notifier, serveStatic = true }: AppDeps): Express {
+export function createApp({ db, config, notifier, serveStatic = true, ...deps }: AppDeps): Express {
+  const store = deps.store === undefined ? createObjectStore(config.storage) : deps.store
   const app = express()
   app.disable('x-powered-by')
   if (config.trustProxy !== false) app.set('trust proxy', config.trustProxy)
@@ -49,7 +56,8 @@ export function createApp({ db, config, notifier, serveStatic = true }: AppDeps)
     api.use(foodRoutes(db))
     api.use(scheduleRoutes(db))
     api.use(careRoutes(db))
-    api.use(privacyRoutes(db, config))
+    api.use(privacyRoutes(db, config, store))
+    api.use(uploadRoutes(db, config, store))
     api.use('/clinic', clinicRoutes(db))
   }
   api.use((_req, _res, next) => { next(notFound()) })

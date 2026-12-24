@@ -3,6 +3,7 @@ import { CalendarPlus, House, LockKeyhole, Plus, ShoppingBasket, Trash2, Triangl
 import { shoppingEstimate, useStore, type ShopItem } from '../../store'
 import { pick, tzs, useL, useT, type Bi } from '../../lib/i18n'
 import { recipeById } from '../../data/demo'
+import ReceiptPhotos from './ReceiptPhotos'
 import { Button, ButtonLink, Card, Chip, cn, Dialog, EmptyState, Field, focusFirstInvalid, IconButton, Input, Meta, Mono, Notice, RowTitle, Select, TextButton, TextLink } from '../../ui'
 
 const GROUPS: { id: ShopItem['group']; label: Bi }[] = [
@@ -121,7 +122,9 @@ export default function ShoppingList() {
           <Button type="submit">{t('Save receipt total', 'Hifadhi jumla ya risiti')}</Button>
         </form>
 
-        <Notice icon={LockKeyhole} className="bg-transparent border-0 !p-0">{t('Your purchase history stays private. It is not shared with a clinic or anyone else.', 'Historia yako ya manunuzi ni ya faragha. Haishirikishwi na kliniki wala mtu mwingine.')}</Notice>
+        <ReceiptPhotos />
+
+        <Notice icon={LockKeyhole} className="bg-transparent border-0 !p-0">{t('Your purchase history stays private. Receipt totals and photos are not shared with a clinic or anyone else.', 'Historia yako ya manunuzi ni ya faragha. Jumla na picha za risiti hazishirikishwi na kliniki wala mtu mwingine.')}</Notice>
         <Meta>{t('Illustrative prototype prices', 'Bei za mfano wa majaribio')}</Meta>
         {example && (over > 0
           ? <TextButton className="self-start !text-on-surface-variant" onClick={() => { update(example.id, { actual: null, bought: false }); setReceiptTotal(null); setReceipt('') }}>{t('Clear over-budget example', 'Ondoa mfano wa kuzidi bajeti')}</TextButton>

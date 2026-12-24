@@ -199,11 +199,11 @@ describe('migrations', () => {
     const d = await createTestDb()
     try {
       const first = await migrate(d.pool)
-      assert.deepEqual(first, ['001_baseline.sql', '002_auth.sql', '003_clinic_access.sql', '004_member_state.sql', '005_recovery_versions.sql'])
+      assert.deepEqual(first, ['001_baseline.sql', '002_auth.sql', '003_clinic_access.sql', '004_member_state.sql', '005_recovery_versions.sql', '006_uploads.sql'])
       const before = await snapshot(d.pool)
       assert.deepEqual(await migrate(d.pool), [])
       assert.deepEqual(await snapshot(d.pool), before)
-      assert.equal(await count(d.pool, 'schema_migrations'), 5)
+      assert.equal(await count(d.pool, 'schema_migrations'), 6)
     } finally { await d.drop() }
   })
 
@@ -214,7 +214,7 @@ describe('migrations', () => {
       const before = await snapshot(d.pool)
       const plans = await count(d.pool, 'recovery_plan_exercises')
       await d.pool.query('delete from schema_migrations')
-      assert.equal((await migrate(d.pool)).length, 5)
+      assert.equal((await migrate(d.pool)).length, 6)
       await seed(d.pool); await seed(d.pool)
       assert.deepEqual(await snapshot(d.pool), before)
       assert.equal(await count(d.pool, 'recovery_plan_exercises'), plans)
@@ -230,7 +230,7 @@ describe('migrations', () => {
       await d.pool.query(fixture('legacy-seed.sql'))
       await d.pool.query(`insert into review_requests (id, patient, activity, changed) values ('old1', 'neema', 'Short walk', 'Knee pain')`)
       await d.pool.query(`insert into access_log (actor, subject, action) values ('clinic', 'neema', 'approve-plan')`)
-      assert.equal((await migrate(d.pool)).length, 5)
+      assert.equal((await migrate(d.pool)).length, 6)
       await seed(d.pool)
 
       // The jsonb plan became version rows and exercise rows.

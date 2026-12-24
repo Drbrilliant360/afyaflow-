@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import pg from 'pg'
-import { createApp } from '../src/app.ts'
+import { createApp, type AppDeps } from '../src/app.ts'
 import { loadConfig, type Config } from '../src/config.ts'
 import { migrate, seed } from '../src/db/migrate.ts'
 import type { CodeMessage, Notifier } from '../src/services/notify.ts'
@@ -74,7 +74,8 @@ export interface Harness {
   close: () => Promise<void>
 }
 
-export async function start(overrides: Partial<Config> = {}): Promise<Harness> {
+/** `deps` swaps object storage for a fake. Left out, it is absent, as on a server without its variables. */
+export async function start(overrides: Partial<Config> = {}, deps: Pick<AppDeps, 'store'> = {}): Promise<Harness> {
   const tdb = await createTestDb()
   await migrate(tdb.pool)
   await seed(tdb.pool)
@@ -84,7 +85,7 @@ export async function start(overrides: Partial<Config> = {}): Promise<Harness> {
   const config: Config = { ...base0, rate: { ...base0.rate, api: roomy, codeRequestPerIp: roomy, verifyPerIp: roomy, demoPerIp: roomy }, ...overrides }
   const sent: CodeMessage[] = []
   const notifier: Notifier = { delivers: true, async send(m) { sent.push(m) } }
-  const app = createApp({ db: tdb.pool, config, notifier, serveStatic: false })
+  const app = createApp({ db: tdb.pool, config, notifier, serveStatic: false, store: null, ...deps })
   const server: Server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
   const client = () => new Client(base)

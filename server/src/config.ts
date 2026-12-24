@@ -27,8 +27,25 @@ export interface Config {
     verifyPerContact: RateRule
     verifyPerIp: RateRule
     demoPerIp: RateRule
+    uploadPerAccount: RateRule
   }
   notify: { provider: 'console' | 'webhook'; webhookUrl: string; webhookToken: string }
+  /** Neon Object Storage for receipt photos. Null when its variables are absent: the upload routes answer 503. */
+  storage: StorageConfig | null
+}
+
+export interface StorageConfig {
+  endpoint: string
+  region: string
+  accessKeyId: string
+  secretAccessKey: string
+  bucket: string
+  /** Largest receipt photo accepted, in bytes. Enforced by the storage service through the signed upload policy. */
+  maxBytes: number
+  /** Stored receipt photos allowed per account. */
+  maxPerAccount: number
+  uploadUrlTtlSeconds: number
+  viewUrlTtlSeconds: number
 }
 
 const MIN = 60_000
@@ -49,6 +66,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (demoMode && mode === 'production') console.warn('DEMO_MODE is on in production: anyone can open the fictional demo accounts.')
   const provider = env.NOTIFY_PROVIDER === 'webhook' ? 'webhook' : 'console'
   const proxy = Number(env.TRUST_PROXY ?? 0)
+  // Object storage is optional: without its variables the API still starts and the upload routes answer 503.
+  const s3 = { endpoint: (env.AWS_ENDPOINT_URL_S3 ?? '').trim(), accessKeyId: (env.AWS_ACCESS_KEY_ID ?? '').trim(), secretAccessKey: (env.AWS_SECRET_ACCESS_KEY ?? '').trim() }
   return {
     env: mode,
     port: Number(env.PORT ?? 8787),
@@ -71,7 +90,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       verifyPerContact: { max: 10, windowMs: 10 * MIN },
       verifyPerIp: { max: 30, windowMs: 10 * MIN },
       demoPerIp: { max: 30, windowMs: 10 * MIN },
+      uploadPerAccount: { max: 20, windowMs: 10 * MIN },
     },
     notify: { provider, webhookUrl: env.NOTIFY_WEBHOOK_URL ?? '', webhookToken: env.NOTIFY_WEBHOOK_TOKEN ?? '' },
+    storage: /^https?:\/\//.test(s3.endpoint) && s3.accessKeyId && s3.secretAccessKey
+      ? { ...s3, region: (env.AWS_REGION ?? '').trim() || 'us-east-1', bucket: (env.STORAGE_BUCKET ?? '').trim() || 'uploads', maxBytes: 5 * 1024 * 1024, maxPerAccount: 20, uploadUrlTtlSeconds: 5 * 60, viewUrlTtlSeconds: 5 * 60 }
+      : null,
   }
 }
