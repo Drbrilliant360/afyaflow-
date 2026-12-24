@@ -93,23 +93,26 @@ export class GuideStage {
     this.renderer.shadowMap.type = VSMShadowMap
     this.renderer.setClearColor(new Color(0xfafafa), 0)
 
-    this.scene.add(new HemisphereLight(0xffffff, 0xd9e0e0, 1.5))
-    // The key light sits almost overhead, so the one shadow it casts pools under the figure and stays on the platform.
-    const key = new DirectionalLight(0xffffff, 2)
-    key.position.set(0.9, 6, 1.5)
-    key.castShadow = true
+    // Soft studio light for dark skin and a black shirt against a pale ground: an even wash from above and below,
+    // a warm key from the front on the figure's left (the side the camera starts on), a cooler fill from its right and a rim from behind.
+    this.scene.add(new HemisphereLight(0xffffff, 0x6e6660, 1.4))
+    const key = new DirectionalLight(0xfff4ea, 2.6)
+    key.position.set(2.4, 2, 3.6)
+    const fill = new DirectionalLight(0xe8f0f6, 0.8)
+    fill.position.set(-3, 1.8, 2.4)
+    const rim = new DirectionalLight(0xffffff, 1.4)
+    rim.position.set(-1.8, 1.6, -3.6)
+    // One light, almost overhead, casts the one shadow: it pools under the figure and stays on the platform.
+    const top = new DirectionalLight(0xffffff, 0.6)
+    top.position.set(0.9, 6, 1.5)
+    top.castShadow = true
     // A small, blurred shadow map: soft at the edges and cheap enough for a phone.
-    key.shadow.mapSize.set(512, 512)
-    key.shadow.radius = 5
-    key.shadow.blurSamples = 10
-    key.shadow.bias = -0.0005
-    Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.4, bottom: -2.4, near: 1, far: 12 })
-    const fill = new DirectionalLight(0xeaf2f2, 0.6)
-    fill.position.set(-3, 2.2, 2)
-    // A low light from behind keeps the wall and the figure's back from going dark.
-    const back = new DirectionalLight(0xffffff, 0.9)
-    back.position.set(-1.5, 2.5, -4)
-    this.scene.add(key, fill, back)
+    top.shadow.mapSize.set(512, 512)
+    top.shadow.radius = 5
+    top.shadow.blurSamples = 10
+    top.shadow.bias = -0.0005
+    Object.assign(top.shadow.camera, { left: -2.2, right: 2.2, top: 2.4, bottom: -2.4, near: 1, far: 12 })
+    this.scene.add(key, fill, rim, top)
 
     // A pale round platform. The shadow is drawn on a clear disc just above it, so it never spills past the edge.
     const disc = new CircleGeometry(1, 96), plain = new MeshBasicMaterial({ color: 0xf1f1ef }), shade = new ShadowMaterial({ opacity: 0.2 })
@@ -259,6 +262,7 @@ export class GuideStage {
       if (Math.abs(this.spin) < COAST.stop) { this.spin = 0; this.onRest?.() }
       more = true
     }
+    if (visible) this.rig.face.update(dt, { gaze: this.camera.position, mood: 'smile', still: this.instant() })
     if (visible) this.draw()
     if (more && visible) this.raf = requestAnimationFrame(this.tick)
   }

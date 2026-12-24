@@ -20,7 +20,7 @@ const MOODS = Object.keys(LOOKS) as Mood[], FIELDS = Object.keys(LOOKS.calm) as 
 
 // The eye, measured on the eyeball: half its width as an angle, how far the lids' skin runs past the corners, and the layers from the white outward.
 const HALF = 0.0153 / EYE.r, PAST = 1.5, WHITE = EYE.r, IRIS = EYE.r + 0.0004, GLINT = EYE.r + 0.0008, LID = EYE.r + 0.0012
-const IRIS_RINGS = [0, 0.003, 0.0036, 0.0059, 0.007], GAZE = { yaw: 26, up: 15, down: 18 }
+const IRIS_RINGS = [0, 0.003, 0.0036, 0.0059, 0.007], GAZE = { yaw: 20, up: 14, down: 16 }
 const MOUTH_Y = 0.036, MOUTH_HALF = 0.023, UPPER_LIP = 0.0078, LOWER_LIP = 0.0102
 const BLINK = { close: 0.05, hold: 0.02, open: 0.06 }
 
@@ -55,9 +55,10 @@ export function buildFace(head: Object3D, kit: Kit): Face {
     const s = across(u), edges = lidEdges(s, blink, squint), reach = Math.sqrt(Math.max(0, 1 - (s / PAST) ** 2))
     const edge = upperLid ? edges.upper : edges.lower, rim = edges.corner + (upperLid ? 0.0165 : -0.0125) * reach
     const height = lerp(edge, rim, v ** 1.15)
-    // The lid has the thickness of its edge at the lashes. A little way from them it thins away into the skin over the eyeball: above the eye that is the fold of the lid.
-    const away = Math.max(v, smooth(1, PAST, Math.abs(s)))
-    fromEye(s * HALF, height, lerp(LID, EYE_BED - 0.0005, upperLid ? smooth(0.05, 0.5, away) : smooth(0.08, 0.6, away)) + (upperLid && v < 0.3 ? 0.0004 : 0), out)
+    // The lid has the thickness of its edge at the lashes. Past where the open eye ends it thins away into the skin over the eyeball:
+    // above the eye that is the fold of the lid, which stays where it is when the lid comes down.
+    const wide = lidEdges(s, 0, 0), past = upperLid ? smooth(wide.upper + 0.0008, wide.upper + 0.0045, height) : smooth(wide.lower - 0.0006, wide.lower - 0.004, height)
+    fromEye(s * HALF, height, lerp(LID, EYE_BED - 0.0005, Math.max(past, smooth(1, PAST, Math.abs(s)))) + (upperLid && v < 0.3 ? 0.0004 : 0), out)
   }
   const whites = pair(12, 4, (u, v) => shade(TONE.white, (1 - 0.22 * smooth(0.5, 1, v)) * (1 - 0.14 * Math.abs(u * 2 - 1) ** 3)))
   const irises = pair(16, IRIS_RINGS.length - 1, (_, v) => { const ring = Math.round(v * (IRIS_RINGS.length - 1)); return ring < 2 ? TONE.pupil : ring === 2 ? shade(TONE.iris, 1.15) : ring === 3 ? TONE.iris : shade(TONE.iris, 0.55) }, true)
@@ -154,7 +155,7 @@ export function buildFace(head: Object3D, kit: Kit): Face {
       let wantYaw = 0, wantPitch = 0
       if (gaze && !still) {
         head.worldToLocal(target.copy(gaze)).sub(BETWEEN)
-        const flat = Math.hypot(target.x, target.z), off = Math.acos(MathUtils.clamp(target.z / (target.length() || 1), -1, 1)) * MathUtils.RAD2DEG, keep = 1 - smooth(58, 82, off)
+        const flat = Math.hypot(target.x, target.z), off = Math.acos(MathUtils.clamp(target.z / (target.length() || 1), -1, 1)) * MathUtils.RAD2DEG, keep = 1 - smooth(40, 75, off)
         wantYaw = MathUtils.clamp(Math.atan2(target.x, target.z) * MathUtils.RAD2DEG, -GAZE.yaw, GAZE.yaw) * keep
         wantPitch = MathUtils.clamp(Math.atan2(target.y, flat) * MathUtils.RAD2DEG, -GAZE.down, GAZE.up) * keep
         // Now and then the eyes shift a little, as eyes at rest do.

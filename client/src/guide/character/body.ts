@@ -77,14 +77,14 @@ export function dress(j: Joints, kit: Kit, d: Size, ribSize: readonly [number, n
   // The chest is the piece that swells with each breath, so it is made to the measure the breath scales.
   const RIB_Y = 0.062
   const ribs = kit.mesh(j.chest, kit.geometry(new Shape().loft([
-    { y: -0.09, w: 0.158, f: 0.106, b: 0.098, e: 2.15 }, { y: 0, w: 0.166, f: 0.112, b: 0.102, e: 2.15 }, { y: 0.09, w: 0.168, f: 0.114, b: 0.102, e: 2.15 }, { y: 0.15, w: 0.16, f: 0.104, b: 0.088 },
+    { y: -0.13, w: 0.14, f: 0.072, b: 0.09, e: 2.15 }, { y: -0.04, w: 0.158, f: 0.1, b: 0.099, e: 2.15 }, { y: 0.04, w: 0.166, f: 0.112, b: 0.102, e: 2.15 }, { y: 0.09, w: 0.168, f: 0.114, b: 0.102, e: 2.15 }, { y: 0.15, w: 0.156, f: 0.094, b: 0.086 },
   ], { paint: tee, around: 28, start: { cap: 0.02 }, end: { cap: 0.03 }, at: placed(0, -RIB_Y / ribSize[1], 0, [0, 0, 0], [1 / ribSize[0], 1 / ribSize[1], 1 / ribSize[2]]) })), kit.cloth)
   ribs.position.y = RIB_Y
   ribs.scale.set(...ribSize)
   // The top of the shirt does not move with the breath: it slopes from the neck out to the shoulders and ends in a crew neck.
   kit.mesh(j.chest, kit.geometry(new Shape()
     .loft([
-      { y: 0.09, w: 0.162, f: 0.104, b: 0.098, e: 2.15 }, { y: 0.15, w: 0.168, f: 0.102, b: 0.089, e: 2.15 }, { y: 0.19, w: 0.16, f: 0.09, b: 0.073 }, { y: 0.215, w: 0.12, f: 0.074, b: 0.06 }, { y: 0.234, w: 0.072, f: 0.064, b: 0.05 },
+      { y: 0.09, w: 0.162, f: 0.098, b: 0.098, e: 2.15 }, { y: 0.15, w: 0.168, f: 0.103, b: 0.089, e: 2.15 }, { y: 0.19, w: 0.16, f: 0.09, b: 0.073 }, { y: 0.215, w: 0.12, f: 0.074, b: 0.06 }, { y: 0.234, w: 0.072, f: 0.064, b: 0.05 },
     ], { paint: tee, around: 28, start: { cap: 0.02 }, end: { cap: 0.006 } })
     .hoop(0.064, 0.056, 0.007, shade(tee, 1.25), { at: placed(0, 0.236, 0.007, [10, 0, 0]) })), kit.cloth)
   kit.mesh(j.chest, kit.geometry(new Shape().ball(0, 0.226, 0.006, 0.058, 0.02, 0.052, skin)), kit.skin)
