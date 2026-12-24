@@ -3,7 +3,7 @@
  * showing. Every piece rides on one joint; where two meet they overlap, so nothing opens when a joint bends.
  * A few pieces have a second form, for cloth that is pressed or pulled.
  */
-import { Matrix4, Object3D, Vector3, type Mesh } from 'three'
+import { Matrix4, Object3D, Quaternion, Vector3, type Mesh } from 'three'
 import { hex, lerp, placed, shade, Shape, smooth, type Paint, type Ring } from './build'
 import { TONE, type Kit } from './kit'
 
@@ -15,7 +15,7 @@ const ALONG_Z = new Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1
 /** Lays a loft along x: a ring's `y` is then how far out it is, `w` its reach front and back, `f` and `b` up and down. */
 const ALONG_X = new Matrix4().set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1)
 const DEG = 180 / Math.PI
-const spot = new Vector3()
+const spot = new Vector3(), REST = new Quaternion()
 
 /** Sets how far a piece is in its second form each time the figure is posed. */
 function reshape(piece: Mesh, amount: () => number) {
@@ -150,6 +150,18 @@ export function dress(j: Joints, kit: Kit, d: Size, ribSize: readonly [number, n
 
   // ---- arms ----
   // The shoulder of the shirt lies along the collarbone and rises with a shrug. Its outer end sits over the top of the sleeve.
+  // Between it and the neck a second piece rises half as far, so that a shrug lifts the whole slope of the shoulder.
+  const slope = kit.geometry(new Shape().loft([
+    { y: -0.01, w: 0.054, z: 0.012, f: 0.033, b: 0.045 }, { y: 0.05, w: 0.066, z: 0.008, f: 0.031, b: 0.05 }, { y: 0.11, w: 0.066, z: 0.001, f: 0.028, b: 0.045 },
+  ], { paint: tee, around: 18, start: { cap: 0.01 }, end: { cap: 0.03 }, at: ALONG_X }))
+  for (const [sh, mirror] of [[j.shL, false], [j.shR, true]] as const) {
+    const half = new Object3D()
+    half.position.copy(sh.position)
+    j.chest.add(half)
+    const settle = half.updateMatrix.bind(half)
+    half.updateMatrix = () => { half.quaternion.slerpQuaternions(REST, sh.quaternion, 0.5); settle() }
+    kit.mesh(half, slope, kit.cloth, { mirror })
+  }
   both('sh', new Shape().loft([
     { y: 0, w: 0.058, z: 0.014, f: 0.034, b: 0.05 }, { y: 0.06, w: 0.07, z: 0.009, f: 0.032, b: 0.055 }, { y: 0.12, w: 0.07, z: 0.002, f: 0.03, b: 0.05 }, { y: 0.17, w: 0.064, z: -0.006, f: 0.028, b: 0.042 },
   ], { paint: tee, around: 20, start: { cap: 0.01 }, end: { cap: 0.035 }, at: ALONG_X }), kit.cloth)
