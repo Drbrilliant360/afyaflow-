@@ -13,32 +13,135 @@ npm install
 npm run dev
 ```
 
-The web app is on http://localhost:5173 and the API on http://localhost:8787. Without a database the API answers 503 and the app runs entirely from local data (saved in the browser), so the whole prototype works offline.
+The web app is on http://localhost:5173 and the API on http://localhost:8787. Without a database the API answers 503 and the app runs entirely from local data (saved in the browser), so the whole prototype works offline. The sign-in screen then says it is in offline demo mode and accepts the on-device demo code.
 
-## Connect Neon
+## Connect a database
 
-1. Create a project at neon.tech and copy the pooled connection string.
-2. `cp .env.example .env` and paste it as `DATABASE_URL`.
-3. Create the tables and the demo records:
+Neon in production, any Postgres 14+ locally.
+
+1. Create a project at neon.tech and copy the **pooled** connection string (or start a local Postgres).
+2. `cp .env.example .env`, paste it as `DATABASE_URL`, and review the other values.
+3. Create the tables and the fictional demo records:
 
 ```bash
-npm run db:seed
+npm run db:seed      # migrations + demo records
+npm run db:migrate   # migrations only
 ```
 
-`npm run db:migrate` applies only the schema (`db/schema.sql`); both are safe to re-run.
+Migrations are the ordered SQL files in `db/migrations/`. Each runs once, in a transaction, and is recorded in `schema_migrations`; both commands are safe to re-run. They work on an empty database and on one created by the first prototype's `db/schema.sql` (existing rows are kept; the old jsonb recovery plan is converted to version rows). Add a change as a new numbered file; do not edit one that has been applied.
 
-On load the app calls `GET /api/bootstrap` and uses the saved record; each change is then written back (`PATCH /api/today`, `PUT /api/shopping`, `POST /api/reviews`, …). See `server/index.ts`.
+### Environment
 
-**Before storing real data:** the API trusts the `account` sent by the browser and the sign-in screen does not send real codes. Add verified sessions and role checks first.
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `DATABASE_URL` | none | Postgres connection string. Unset: the API answers 503 and the app stays on local data. |
+| `PORT` | `8787` | API port. |
+| `NODE_ENV` | development | `production` turns on Secure cookies and HSTS, requires `AUTH_SECRET`, ignores `AUTH_DEV_CODES`. |
+| `AUTH_SECRET` | temporary in dev | Key for hashing one-time codes. At least 32 characters; required in production. |
+| `AUTH_DEV_CODES` | `false` | `true` returns the code in the `request-code` response and prints it in the server console. Local use only; ignored in production. |
+| `DEMO_MODE` | `false` | `true` enables `POST /api/auth/demo` (sign in as a fictional seed account with no code). |
+| `NOTIFY_PROVIDER` | `console` | `console` sends nothing; `webhook` posts each code to `NOTIFY_WEBHOOK_URL`. |
+| `NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_TOKEN` | none | Your SMS/email gateway and its bearer token. |
+| `TRUST_PROXY` | `0` | Number of reverse proxies in front of the API, so rate limits use the real client IP. |
+| `ALLOWED_ORIGINS` | none | Extra origins allowed to make state-changing requests. |
+| `TEST_DATABASE_URL` | `DATABASE_URL` | Server on which `npm test` creates and drops scratch databases. |
+
+## Sign-in and sessions
+
+Passwordless, by phone (+255 by default, any `+country` number accepted) or email.
+
+1. `POST /api/auth/request-code` creates a random six-digit code. Only an HMAC of the code (keyed with `AUTH_SECRET` and bound to the contact) is stored; the code row holds a hash of the contact, not the contact. Codes last 10 minutes, allow 5 wrong attempts, work once, and a new request retires the earlier code. Requests are limited to 3 per contact and 10 per IP in 10 minutes.
+2. `POST /api/auth/verify-code` checks it. Errors are distinct: `code_incorrect` (401), `code_expired` (410), `too_many_attempts` (429). On success the contact's account is opened, or a new **member** account is created, and a session starts.
+3. The session is a random 256-bit token in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production). The database stores only its SHA-256. Members' sessions last 30 days, clinicians' 12 hours. Signing in again revokes the session the browser held; `POST /api/auth/logout` revokes the current one.
+
+Every route takes the account from the session. Nothing in a request can name another account, and a row is addressed as (account, id), so another member's activities, reminders or review requests cannot be reached at all.
+
+**Roles.** `member` and `clinician`. Sign-in only ever creates members. A clinician is made by an administrator in the database:
+
+```sql
+update accounts set role = 'clinician', display_name = 'Name shown to patients' where id = '<account id>';
+insert into clinic_members (clinic_id, account_id) values ('<clinic id>', '<account id>');
+```
+
+**Clinic access.** A clinic route needs a clinician session, membership of a clinic, and the patient's *active* sharing with that clinic (`clinic_shares.active`). When a member stops sharing, every route about them answers `403 sharing_not_active` with no record data, and they drop out of the clinic's lists. A clinician sees only the fields the patient chose to share. Every clinic read and write, allowed or refused, is written to `access_log`; the member can read their own entries at `GET /api/access-log`.
+
+**Recovery plans.** One per patient. Members can only read their own (`GET /api/recovery`). Only clinicians write them: approving (`PUT /api/clinic/patients/:id/plan`) inserts a new `recovery_plan_versions` row with its `recovery_plan_exercises`, retires the previous version (kept, never overwritten) and closes the patient's open requests. Send `baseVersion` to get `409 plan_conflict` if someone else approved first.
+
+**Demo accounts.** Asha M., Neema K. and the Demo clinic physiotherapist are seeded with no contact details, so they cannot be reached by code. `/demo` opens them through `POST /api/auth/demo`, which exists only when `DEMO_MODE=true`. They cannot be deleted through the API.
+
+### Sending real codes
+
+No SMS or email provider is bundled. `server/notify.ts` defines the interface:
+
+```ts
+interface Notifier { readonly delivers: boolean; send(message: CodeMessage): Promise<void> }
+```
+
+- `NOTIFY_PROVIDER=console` (default) sends nothing. In development it prints the code; in production the API refuses to issue codes (`503 delivery_not_configured`) rather than pretend.
+- `NOTIFY_PROVIDER=webhook` POSTs `{ channel: "sms" | "email", to, text, code, lang }` as JSON to `NOTIFY_WEBHOOK_URL` with `Authorization: Bearer NOTIFY_WEBHOOK_TOKEN`. Point it at a small function in front of your provider (Africa's Talking, Beem, Twilio, SES, ...). Any non-2xx answer is reported to the user as "could not send".
+- To call a provider directly, add a function returning a `Notifier` in `server/notify.ts` and select it in `createNotifier`. `send` must throw if the message was not accepted. Codes and full contacts must not be logged.
+
+## API
+
+All paths are under `/api`. JSON in and out. Errors are always `{ "error": "...", "code": "..." }`. State-changing requests must send `Content-Type: application/json` and come from the app's own origin. Everything except `/health` and `/auth/*` needs a session.
+
+| Area | Endpoints |
+| --- | --- |
+| Health | `GET /health` |
+| Auth | `POST /auth/request-code` · `POST /auth/verify-code` · `POST /auth/logout` · `POST /auth/demo` (demo mode) · `GET /auth/config` · `GET /me` |
+| Record | `GET /bootstrap` (everything for the signed-in account, shaped like the client store) |
+| Profile | `PATCH /profile` · `PATCH /preferences` (motion, captions, low data, guidance, notification state, quiet hours) · `PATCH /onboarding` (step, answers) |
+| Consent | `PATCH /consents` · `PUT /sharing` (recipient, fields, review date, active) · `GET /access-log` |
+| Today | `PATCH /today` · `POST /sessions` · `GET /sessions` · `PATCH /progress` (note, streak, week) |
+| Food | `PATCH /budget` · `PUT /pantry` · `PUT /shopping` · `PUT /meal-plan` (recipe, ingredient prices and swaps, receipt total) · `POST /price-reports` · `GET /price-reports` |
+| Ask | `POST /chat/messages` · `DELETE /chat` (clear conversation) |
+| Schedule | `POST /activities` · `PUT`, `PATCH`, `DELETE /activities/:id` · `POST /reminders` · `PUT`, `PATCH`, `DELETE /reminders/:id` · `PUT /saved` · `PUT /offline` |
+| Recovery (member) | `GET /recovery` · `GET /reviews` · `POST /reviews` · `PATCH /reviews/:id` (delivery status only) · `GET /care` (clinic messages and appointments) · `PATCH /appointments/:id` (confirm or decline) |
+| Data rights | `GET /data-requests` · `POST /data-requests` (copy, correction, deletion) · `GET /account/export` · `POST /account/delete` with `{ "confirm": "DELETE" }` |
+| Clinic | `GET /clinic/patients` · `GET /clinic/patients/:id` · `GET`, `PUT /clinic/patients/:id/plan` · `GET /clinic/reviews` · `PATCH /clinic/patients/:id/reviews/:reviewId` · `GET`, `POST /clinic/appointments` · `PATCH /clinic/appointments/:id` · `GET`, `POST /clinic/messages` · `PATCH`, `DELETE /clinic/messages/:id` · `POST /clinic/messages/:id/send` (send or retry) |
+
+`PUT` list endpoints replace the whole list in one transaction. `POST /account/delete` erases the account in one transaction: contact details, activity, care records, sessions, requests and the access-log entries about the person. Only a row in `deletion_log` (role and time) remains.
+
+Clinic messages are delivered in the app (`GET /care`); `urgent` marks an escalation and is listed apart from routine messages. A draft never reaches the patient.
+
+## Tests
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres npm test
+```
+
+Integration tests (`server/test/`, `node:test` through tsx) start the real app against a real Postgres. Each test file creates its own scratch database and drops it afterwards, so the user must be allowed to create databases. On Neon, use a separate branch or project, not production.
+
+## How the web app uses the API
+
+The app is local-first. State lives in the browser (`src/store`) and each change is mirrored to the API when a server session exists; with no session or no network it keeps working on local data. On load, and after sign-in, it calls `GET /api/bootstrap` and takes the signed-in account's record. Switching to a different account on the same device clears the local record first.
+
+## Not production-ready yet
+
+- **No message provider is connected or tested.** The webhook sender has not been exercised against a real gateway. Until one is configured, production cannot issue codes.
+- **Mirroring is best-effort.** Writes from one device reach the server in order, but a write made while offline is not queued or retried (review requests are the exception: they show as queued or failed and can be sent again), and there is no conflict handling between devices. `bootstrap` leaves out slices with nothing stored, so a list emptied on one device can linger on another.
+- **The client still starts from fictional local data** (Asha's calendar, reminders, pantry) for a new account, as the prototype did. On first sign-in the calendar and reminders shown on the device are saved to the new account so screen and server agree; a real launch needs an empty starting state instead.
+- **The clinic screens show one patient.** The API handles any number of sharing patients (`GET /clinic/patients`, `?patient=` on bootstrap), but the client store holds a single recovery plan, and the demo clinician works on Neema K.
+- **A member with no clinic** is reported as "not sharing" with the first clinic in the table as the suggested recipient. There is no flow for choosing or connecting a clinic yet.
+- **Screens not yet wired to their endpoints** (they still keep page-local state): data requests and account deletion on Privacy, appointments and messages on clinic Reviews, the local price form on the recipe screen, and archived Ask conversations. The endpoints, typed client calls (`src/lib/api.ts`) and tests exist.
+- **Rate limits are in memory**, per process. Several instances need a shared store or an edge limiter.
+- **Contacts are stored in clear** in `account_contacts` (they are needed to send codes). Rely on database encryption at rest, or add column encryption.
+- **Clinicians are provisioned by SQL.** There is no admin interface, no second factor for clinic staff, no session list or idle timeout.
+- **Correction requests and price reports have no reviewer workflow**; they are recorded with a status and wait.
+- **Erasure does not reach backups** (Neon point-in-time history). Decide the retention window. Whether access-log entries about a deleted person should be erased or retained is a policy decision; today they are erased.
+- **The Content-Security-Policy** served with the built app allows images and media from any https origin and inline styles; tighten it once the asset hosts are final.
+- No error monitoring, no request logging beyond server errors, no load testing.
+- The sign-in and demo screens were type-checked and built, not exercised in a browser against a live API.
 
 ## Production
 
 ```bash
 npm run build
+NODE_ENV=production npm run db:migrate
 npm start
 ```
 
-`npm start` serves `dist/` and the API from one process.
+`npm start` serves `dist/` and the API from one process, so the session cookie is same-origin. Set `AUTH_SECRET`, a notifier, `TRUST_PROXY`, and leave `AUTH_DEV_CODES` and `DEMO_MODE` off. On SIGTERM the server finishes open requests and closes the pool.
 
 ## Where things are
 
@@ -49,15 +152,20 @@ npm start
 | `src/ui/` | Shared components (buttons, chips, tabs, dialog, day line) |
 | `src/shell/` | Member, focus-flow, public and clinic layouts |
 | `src/store/` | App state, persisted locally and mirrored to the API |
+| `src/lib/api.ts` | API client: credentials, typed errors, typed endpoint calls |
 | `src/data/demo.ts` | Fictional routines, recipes, prices and people |
 | `src/pages/` | One folder per area: public, today, move, eat, ask, recovery, progress, settings, clinic |
-| `server/`, `db/` | Express API and Neon schema/seed |
+| `server/app.ts`, `server/index.ts` | App wiring; process start and graceful shutdown |
+| `server/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic` |
+| `server/auth.ts`, `access.ts`, `validate.ts`, `rateLimit.ts`, `notify.ts`, `http.ts` | Sessions and codes, clinic authorisation and access log, input validation, rate limiting, code delivery, headers/CSRF/errors |
+| `server/test/` | Integration tests |
+| `db/migrations/`, `db/seed.sql` | Ordered SQL migrations; fictional demo records |
 
 ## Prototype entry points
 
 - `/` public site · `/sign-in` · `/setup` onboarding
 - `/today` member app (Asha M.)
-- `/demo` switch to Neema K. (recovery) or the Demo clinic workspace, simulate offline, reset data
+- `/demo` switch to Neema K. (recovery) or the Demo clinic workspace, simulate offline, reset data. With `DEMO_MODE=true` these are real server sessions for the seed accounts; otherwise they are on-device only
 - `/components` component reference
 
 Kiswahili copy is an initial translation and needs review by a fluent speaker.

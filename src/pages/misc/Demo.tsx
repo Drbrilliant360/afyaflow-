@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight, HeartHandshake, Stethoscope, UserRound, type LucideIcon } from 'lucide-react'
-import { useStore, type Account, type State } from '../../store'
+import { loadSession, useStore, type Account, type State } from '../../store'
+import { auth as authApi } from '../../lib/api'
 import { useT } from '../../lib/i18n'
 import { LanguageSwitch, Toast } from '../../shell/shells'
 import { Button, Card, Dialog, Emblem, Meta, Notice, PageTitle, Pill, RowTitle, SectionTitle, Switch, TextLink } from '../../ui'
@@ -28,7 +29,23 @@ export default function Demo() {
     { account: 'neema', role: 'member', to: '/recovery', icon: HeartHandshake, title: t('Neema K. · recovery member', 'Neema K. · mwanachama wa urejeshaji'), body: t('Follows a plan assigned by a physiotherapist. A separate record.', 'Anafuata mpango aliopangiwa na mtaalamu wa fiziotherapia. Rekodi tofauti.') },
     { account: 'neema', role: 'clinician', to: '/clinic', icon: Stethoscope, title: t('Demo clinic · physiotherapist', 'Demo clinic · mtaalamu wa fiziotherapia'), body: t('Separate authorised workspace: review queue, patient record, programme editor.', 'Eneo tofauti la walioidhinishwa: foleni ya mapitio, rekodi ya mgonjwa, kihariri cha programu.') },
   ]
-  const enter = (e: Entry) => { setAccount(e.account, e.role); nav(e.to) }
+  /**
+   * With a server in DEMO_MODE this signs in as the fictional account, so the
+   * record comes from the database and changes are saved there. Otherwise
+   * (no server, or demo sign-in switched off) it opens the on-device demo record
+   * and drops any server session on this device, so demo edits are never
+   * written to a real account.
+   */
+  const enter = async (e: Entry) => {
+    try {
+      await authApi.demo(e.role === 'clinician' ? 'clinician' : e.account)
+      await loadSession()
+    } catch {
+      useStore.getState().clearSession()
+    }
+    setAccount(e.account, e.role)
+    nav(e.to)
+  }
   const reset = () => { resetDemo(); resetAsk(); setConfirm(false); showToast(t('Demo data reset', 'Data ya majaribio imerejeshwa')) }
 
   return (
@@ -51,7 +68,7 @@ export default function Demo() {
               const current = account === e.account && role === e.role
               return (
                 <li key={e.title}>
-                  <button type="button" onClick={() => enter(e)} className="pressable w-full text-left bg-surface border border-outline-variant rounded-panel p-step-4 md:p-step-5 flex items-center gap-step-4 hover:bg-surface-container">
+                  <button type="button" onClick={() => { void enter(e) }} className="pressable w-full text-left bg-surface border border-outline-variant rounded-panel p-step-4 md:p-step-5 flex items-center gap-step-4 hover:bg-surface-container">
                     <e.icon className="w-6 h-6 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
                     <span className="flex-1 min-w-0 flex flex-col gap-step-1">
                       <span className="flex flex-wrap items-center gap-step-2"><RowTitle as="span">{e.title}</RowTitle>{current && <Pill tone="teal">{t('Open now', 'Imefunguliwa sasa')}</Pill>}</span>

@@ -1,10 +1,13 @@
 -- Fictional prototype records only. Asha M. and Neema K. are separate and never merged.
-insert into accounts (id, display_name, lang, role, region) values
-  ('asha',  'Asha M.',  'en', 'member', 'Dar es Salaam'),
-  ('neema', 'Neema K.', 'en', 'member', 'Dar es Salaam')
-on conflict (id) do nothing;
+-- Demo accounts have no contact details, so they cannot be reached by code sign-in:
+-- they are opened only through POST /api/auth/demo when DEMO_MODE=true. Safe to re-run.
+insert into accounts (id, display_name, lang, role, region, is_demo) values
+  ('asha',        'Asha M.',              'en', 'member',    'Dar es Salaam', true),
+  ('neema',       'Neema K.',             'en', 'member',    'Dar es Salaam', true),
+  ('demo-physio', 'Demo physiotherapist', 'en', 'clinician', 'Dar es Salaam', true)
+on conflict (id) do update set is_demo = true;
 
-insert into consents (account_id) values ('asha'), ('neema') on conflict do nothing;
+insert into consents (account_id) values ('asha'), ('neema'), ('demo-physio') on conflict do nothing;
 
 insert into today_sessions (account_id, routine_id, start_time, minutes, place) values
   ('asha', 'morning-mobility', '06:30', 15, 'Home')
@@ -22,13 +25,46 @@ insert into reminders (id, account_id, kind, label, time, days, is_on) values
   ('r3', 'asha', 'planning', 'Plan next week',        '17:00', '{Sun}',         false)
 on conflict do nothing;
 
-insert into recovery_plans (account_id, status, version, updated, next_review, restrictions, exercises, history) values
-  ('neema', 'ready', 2, '2026-12-21', '2026-12-28', 'Stop if pain increases. No added load until review.',
-   '[{"id":"ex1","name":"Seated knee extension","minutes":null,"reps":"2 × 10 each side","instructions":"Sit tall. Straighten one knee slowly, hold two seconds, lower with control.","stop":"Stop if you feel sharp pain or swelling."},
-     {"id":"ex2","name":"Supported heel raise","minutes":null,"reps":"2 × 8","instructions":"Hold a chair. Rise onto your toes, pause, lower slowly.","stop":"Stop if you feel unsteady."},
-     {"id":"ex3","name":"Short walk","minutes":10,"reps":null,"instructions":"Walk at a comfortable pace on level ground.","stop":"Stop and rest if pain increases."}]',
-   '[{"version":1,"date":"2026-12-14","author":"Demo physiotherapist","reason":"Initial plan after assessment"},
-     {"version":2,"date":"2026-12-21","author":"Demo physiotherapist","reason":"Added short walk"}]')
+-- Demo clinic, its one clinician and Neema's sharing consent. Asha has no clinic linked.
+insert into clinics (id, name, response_hours) values ('demo-clinic', 'Demo clinic', 'Mon–Fri, 08:00–16:00 EAT') on conflict do nothing;
+insert into clinic_members (clinic_id, account_id) values ('demo-clinic', 'demo-physio') on conflict do nothing;
+insert into clinic_shares (patient_id, clinic_id, fields, review_date, active) values
+  ('neema', 'demo-clinic', '{"Assigned plan progress","Check-in answers","Review requests"}', '2026-12-28', true)
+on conflict do nothing;
+update consents set clinic_sharing = true where account_id = 'neema' and exists (select 1 from clinic_shares where patient_id = 'neema' and active);
+update review_requests set clinic_id = 'demo-clinic' where patient = 'neema' and clinic_id is null;
+
+insert into onboarding (account_id, onboarded, step) values ('asha', true, 7), ('neema', true, 7), ('demo-physio', true, 7) on conflict do nothing;
+insert into preferences (account_id) values ('asha'), ('neema'), ('demo-physio') on conflict do nothing;
+insert into progress_state (account_id, streak_weeks, week) values
+  ('asha', 3, '{done,rest,done,today,planned,rest,planned}')
+on conflict do nothing;
+insert into offline_items (account_id, item_id) values ('asha', 'morning-mobility') on conflict do nothing;
+
+-- Recovery plan: one row per version, one row per exercise. Version 2 is active.
+insert into recovery_plans (account_id, status) values ('neema', 'ready') on conflict do nothing;
+insert into recovery_plan_versions (patient_id, version, state, restrictions, next_review, reason, author_id, author_name, approved_on, retired_at) values
+  ('neema', 1, 'retired', 'Stop if pain increases. No added load until review.', '2026-12-21', 'Initial plan after assessment', 'demo-physio', 'Demo physiotherapist', '2026-12-14', '2026-12-21T09:00:00+03:00'),
+  ('neema', 2, 'active',  'Stop if pain increases. No added load until review.', '2026-12-28', 'Added short walk',              'demo-physio', 'Demo physiotherapist', '2026-12-21', null)
+on conflict do nothing;
+insert into recovery_plan_exercises (version_id, position, exercise_id, name, minutes, reps, instructions, stop_rule)
+select v.id, x.position, x.exercise_id, x.name, x.minutes, x.reps, x.instructions, x.stop_rule
+from recovery_plan_versions v
+join (values
+  (1, 0, 'ex1', 'Seated knee extension', null::int, '2 × 10 each side', 'Sit tall. Straighten one knee slowly, hold two seconds, lower with control.', 'Stop if you feel sharp pain or swelling.'),
+  (1, 1, 'ex2', 'Supported heel raise',  null,      '2 × 8',            'Hold a chair. Rise onto your toes, pause, lower slowly.',                      'Stop if you feel unsteady.'),
+  (2, 0, 'ex1', 'Seated knee extension', null,      '2 × 10 each side', 'Sit tall. Straighten one knee slowly, hold two seconds, lower with control.', 'Stop if you feel sharp pain or swelling.'),
+  (2, 1, 'ex2', 'Supported heel raise',  null,      '2 × 8',            'Hold a chair. Rise onto your toes, pause, lower slowly.',                      'Stop if you feel unsteady.'),
+  (2, 2, 'ex3', 'Short walk',            10,        null,               'Walk at a comfortable pace on level ground.',                                  'Stop and rest if pain increases.')
+) as x(version, position, exercise_id, name, minutes, reps, instructions, stop_rule) on x.version = v.version
+where v.patient_id = 'neema'
+on conflict do nothing;
+
+insert into clinic_appointments (clinic_id, id, patient_id, date, time, format, availability, confirmation, created_by) values
+  ('demo-clinic', 'a1', 'neema', '2026-12-28', '10:00', 'In person', 'Demo physiotherapist free 10:00–10:30', 'confirmed', 'demo-physio')
+on conflict do nothing;
+insert into clinic_messages (clinic_id, id, patient_id, author_id, body, status, attempts, created_at) values
+  ('demo-clinic', 'm1', 'neema', 'demo-physio', 'Your review is booked for 28 Dec at 10:00. Reply here if the time no longer suits you.', 'failed', 1, '2026-12-23T15:40:00+03:00')
 on conflict do nothing;
 
 insert into activities (id, account_id, title, title_sw, date, slot, time, kind, status, recurrence) values

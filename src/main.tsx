@@ -2,8 +2,8 @@ import { lazy, StrictMode, Suspense, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './index.css'
-import { useStore } from './store'
-import { api } from './lib/api'
+import { loadSession, useStore } from './store'
+import { useQuietHours } from './pages/progress/quietHours'
 import { AppShell, ClinicShell, PublicShell } from './shell/shells'
 const Home = lazy(() => import('./pages/public/Home'))
 const HowItWorks = lazy(() => import('./pages/public/HowItWorks'))
@@ -50,10 +50,18 @@ function Effects() {
     document.documentElement.dataset.reducedMotion = String(reduced)
     document.documentElement.dataset.lowData = String(lowData)
   }, [reduced, lowData])
-  // Pull the saved record from Neon when the API is reachable; otherwise stay on local data.
+  // Load the signed-in account's record when the API is reachable; otherwise stay on local data.
+  useEffect(() => { loadSession().catch(() => {}) }, [])
+  // Quiet hours live in the Reminders screen's own store: keep it and the server copy in step.
   useEffect(() => {
-    const s = useStore.getState()
-    api.get<Record<string, unknown>>(`/bootstrap?account=${s.account}`).then((d) => s.hydrate(d)).catch(() => {})
+    const fromServer = useStore.subscribe((s, prev) => {
+      if (s.quietHours !== prev.quietHours) { const q = useQuietHours.getState(); if (q.from !== s.quietHours.from || q.to !== s.quietHours.to) q.setQuiet(s.quietHours) }
+    })
+    const fromScreen = useQuietHours.subscribe((q) => {
+      const cur = useStore.getState().quietHours
+      if (q.from !== cur.from || q.to !== cur.to) useStore.getState().setQuietHours({ from: q.from, to: q.to })
+    })
+    return () => { fromServer(); fromScreen() }
   }, [])
   return null
 }

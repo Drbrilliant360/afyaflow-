@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "start": "NODE_ENV=production tsx server/index.ts",
     "db:migrate": "tsx server/migrate.ts",
-    "db:seed": "tsx server/migrate.ts --seed"
+    "db:seed": "tsx server/migrate.ts --seed",
+    "test": "tsx --test --test-concurrency=1 server/test/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.2",

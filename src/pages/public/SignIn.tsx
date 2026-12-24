@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FlaskConical, Mail, Smartphone } from 'lucide-react'
-import { useStore } from '../../store'
+import { loadSession, useStore } from '../../store'
+import { auth as authApi, isApiError } from '../../lib/api'
 import { useT } from '../../lib/i18n'
 import { LanguageSwitch, Toast } from '../../shell/shells'
 import { Button, Card, Field, Input, Logo, Meta, Mono, Notice, PageTitle, Segmented, Tabs, TextButton, TextLink } from '../../ui'
@@ -9,10 +10,13 @@ import { Button, Card, Field, Input, Logo, Meta, Mono, Notice, PageTitle, Segmen
 type Mode = 'signin' | 'create'
 type Method = 'phone' | 'email'
 type CodeError = null | 'incorrect' | 'expired'
+/** 'server': codes are issued and checked by the API. 'local': the API cannot be reached, so the on-device demo codes apply. */
+type Backend = 'unknown' | 'server' | 'local'
+// Local demo only. Used when the API is unreachable; a reachable server never accepts these.
 const DEMO_CODE = '246810'
 const EXPIRED_CODE = '000000'
 
-/** W03 · Account access. Prototype only: no message is sent and no number is ever echoed in full. */
+/** W03 · Account access. The number is never echoed in full. */
 export default function SignIn() {
   const t = useT(), nav = useNavigate()
   const auth = useStore((s) => s.auth)
@@ -27,20 +31,49 @@ export default function SignIn() {
   const [contactError, setContactError] = useState(false)
   const [codeError, setCodeError] = useState<CodeError>(null)
   const [resent, setResent] = useState(false)
+  const [backend, setBackend] = useState<Backend>('unknown')
+  const [devCode, setDevCode] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const lang = useStore((s) => s.lang)
+
+  // Find out early whether a server is there, so the right notice shows before the first submit.
+  useEffect(() => {
+    let live = true
+    authApi.config().then(() => { if (live) setBackend('server') }).catch((e: unknown) => { if (live) setBackend(isApiError(e) && !e.unreachable ? 'server' : 'local') })
+    return () => { live = false }
+  }, [])
 
   const digits = phone.replace(/\D/g, '').replace(/^0/, '')
   const validContact = method === 'phone' ? digits.length === 9 : /^\S+@\S+\.\S+$/.test(email.trim())
   const masked = method === 'phone' ? `+255 ••• ••• •${digits.slice(-2)}` : email.trim().replace(/^(.).*(@.*)$/, '$1•••$2')
+  const contact = method === 'phone' ? `+255${digits}` : email.trim()
 
-  const submitContact = (e: FormEvent) => {
+  /** Asks the server for a code. Resolves to which backend is in use, or null when the request was refused. */
+  const requestCode = async (): Promise<Backend | null> => {
+    setBusy(true)
+    try {
+      const r = await authApi.requestCode(method, contact, lang)
+      setDevCode(r.devCode ?? null); setBackend('server')
+      return 'server'
+    } catch (e) {
+      if (!isApiError(e) || e.unreachable) { setDevCode(null); setBackend('local'); return 'local' }
+      setBackend('server')
+      if (e.code === 'invalid_contact' || e.code === 'validation_failed') setContactError(true)
+      else if (e.code === 'rate_limited') showToast(t('Too many codes requested. Wait a few minutes and try again.', 'Umeomba namba mara nyingi. Subiri dakika chache kisha ujaribu tena.'))
+      else if (e.code === 'delivery_not_configured') showToast(t('Sign-in codes cannot be sent yet. Try again later.', 'Namba za uthibitisho haziwezi kutumwa kwa sasa. Jaribu tena baadaye.'))
+      else showToast(t('We could not send the code. Try again.', 'Hatukuweza kutuma namba. Jaribu tena.'))
+      return null
+    } finally { setBusy(false) }
+  }
+
+  const submitContact = async (e: FormEvent) => {
     e.preventDefault()
     if (!validContact) { setContactError(true); return }
-    setContactError(false); setCode(''); setCodeError(null); setResent(false); setStage('code')
+    setContactError(false)
+    if (!(await requestCode())) return
+    setCode(''); setCodeError(null); setResent(false); setStage('code')
   }
-  const verify = (e: FormEvent) => {
-    e.preventDefault()
-    if (code === EXPIRED_CODE) { setCodeError('expired'); return }
-    if (code !== DEMO_CODE) { setCodeError('incorrect'); return }
+  const enterLocal = () => {
     if (mode === 'create') {
       setAuth({ signedIn: true, onboarded: false, onboardingStep: 1, contact: masked })
       nav('/setup/1')
@@ -49,7 +82,34 @@ export default function SignIn() {
       nav(auth.onboarded ? '/today' : `/setup/${auth.onboardingStep}`)
     }
   }
-  const resend = () => { setCode(''); setCodeError(null); setResent(true); showToast(t('A new code is on its way', 'Namba mpya ya uthibitisho inatumwa')) }
+  const verify = async (e: FormEvent) => {
+    e.preventDefault()
+    if (backend === 'local') {
+      // API unreachable: on-device demo codes, nothing is checked by a server.
+      if (code === EXPIRED_CODE) { setCodeError('expired'); return }
+      if (code !== DEMO_CODE) { setCodeError('incorrect'); return }
+      enterLocal()
+      return
+    }
+    setBusy(true)
+    try {
+      const r = await authApi.verifyCode(method, contact, code, lang)
+      // Load this account's record; the session itself already stands if this fails.
+      await loadSession().catch(() => null)
+      setAuth({ signedIn: true, onboarded: r.onboarded, onboardingStep: r.onboardingStep, contact: r.contact })
+      nav(r.user.role === 'clinician' ? '/clinic' : r.onboarded ? '/today' : `/setup/${r.onboardingStep}`)
+    } catch (err) {
+      if (!isApiError(err) || err.unreachable) showToast(t('The server could not be reached. Check your connection and try again.', 'Seva haipatikani. Kagua mtandao wako kisha ujaribu tena.'))
+      else if (err.code === 'code_expired') setCodeError('expired')
+      else if (err.code === 'too_many_attempts') { setCodeError('expired'); showToast(t('Too many incorrect attempts. Send a new code.', 'Umejaribu mara nyingi bila mafanikio. Tuma namba mpya.')) }
+      else if (err.code === 'rate_limited') showToast(t('Too many attempts. Wait a few minutes and try again.', 'Umejaribu mara nyingi. Subiri dakika chache kisha ujaribu tena.'))
+      else setCodeError('incorrect')
+    } finally { setBusy(false) }
+  }
+  const resend = async () => {
+    if (!(await requestCode())) return
+    setCode(''); setCodeError(null); setResent(true); showToast(t('A new code is on its way', 'Namba mpya ya uthibitisho inatumwa'))
+  }
   const change = () => { setStage('contact'); setCode(''); setCodeError(null) }
   const switchMode = (m: Mode) => { setMode(m); change() }
   const switchMethod = (m: Method) => { setMethod(m); setContactError(false) }
@@ -90,7 +150,7 @@ export default function SignIn() {
                   <Input id="email" type="email" inputMode="email" autoComplete="email" invalid={contactError} value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
               )}
-              <Button type="submit" full>{t('Continue', 'Endelea')}</Button>
+              <Button type="submit" full disabled={busy}>{t('Continue', 'Endelea')}</Button>
             </form>
           ) : (
             <form onSubmit={verify} noValidate className="enter flex flex-col gap-step-5">
@@ -106,8 +166,8 @@ export default function SignIn() {
               </Field>
               {resent && !codeError && <Notice icon={method === 'phone' ? Smartphone : Mail} role="status">{t('A new code was sent. The earlier code no longer works.', 'Namba mpya imetumwa. Namba ya awali haifanyi kazi tena.')}</Notice>}
               {codeError === 'expired'
-                ? <Button full onClick={resend}>{t('Send a new code', 'Tuma namba mpya')}</Button>
-                : <Button type="submit" full disabled={code.length !== 6} title={code.length !== 6 ? t('Enter all six digits', 'Weka tarakimu zote sita') : undefined}>{t('Verify', 'Thibitisha')}</Button>}
+                ? <Button full disabled={busy} onClick={resend}>{t('Send a new code', 'Tuma namba mpya')}</Button>
+                : <Button type="submit" full disabled={busy || code.length !== 6} title={code.length !== 6 ? t('Enter all six digits', 'Weka tarakimu zote sita') : undefined}>{t('Verify', 'Thibitisha')}</Button>}
               <div className="flex flex-wrap justify-between gap-x-step-5">
                 {codeError !== 'expired' && <TextButton onClick={resend}>{t('Send a new code', 'Tuma namba mpya')}</TextButton>}
                 <TextButton onClick={change}>{method === 'phone' ? t('Change number', 'Badili namba') : t('Change email', 'Badili barua pepe')}</TextButton>
@@ -116,10 +176,18 @@ export default function SignIn() {
           )}
         </Card>
 
-        <Notice icon={FlaskConical} tone="teal">
-          {t('Prototype: use code 246810. 000000 shows the expired state.', 'Toleo la majaribio: tumia namba 246810. 000000 huonyesha hali ya namba iliyoisha muda.')}{' '}
-          {t('No message is sent.', 'Hakuna ujumbe unaotumwa.')}
-        </Notice>
+        {backend === 'local' && (
+          <Notice icon={FlaskConical} tone="teal">
+            {t('Offline demo: the server cannot be reached, so nothing is checked or saved to an account.', 'Majaribio bila seva: seva haipatikani, kwa hiyo hakuna kinachothibitishwa wala kuhifadhiwa kwenye akaunti.')}{' '}
+            {t('Prototype: use code 246810. 000000 shows the expired state.', 'Toleo la majaribio: tumia namba 246810. 000000 huonyesha hali ya namba iliyoisha muda.')}{' '}
+            {t('No message is sent.', 'Hakuna ujumbe unaotumwa.')}
+          </Notice>
+        )}
+        {backend === 'server' && devCode && stage === 'code' && (
+          <Notice icon={FlaskConical} tone="teal">
+            {t('Development server: your code is', 'Seva ya majaribio: namba yako ni')} <Mono as="span">{devCode}</Mono>. {t('No message is sent.', 'Hakuna ujumbe unaotumwa.')}
+          </Notice>
+        )}
 
         <div className="flex flex-col items-start gap-step-1 border-t border-outline-variant pt-step-4">
           <TextLink to="/">{t('Explore without an account', 'Tazama bila akaunti')}</TextLink>
