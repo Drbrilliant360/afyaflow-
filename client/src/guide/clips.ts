@@ -437,16 +437,19 @@ const wave: Clip = {
 }
 
 // Both arms sweep out and up into a wide V, the heels lift twice, and the arms come down again.
-const cheering = (heels: number): Pose => ({
-  ...rise(heels), ...both('arm', [0, 0, 148]), ...both('fore', [-16, 0, 0]), ...both('sh', [0, 0, 9]), spine: [-2, 0, 0], chest: [-4, 0, 0], head: [-7, 0, 0], breath: 1,
+// `up` runs from 0, arms at the sides, to 1; `heels` is how far the heels are off the floor, in degrees.
+const cheering = (up: number, heels: number): Pose => ({
+  ...rise(heels), ...both('arm', [0, 0, 7 + 141 * up]), ...both('fore', [-8 - 8 * up, 0, 0]), ...both('sh', [0, 0, 9 * up]),
+  spine: [-2 * up, 0, 0], chest: [-4 * up, 0, 0], head: [-7 * up, 0, 0], breath: up,
 })
 const cheer: Clip = {
   id: 'cheer', duration: 4.6, azimuth: 16, poster: 1.9,
   base: { ...REST, ...rise(0), breath: 0 },
   keys: [
-    { t: 0, pose: {} }, { t: 0.2, pose: {} }, { t: 1.55, pose: cheering(11) },
-    { t: 1.9, pose: cheering(2) }, { t: 2.25, pose: cheering(11) }, { t: 2.6, pose: cheering(2) }, { t: 2.95, pose: cheering(9) },
-    { t: 4.3, pose: {} },
+    { t: 0, pose: {} }, ...sample(0.2, 1.55, 16, (u) => cheering(smooth(u), 11 * smooth(u))),
+    ...sample(1.55, 1.9, 4, (u) => cheering(1, 11 - 9 * smooth(u))), ...sample(1.9, 2.25, 4, (u) => cheering(1, 2 + 9 * smooth(u))),
+    ...sample(2.25, 2.6, 4, (u) => cheering(1, 11 - 9 * smooth(u))), ...sample(2.6, 2.95, 4, (u) => cheering(1, 2 + 7 * smooth(u))),
+    ...sample(2.95, 4.3, 16, (u) => cheering(1 - smooth(u), 9 * (1 - smooth(u)))), { t: 4.3, pose: {}, ease: 'linear' },
   ],
 }
 
