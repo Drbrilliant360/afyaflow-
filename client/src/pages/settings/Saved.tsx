@@ -85,9 +85,13 @@ export default function Saved() {
                 <div className="flex-1 min-w-0 flex flex-col gap-step-1">
                   <RowTitle>{pick(lang, r.title)}</RowTitle>
                   <Mono>{r.minutes} {l('min')} · {size(0.4)}</Mono>
-                  <div><Pill>{offlineIds.includes(r.id) ? t('Steps and photo saved · animated guide', 'Hatua na picha zimehifadhiwa · mwongozo wa michoro hai') : t('Animated guide', 'Mwongozo wa michoro hai')}</Pill></div>
                 </div>
                 <IconButton icon={BookmarkCheck} label={t('Remove bookmark', 'Ondoa alamisho')} onClick={() => remove(r.id)} />
+              </div>
+              {/* Full card width, wrapping: beside the photo there is too little room on a 320 px phone. */}
+              <div className="flex flex-wrap gap-step-1">
+                {offlineIds.includes(r.id) && <Pill>{t('Steps and photo saved', 'Hatua na picha zimehifadhiwa')}</Pill>}
+                <Pill>{t('Animated guide', 'Mwongozo wa michoro hai')}</Pill>
               </div>
               <div className="border-t border-outline-variant pt-step-2 flex flex-col gap-step-2">
                 {offline(r.id)}
