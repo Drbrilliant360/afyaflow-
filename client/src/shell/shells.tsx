@@ -4,7 +4,7 @@ import { Activity, ArrowLeft, Bell, Bookmark, CalendarDays, ChartNoAxesCombined,
 import { useStore } from '../store'
 import { L, pick, useT, type Bi } from '../lib/i18n'
 import { DEMO_DATE_LABEL, DEMO_NOW } from '../data/demo'
-import { ButtonLink, cn, Dialog, Emblem, IconButton, Logo, Mono, Segmented } from '../ui'
+import { ButtonLink, cn, Dialog, Emblem, IconButton, Logo, LogoFull, Mono, Segmented } from '../ui'
 
 const PRIMARY: { to: string; label: Bi; icon: LucideIcon }[] = [
   { to: '/today', label: L.today, icon: SunMedium },
@@ -212,7 +212,7 @@ export function PublicShell() {
       <main className="flex-1"><Outlet /></main>
       <footer className="border-t border-outline-variant">
         <div className="max-w-[1200px] mx-auto px-step-4 md:px-step-8 py-step-8 flex flex-col md:flex-row md:items-center justify-between gap-step-4">
-          <div className="flex flex-col gap-step-1"><Logo to="/" /><p className="font-label text-label-meta text-on-surface-variant">{t('Everyday health and lifestyle', 'Afya na mtindo wa maisha wa kila siku')}</p></div>
+          <Link to="/" className="rounded-control self-start"><LogoFull width={168} /></Link>
           <nav aria-label={t('Footer', 'Chini ya ukurasa')} className="flex flex-wrap gap-x-step-6 gap-y-step-1">
             {[['/#privacy', t('Privacy', 'Faragha')], ['/#accessibility', t('Accessibility', 'Ufikivu')], ['/#contact', t('Contact', 'Mawasiliano')], ['/sign-in', t('Sign in', 'Ingia')]].map(([to, label]) => <Link key={to} to={to} className="min-h-[44px] inline-flex items-center font-label text-label-meta text-on-surface-variant hover:text-on-surface underline-offset-4 hover:underline">{label}</Link>)}
           </nav>
@@ -253,7 +253,7 @@ export function ClinicShell() {
     <div className="min-h-dvh flex flex-col rail:flex-row bg-canvas">
       <aside aria-label="Clinic navigation" className="rail:w-[228px] shrink-0 rail:sticky rail:top-0 rail:h-dvh bg-canvas border-b rail:border-b-0 rail:border-r border-outline-variant flex rail:flex-col justify-between p-step-3 rail:p-step-4 gap-step-3">
         <div className="flex rail:flex-col gap-step-3 rail:gap-step-6 min-w-0 flex-1">
-          <div className="flex items-center gap-step-2 px-step-2 py-step-2 shrink-0"><Emblem size={34} /><div className="hidden rail:flex flex-col"><span className="font-headline font-bold text-[18px] leading-tight">AfyaFlow</span><span className="font-label text-label-meta text-on-surface-variant leading-tight">Demo clinic</span></div></div>
+          <div className="flex items-center gap-step-2 px-step-2 py-step-2 shrink-0"><Emblem size={34} /><div className="hidden rail:flex flex-col"><img src="/wordmark.png" alt="AfyaFlow" height={18} width={76} className="select-none" draggable={false} /><span className="font-label text-label-meta text-on-surface-variant leading-tight">Demo clinic</span></div></div>
           <nav aria-label="Clinic sections" className="flex rail:flex-col gap-step-1 overflow-x-auto">
             {items.map((n) => {
               const [path, q] = n.to.split('?')

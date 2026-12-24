@@ -52,7 +52,7 @@ export default function Demo() {
     <div className="min-h-dvh bg-canvas">
       <header className="border-b border-outline-variant">
         <div className="max-w-[760px] mx-auto h-[64px] px-step-4 md:px-step-8 flex items-center justify-between gap-step-3">
-          <span className="flex items-center gap-step-2"><Emblem size={34} /><span className="font-headline font-bold text-[19px] tracking-[-0.02em]">AfyaFlow</span></span>
+          <span className="flex items-center gap-step-2"><Emblem size={34} /><img src="/wordmark.png" alt="AfyaFlow" height={20} width={85} className="select-none" draggable={false} /></span>
           <LanguageSwitch compact />
         </div>
       </header>

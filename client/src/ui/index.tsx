@@ -12,22 +12,24 @@ import { Check, ImageOff, X, type LucideIcon } from 'lucide-react'
 export const cn = (...a: ClassValue[]) => clsx(a)
 
 // ---- Brand -----------------------------------------------------------------
-export function Emblem({ size = 38 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <path d="M9 33L18.5 8.5C19.2 6.8 20.8 6.8 21.5 8.5L31 33" stroke="#10383A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M11.5 24.5C15.5 21 19 26.5 23.5 23.5C25.8 22 27.5 20.5 29 19" stroke="#10383A" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M26.5 14.5C26.5 10.5 30 7.5 34.5 7.5C34.5 12 31.5 15 27.5 15C27 15 26.7 14.8 26.5 14.5Z" fill="#2E7D32" />
-    </svg>
-  )
+/** The official "A" mark, cut from the supplied AfyaFlow logo (client/public/emblem.png). */
+export function Emblem({ size = 38, className }: { size?: number; className?: string }) {
+  return <img src="/emblem.png" alt="" aria-hidden="true" width={size} height={size} decoding="async" className={cn('shrink-0 select-none', className)} draggable={false} />
 }
+/** Official lockup: mark + serif wordmark, both from the supplied logo artwork. */
 export function Logo({ to = '/today', size = 38, className }: { to?: string; size?: number; className?: string }) {
+  const h = Math.round(size * 0.55)
   return (
     <Link to={to} className={cn('flex items-center gap-step-2 rounded-control', className)} aria-label="AfyaFlow">
       <Emblem size={size} />
-      <span className="font-headline font-bold text-[21px] leading-none tracking-[-0.02em] text-on-surface">AfyaFlow</span>
+      <img src="/wordmark.png" alt="" aria-hidden="true" height={h} width={Math.round(h * WORDMARK_RATIO)} decoding="async" className="select-none" draggable={false} />
     </Link>
   )
+}
+const WORDMARK_RATIO = 1135 / 268
+/** Full stacked logo with the "Everyday health and lifestyle" line, for brand moments (footer, sign-in). */
+export function LogoFull({ width = 200, className }: { width?: number; className?: string }) {
+  return <img src="/logo.png" alt="AfyaFlow — Everyday health and lifestyle" width={width} height={Math.round(width * 898 / 1135)} decoding="async" className={cn('select-none', className)} draggable={false} />
 }
 
 // ---- Buttons ---------------------------------------------------------------
