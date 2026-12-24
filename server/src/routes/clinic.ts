@@ -5,13 +5,13 @@
  */
 import { Router } from 'express'
 import type pg from 'pg'
-import { one, q, tx, type Db } from '../db.ts'
-import { conflict, notFound } from '../errors.ts'
-import { user, type SessionUser } from '../auth.ts'
-import { clinicOf, logAccess, requireShare } from '../access.ts'
-import { h, param } from '../http.ts'
-import { APPOINTMENT_SELECT, appointmentDto, MESSAGE_SELECT, messageDto, readPlan, REVIEW_COLUMNS, reviewDto, type ReviewRow } from '../record.ts'
-import { array, bool, date, id, int, nullable, object, oneOf, optional, orNull, parse, partial, str, time, uniqueBy } from '../validate.ts'
+import { one, q, tx, type Db } from '../db/pool.ts'
+import { conflict, notFound } from '../lib/errors.ts'
+import { user, type SessionUser } from '../services/auth.ts'
+import { clinicOf, logAccess, requireShare } from '../services/access.ts'
+import { h, param } from '../lib/http.ts'
+import { APPOINTMENT_SELECT, appointmentDto, MESSAGE_SELECT, messageDto, readPlan, REVIEW_COLUMNS, reviewDto, type ReviewRow } from '../services/record.ts'
+import { array, bool, date, id, int, nullable, object, oneOf, optional, orNull, parse, partial, str, time, uniqueBy } from '../lib/validate.ts'
 
 const patientId = () => str({ min: 1, max: 40, pattern: /^[A-Za-z0-9_-]+$/ })
 

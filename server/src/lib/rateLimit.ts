@@ -2,7 +2,7 @@
  * In-memory sliding-window limiter. One process only: behind several instances
  * each keeps its own counts, so put a shared store or an edge limiter in front.
  */
-import type { RateRule } from './config.ts'
+import type { RateRule } from '../config.ts'
 
 export class RateLimiter {
   private readonly hits = new Map<string, number[]>()

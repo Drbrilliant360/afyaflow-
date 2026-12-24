@@ -1,12 +1,12 @@
 /** A member's own profile, preferences, onboarding, consent, sharing, today, progress and chat. */
 import { Router } from 'express'
-import { one, q, tx, type Db } from '../db.ts'
-import { badRequest } from '../errors.ts'
-import { user } from '../auth.ts'
-import { clinicOf, requireShare } from '../access.ts'
-import { h } from '../http.ts'
-import { memberCare, memberRecord, memberReviews, readOwnSharing, readPlan, readSharing, REVIEW_COLUMNS, reviewDto, APPOINTMENT_SELECT, MESSAGE_SELECT, appointmentDto, messageDto, type ReviewRow } from '../record.ts'
-import { array, bool, date, id, int, itemId, jsonObject, object, oneOf, optional, orNull, parse, partial, str, time, uniqueBy } from '../validate.ts'
+import { one, q, tx, type Db } from '../db/pool.ts'
+import { badRequest } from '../lib/errors.ts'
+import { user } from '../services/auth.ts'
+import { clinicOf, requireShare } from '../services/access.ts'
+import { h } from '../lib/http.ts'
+import { memberCare, memberRecord, memberReviews, readOwnSharing, readPlan, readSharing, REVIEW_COLUMNS, reviewDto, APPOINTMENT_SELECT, MESSAGE_SELECT, appointmentDto, messageDto, type ReviewRow } from '../services/record.ts'
+import { array, bool, date, id, int, itemId, jsonObject, object, oneOf, optional, orNull, parse, partial, str, time, uniqueBy } from '../lib/validate.ts'
 
 const DAY_STATUS = ['done', 'planned', 'rest', 'skipped', 'unrecorded', 'today'] as const
 

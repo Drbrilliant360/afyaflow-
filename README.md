@@ -28,7 +28,7 @@ npm run db:seed      # migrations + demo records
 npm run db:migrate   # migrations only
 ```
 
-Migrations are the ordered SQL files in `db/migrations/`. Each runs once, in a transaction, and is recorded in `schema_migrations`; both commands are safe to re-run. They work on an empty database and on one created by the first prototype's `db/schema.sql` (existing rows are kept; the old jsonb recovery plan is converted to version rows). Add a change as a new numbered file; do not edit one that has been applied.
+Migrations are the ordered SQL files in `server/db/migrations/`. Each runs once, in a transaction, and is recorded in `schema_migrations`; both commands are safe to re-run. They work on an empty database and on one created by the first prototype's `db/schema.sql` (existing rows are kept; the old jsonb recovery plan is converted to version rows). Add a change as a new numbered file; do not edit one that has been applied.
 
 ### Environment
 
@@ -71,7 +71,7 @@ insert into clinic_members (clinic_id, account_id) values ('<clinic id>', '<acco
 
 ### Sending real codes
 
-No SMS or email provider is bundled. `server/notify.ts` defines the interface:
+No SMS or email provider is bundled. `server/src/services/notify.ts` defines the interface:
 
 ```ts
 interface Notifier { readonly delivers: boolean; send(message: CodeMessage): Promise<void> }
@@ -79,7 +79,7 @@ interface Notifier { readonly delivers: boolean; send(message: CodeMessage): Pro
 
 - `NOTIFY_PROVIDER=console` (default) sends nothing. In development it prints the code; in production the API refuses to issue codes (`503 delivery_not_configured`) rather than pretend.
 - `NOTIFY_PROVIDER=webhook` POSTs `{ channel: "sms" | "email", to, text, code, lang }` as JSON to `NOTIFY_WEBHOOK_URL` with `Authorization: Bearer NOTIFY_WEBHOOK_TOKEN`. Point it at a small function in front of your provider (Africa's Talking, Beem, Twilio, SES, ...). Any non-2xx answer is reported to the user as "could not send".
-- To call a provider directly, add a function returning a `Notifier` in `server/notify.ts` and select it in `createNotifier`. `send` must throw if the message was not accepted. Codes and full contacts must not be logged.
+- To call a provider directly, add a function returning a `Notifier` in `server/src/services/notify.ts` and select it in `createNotifier`. `send` must throw if the message was not accepted. Codes and full contacts must not be logged.
 
 ## API
 
@@ -114,7 +114,7 @@ Integration tests (`server/test/`, `node:test` through tsx) start the real app a
 
 ## How the web app uses the API
 
-The app is local-first. State lives in the browser (`src/store`) and each change is mirrored to the API when a server session exists; with no session or no network it keeps working on local data. On load, and after sign-in, it calls `GET /api/bootstrap` and takes the signed-in account's record. Switching to a different account on the same device clears the local record first.
+The app is local-first. State lives in the browser (`client/src/store`) and each change is mirrored to the API when a server session exists; with no session or no network it keeps working on local data. On load, and after sign-in, it calls `GET /api/bootstrap` and takes the signed-in account's record. Switching to a different account on the same device clears the local record first.
 
 ## Not production-ready yet
 
@@ -123,7 +123,7 @@ The app is local-first. State lives in the browser (`src/store`) and each change
 - **The client still starts from fictional local data** (Asha's calendar, reminders, pantry) for a new account, as the prototype did. On first sign-in the calendar and reminders shown on the device are saved to the new account so screen and server agree; a real launch needs an empty starting state instead.
 - **The clinic screens show one patient.** The API handles any number of sharing patients (`GET /clinic/patients`, `?patient=` on bootstrap), but the client store holds a single recovery plan, and the demo clinician works on Neema K.
 - **A member with no clinic** is reported as "not sharing" with the first clinic in the table as the suggested recipient. There is no flow for choosing or connecting a clinic yet.
-- **Screens not yet wired to their endpoints** (they still keep page-local state): data requests and account deletion on Privacy, appointments and messages on clinic Reviews, the local price form on the recipe screen, and archived Ask conversations. The endpoints, typed client calls (`src/lib/api.ts`) and tests exist.
+- **Screens not yet wired to their endpoints** (they still keep page-local state): data requests and account deletion on Privacy, appointments and messages on clinic Reviews, the local price form on the recipe screen, and archived Ask conversations. The endpoints, typed client calls (`client/src/lib/api.ts`) and tests exist.
 - **Rate limits are in memory**, per process. Several instances need a shared store or an edge limiter.
 - **Contacts are stored in clear** in `account_contacts` (they are needed to send codes). Rely on database encryption at rest, or add column encryption.
 - **Clinicians are provisioned by SQL.** There is no admin interface, no second factor for clinic staff, no session list or idle timeout.
@@ -147,19 +147,24 @@ npm start
 
 | Path | What |
 | --- | --- |
-| `docs/screen-spec.md` | Screen-by-screen product spec the UI follows |
-| `tailwind.config.js`, `src/index.css` | Design tokens and motion rules |
-| `src/ui/` | Shared components (buttons, chips, tabs, dialog, day line) |
-| `src/shell/` | Member, focus-flow, public and clinic layouts |
-| `src/store/` | App state, persisted locally and mirrored to the API |
-| `src/lib/api.ts` | API client: credentials, typed errors, typed endpoint calls |
-| `src/data/demo.ts` | Fictional routines, recipes, prices and people |
-| `src/pages/` | One folder per area: public, today, move, eat, ask, recovery, progress, settings, clinic |
-| `server/app.ts`, `server/index.ts` | App wiring; process start and graceful shutdown |
-| `server/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic` |
-| `server/auth.ts`, `access.ts`, `validate.ts`, `rateLimit.ts`, `notify.ts`, `http.ts` | Sessions and codes, clinic authorisation and access log, input validation, rate limiting, code delivery, headers/CSRF/errors |
+| `client/` | Web app: `index.html`, `public/`, Vite, Tailwind and PostCSS config |
+| `client/tailwind.config.js`, `client/src/index.css` | Design tokens and motion rules |
+| `client/src/main.tsx` | Entry point and routes |
+| `client/src/pages/` | One folder per area: public, today, move, eat, ask, recovery, progress, settings, clinic, misc |
+| `client/src/ui/` | Shared components (buttons, chips, tabs, dialog, day line) |
+| `client/src/shell/` | Member, focus-flow, public and clinic layouts |
+| `client/src/store/` | App state, persisted locally and mirrored to the API |
+| `client/src/lib/api.ts` | API client: credentials, typed errors, typed endpoint calls |
+| `client/src/data/demo.ts` | Fictional routines, recipes, prices and people |
+| `server/src/index.ts`, `app.ts`, `config.ts` | Process start and graceful shutdown; app wiring; environment |
+| `server/src/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic` |
+| `server/src/services/` | `auth` (sessions and codes), `access` (clinic authorisation and access log), `notify` (code delivery), `record` (reading records) |
+| `server/src/lib/` | `http` (headers, CSRF, errors), `errors`, `validate`, `rateLimit` |
+| `server/src/db/` | `pool` (connection and query helpers), `migrate` (migration and seed command) |
+| `server/db/migrations/`, `server/db/seed.sql` | Ordered SQL migrations; fictional demo records |
 | `server/test/` | Integration tests |
-| `db/migrations/`, `db/seed.sql` | Ordered SQL migrations; fictional demo records |
+| `docs/screen-spec.md` | Screen-by-screen product spec the UI follows |
+| `dist/` | Built web app, created by `npm run build`; not committed |
 
 ## Prototype entry points
 

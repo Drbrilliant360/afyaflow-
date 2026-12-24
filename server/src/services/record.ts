@@ -1,5 +1,5 @@
 /** Reads one account's stored record in the shape of the client store. */
-import { one, q, type Queryable } from './db.ts'
+import { one, q, type Queryable } from '../db/pool.ts'
 import { maskContact } from './notify.ts'
 
 export interface PlanDto {

@@ -1,12 +1,12 @@
 /** Data rights: a copy of the record, correction and deletion requests, real erasure, and who has opened the record. */
 import { Router } from 'express'
 import type { Config } from '../config.ts'
-import { q, tx, type Db } from '../db.ts'
-import { ApiError, forbidden } from '../errors.ts'
-import { clearSessionCookie, user } from '../auth.ts'
-import { h } from '../http.ts'
-import { memberCare, memberRecord, memberReviews, readPlan, readSharing } from '../record.ts'
-import { literal, object, oneOf, optional, parse, str } from '../validate.ts'
+import { q, tx, type Db } from '../db/pool.ts'
+import { ApiError, forbidden } from '../lib/errors.ts'
+import { clearSessionCookie, user } from '../services/auth.ts'
+import { h } from '../lib/http.ts'
+import { memberCare, memberRecord, memberReviews, readPlan, readSharing } from '../services/record.ts'
+import { literal, object, oneOf, optional, parse, str } from '../lib/validate.ts'
 
 const requestSchema = object({ kind: oneOf(['copy', 'correction', 'deletion']), detail: optional(str({ max: 2000 })) })
 const deleteSchema = object({ confirm: literal('DELETE') })

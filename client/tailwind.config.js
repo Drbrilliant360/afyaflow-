@@ -2,7 +2,7 @@ import forms from '@tailwindcss/forms'
 
 /** Tokens ported 1:1 from the approved Stitch frames (docs/screen-spec.md). */
 export default {
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  content: { relative: true, files: ['./index.html', './src/**/*.{ts,tsx}'] },
   theme: {
     extend: {
       screens: { xs: '390px', rail: '1024px' },

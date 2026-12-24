@@ -1,6 +1,6 @@
 /** Express glue: async handlers, security headers, CSRF check, rate limiting, error shape. */
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
-import type { Config, RateRule } from './config.ts'
+import type { Config, RateRule } from '../config.ts'
 import { ApiError, forbidden, tooMany } from './errors.ts'
 import { RateLimiter } from './rateLimit.ts'
 

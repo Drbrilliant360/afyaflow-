@@ -1,12 +1,12 @@
 /** Passwordless sign-in: one-time code to a phone or email, then a cookie session. */
 import { Router } from 'express'
 import type { Config } from '../config.ts'
-import { one, tx, type Db } from '../db.ts'
-import { ApiError, notFound, tooMany } from '../errors.ts'
-import { clearSessionCookie, codeHash, contactHash, newAccountId, newCode, normaliseContact, readCookie, revokeSession, sameHash, startSession, user, type Role } from '../auth.ts'
-import { clientIp, h, limiter } from '../http.ts'
-import { maskContact, type Notifier } from '../notify.ts'
-import { object, oneOf, optional, parse, str } from '../validate.ts'
+import { one, tx, type Db } from '../db/pool.ts'
+import { ApiError, notFound, tooMany } from '../lib/errors.ts'
+import { clearSessionCookie, codeHash, contactHash, newAccountId, newCode, normaliseContact, readCookie, revokeSession, sameHash, startSession, user, type Role } from '../services/auth.ts'
+import { clientIp, h, limiter } from '../lib/http.ts'
+import { maskContact, type Notifier } from '../services/notify.ts'
+import { object, oneOf, optional, parse, str } from '../lib/validate.ts'
 
 const contactBody = { method: oneOf(['phone', 'email']), contact: str({ min: 3, max: 254 }) }
 const requestSchema = object({ ...contactBody, lang: optional(oneOf(['en', 'sw'])) })

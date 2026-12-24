@@ -1,5 +1,5 @@
 /**
- * Applies db/migrations/*.sql in name order, once each, recorded in schema_migrations.
+ * Applies server/db/migrations/*.sql in name order, once each, recorded in schema_migrations.
  *   npm run db:migrate       schema only
  *   npm run db:seed          schema + fictional demo records
  * Works on an empty database and on one created by the first prototype's schema.sql.
@@ -7,9 +7,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type pg from 'pg'
-import { pool } from './db.ts'
+import { pool } from './pool.ts'
 
-const dir = (name: string) => fileURLToPath(new URL(`../db/${name}`, import.meta.url))
+const dir = (name: string) => fileURLToPath(new URL(`../../db/${name}`, import.meta.url))
 
 /** Returns the names of the migrations applied by this call. */
 export async function migrate(db: pg.Pool, log: (line: string) => void = () => {}): Promise<string[]> {
