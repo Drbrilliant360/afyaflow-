@@ -176,7 +176,7 @@ export function PageBanner({ src, position, sub, children, className }: { src: s
       <span className="khanga absolute inset-x-0 bottom-0 h-[10px] -z-10" aria-hidden />
       <div className="flex flex-col gap-step-1 md:gap-step-2 pb-step-1">
         <h1 className="font-headline text-headline-page-mobile md:text-headline-page text-on-primary text-balance">{children}</h1>
-        {sub && <p className="font-body text-body-reading text-on-primary/90 max-w-[52ch]">{sub}</p>}
+        {sub && <p className="font-body text-body-reading text-on-primary/90 max-w-[46ch]">{sub}</p>}
       </div>
     </header>
   )
