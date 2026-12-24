@@ -19,9 +19,11 @@ export interface GuideProps {
   onTempo?: (tempo: number) => void
   /** Size of the picture, e.g. an aspect ratio. */
   className?: string
-  /** Laid over the picture, e.g. status pills. */
+  /** Shown in a strip under the picture, e.g. status pills. */
   children?: ReactNode
 }
+/** The strip under the picture. The loading placeholder keeps the same room, so nothing jumps when the guide arrives. */
+export const CAPTION = 'min-h-[39px] flex flex-wrap items-center justify-between gap-x-step-3 gap-y-step-1 px-step-3 py-step-2 border-t border-outline-variant'
 
 const Guide3D = lazy(() => import('./Guide3D'))
 
@@ -40,7 +42,13 @@ export function ExerciseGuide({ fallback, onUnavailable, ...p }: GuideProps & { 
   if (failed || !webglAvailable()) return <>{fallback}</>
   return (
     <Catch onError={fail}>
-      <Suspense fallback={<div role="status" className={cn('skeleton rounded-media', p.className)}><span className="sr-only">{t('Loading the animated guide', 'Inapakia mwongozo wa michoro hai')}</span></div>}>
+      <Suspense fallback={(
+        <div role="status" className="overflow-hidden rounded-media border border-outline-variant">
+          <div className={cn('skeleton', p.className)} />
+          {p.children && <div className={CAPTION} />}
+          <span className="sr-only">{t('Loading the animated guide', 'Inapakia mwongozo wa michoro hai')}</span>
+        </div>
+      )}>
         <Guide3D {...p} onFail={fail} />
       </Suspense>
     </Catch>

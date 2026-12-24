@@ -11,8 +11,8 @@ export const DEMO_NOW = { iso: '2026-12-24T06:20:00+03:00', date: '2026-12-24', 
 export const DEMO_DATE_LABEL: Bi = { en: 'Thursday, 24 December 2026', sw: 'Alhamisi, 24 Desemba 2026' }
 export const DEMO_DATE_SHORT: Bi = { en: 'Thu, 24 Dec 2026', sw: 'Alh, 24 Des 2026' }
 
-// Generated stand-ins, kept where no free photo shows the right thing: the ugali meal and the clinic
-// exercise library. Replace before release; <Photo> falls back to a neutral tile if a URL stops resolving.
+// A generated stand-in, kept where no free photo shows the right thing: the ugali meal.
+// Replace before release; <Photo> falls back to a neutral tile if the URL stops resolving.
 const G = 'https://lh3.googleusercontent.com/aida/'
 export const IMG = {
   mobility: PHOTOS.sideReach,
@@ -21,9 +21,6 @@ export const IMG = {
   evening: PHOTOS.legStretch,
   riceBeans: PHOTOS.beansBowl,
   ugali: G + 'ALJJyrCK1zWlBrxL5Y6-GziniMfkyG7KX9oNdz_9cls0w2W8WjSGyBM0xLwzqe6cEc8fP58F_AigYbb07FCwyHo1C0KsE6hGRUZsNytdNoA644dOTRYyP1bQaC6_6DVTXUg-qRH9cnOyqon_TveUy24to4JNxjqZlaW0WBoZr5pALBynmE-rF87SpxKzKGn6JLdElKNblFE-_lBVC2NQjPKkUdKGXmvKToR5DDkzAFnfh6UaWJxuqUSR1YwifqzUvQ',
-  libStanding: G + 'ALJJyrB3q_fbP_zJIxcSYw-YFcA6zSItB9rB0ccfCrn4s6fi6ucHTD06PE7x0wlAD0420yEHKeZva8tXYjH8y9ZXKvmMOMj848m1bdcE8ups31c4ig_15y4QsP2qAu9zWbPynAJPA2KAc_bfTXoqxnEpQ57hLcfYvZRFupf2vRZZxDZvWu-s6K-EVDM1-MeVJK8y91O-NwEVhzQfMH_Kvhhq_VgeBhfaiXfetcG-oH2Exh7IMk8h-xA7p2tLvPFj4k3VyyqCWSE4JA',
-  libGym: G + 'ALJJyrCVvh9u_J9IRFe0W8uG71FA4-Ws7WLfx5CL3W20Jwa1yV16ny4Yt64fTq_FoWjeZ9Ulbdc_L7AvUnp6EDwkc_viliNwmQaaXdXH_f1_QqDCq1JcZCRVNCENGtUn50OStYtoRg8jLVqa6em2cCxaYu-cW9YAQtMbNQiTdFJQE6_Jdjsahy2AtdP2tlJH6vqv81rT4u9zKF0EgmI6xJY0uebnQnvFJbY88U1-GQoM225okioz5irTmg',
-  libDesk: G + 'ALJJyrAvzcb5OtAYD0Rth7zuWmJoqwkTblVFhWmvIyqquT22aYGbU85bjGtLq9Yq5jNbQN2s3SvzIM6Ijf9sQvji1I8ngzkfi0_y49ENYMMJhv0lO_Jh52vRGJI_ahm8QRTARI4LikRLuejmMLjoI-WuhevRaF8VMbPCZerIRtgYkHNz_6-j0ExeIuHcQcVYRzQ2Oepcvs4d4OvAld928qxL6dwAsW7HVtpKtCypNmd6uxF5X3Y142-kGMkVJV2r',
 }
 
 export type Place = 'Home' | 'Gym' | 'Outdoors' | 'Office'

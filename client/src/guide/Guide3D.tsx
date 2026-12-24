@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { pick, useT } from '../lib/i18n'
 import { Button, cn, IconButton } from '../ui'
 import { CLIP_INFO } from './catalog'
-import type { GuideProps } from './ExerciseGuide'
+import { CAPTION, type GuideProps } from './ExerciseGuide'
 import { GuideStage } from './stage'
 
 type View = 'front' | 'side' | 'back' | 'quarter' | 'rear'
@@ -75,7 +75,8 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
   // A click eases the camera round. A key press cuts straight to the new view: `detail` is 0 for a click made from the keyboard.
   const face = (deg: number, e: MouseEvent) => { const s = stage.current; if (!s) return; s.turnTo(deg, e.detail === 0); setView(viewAt(s.heading)) }
   const spin = (deg: number, e: MouseEvent) => { const s = stage.current; if (!s) return; s.turnBy(deg, e.detail === 0); setView(viewAt(s.heading)) }
-  const again = () => { stage.current?.setTime(0); if (playing === undefined) setSelf(true) }
+  // Replay starts the movement from the top; with reduced motion and no movement asked for, it stays on the key pose.
+  const again = () => { const s = stage.current; s?.setTime(reduced && !allowed ? s.poster : 0); if (playing === undefined) setSelf(true) }
   const viewName = {
     front: t('Front', 'Mbele'), side: t('Side', 'Pembeni'), back: t('Back', 'Nyuma'),
     quarter: t('Front three-quarter', 'Robo tatu ya mbele'), rear: t('Back three-quarter', 'Robo tatu ya nyuma'),
@@ -92,15 +93,16 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
 
   return (
     <div className="flex flex-col gap-step-2 min-w-0">
-      <div ref={box} className={cn('relative overflow-hidden rounded-media border border-outline-variant bg-white', className)}>
-        {reduced && !allowed && (
-          <div className="absolute inset-x-0 bottom-step-3 flex justify-center">
-            <Button size="sm" icon={Play} onClick={() => setAllowed(true)}>{t('Play movement', 'Onyesha mwendo')}</Button>
-          </div>
-        )}
-        {children}
+      <div className="overflow-hidden rounded-media border border-outline-variant bg-white">
+        <div ref={box} className={className} />
+        {/* Labels go under the picture: laid over it, they would cover the figure on a small screen. */}
+        {children && <div className={CAPTION}>{children}</div>}
       </div>
       <div role="group" aria-label={t('Guide view and speed', 'Mwonekano na kasi ya mwongozo')} className="flex flex-wrap items-center gap-step-2">
+        {/* With reduced motion the figure waits in its key pose: the movement plays when asked for, and can be sent back. */}
+        {reduced && (allowed
+          ? <Button variant="secondary" size="sm" icon={Square} onClick={() => setAllowed(false)}>{t('Stop movement', 'Simamisha mwendo')}</Button>
+          : <Button size="sm" icon={Play} onClick={() => setAllowed(true)}>{t('Play movement', 'Onyesha mwendo')}</Button>)}
         <Button variant="secondary" size="sm" aria-pressed={view === 'front'} className={pressed(view === 'front')} onClick={(e) => face(0, e)}>{t('Front', 'Mbele')}</Button>
         <Button variant="secondary" size="sm" aria-pressed={view === 'side'} className={pressed(view === 'side')} onClick={(e) => face(90, e)}>{t('Side', 'Pembeni')}</Button>
         {rotate(t('Rotate left', 'Zungusha kushoto'), 30)}
@@ -110,8 +112,6 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
         {playing === undefined && (!reduced || allowed) && (
           <Button variant="secondary" size="sm" icon={self ? Pause : Play} onClick={() => setSelf(!self)}>{self ? t('Pause', 'Sitisha') : t('Play', 'Cheza')}</Button>
         )}
-        {/* With reduced motion the movement was asked for, so it can be sent back to the still pose. */}
-        {reduced && allowed && <Button variant="secondary" size="sm" icon={Square} onClick={() => setAllowed(false)}>{t('Stop movement', 'Simamisha mwendo')}</Button>}
         <p className="sr-only" aria-live="polite">{t('View', 'Mwonekano')}: {viewName}. {slow ? t('Slower speed', 'Kasi ya polepole') : t('Normal speed', 'Kasi ya kawaida')}.</p>
       </div>
     </div>

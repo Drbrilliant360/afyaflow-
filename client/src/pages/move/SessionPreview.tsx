@@ -118,7 +118,10 @@ export default function SessionPreview() {
           {webglAvailable() ? (
             <>
               <ExerciseGuide clip={chapters[shown].clip} className="w-full aspect-[4/3] md:aspect-video" fallback={null}>
-                <span className="absolute top-step-2 left-step-2"><Pill icon={Box}>{t('3D guide', 'Mwongozo wa 3D')} · {pick(lang, chapters[shown].title)}</Pill></span>
+                <span className="flex items-center gap-step-2 min-w-0">
+                  <Pill icon={Box}>{t('3D guide', 'Mwongozo wa 3D')}</Pill>
+                  <span className="min-w-0 truncate font-label text-label-meta text-on-surface">{pick(lang, chapters[shown].title)}</span>
+                </span>
               </ExerciseGuide>
               <Meta>{t('Choose a move below to see it. The guide is an animated illustration: it does not see or assess you, and it does not replace a demonstration from a health professional.', 'Chagua zoezi hapa chini ili kuliona. Mwongozo ni mchoro hai: haukuoni wala kukutathmini, na hauchukui nafasi ya maonyesho ya mtaalamu wa afya.')}</Meta>
             </>

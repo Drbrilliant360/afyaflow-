@@ -228,11 +228,9 @@ export default function Player() {
   const state = buffering ? t('Loading', 'Inapakia') : paused ? t('Paused', 'Imesitishwa') : t('Playing', 'Inaendelea')
   const stepLabel = t(`Step ${step + 1} of ${chapters.length}`, `Hatua ${step + 1} kati ya ${chapters.length}`)
   const volume = Math.round(prefs.musicVolume * 100)
-  const statePill = (
-    <span className="absolute bottom-step-2 left-step-2" role="status">
-      <Pill tone={running ? 'teal' : 'urgent'} icon={buffering ? Loader : paused ? Pause : Play}>{state}{muted ? ` · ${t('Sound off', 'Sauti imezimwa')}` : ''}</Pill>
-    </span>
-  )
+  const stateChip = <Pill tone={running ? 'teal' : 'urgent'} icon={buffering ? Loader : paused ? Pause : Play}>{state}{muted ? ` · ${t('Sound off', 'Sauti imezimwa')}` : ''}</Pill>
+  // Over a photo or the written steps, the state sits in the corner.
+  const statePill = <span className="absolute bottom-step-2 left-step-2" role="status">{stateChip}</span>
   const steps = (
     <div className="relative">
       <div className={cn(MEDIA, 'rounded-media border border-outline-variant bg-surface flex flex-col items-center justify-center gap-step-2 p-step-4 text-center')}>
@@ -289,8 +287,8 @@ export default function Player() {
 
           {wants3d ? (
             <ExerciseGuide clip={current.clip} playing={running} restart={restart} replay={false} onTempo={setTempo} onUnavailable={() => setGuideFailed(true)} className={MEDIA} fallback={steps}>
-              <span className="absolute top-step-2 left-step-2"><Pill icon={Box}>{t('Animated guide', 'Mwongozo wa michoro hai')}</Pill></span>
-              {statePill}
+              <Pill icon={Box}>{t('Animated guide', 'Mwongozo wa michoro hai')}</Pill>
+              <span role="status">{stateChip}</span>
             </ExerciseGuide>
           ) : (
             <div className="relative">

@@ -1,23 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, ArrowDown, ArrowUp, BadgeCheck, CircleAlert, CircleCheck, FilePen, ListChecks, LockKeyhole, Plus, Search, Trash2 } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, BadgeCheck, Box, CircleAlert, CircleCheck, FilePen, ListChecks, LockKeyhole, Plus, Search, Trash2 } from 'lucide-react'
 import { useStore, type PlanExercise } from '../../store'
-import { CLINIC, IMG } from '../../data/demo'
-import { Button, Card, Checkbox, cn, Dialog, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, SectionTitle, Textarea } from '../../ui'
+import { CLINIC } from '../../data/demo'
+import { Button, Card, Checkbox, cn, Dialog, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Textarea } from '../../ui'
 import { fmtDate } from '../recovery/status'
 import { ExerciseGuide } from '../../guide/ExerciseGuide'
-import { clipForExercise } from '../../guide/catalog'
+import { clipForExercise, webglAvailable } from '../../guide/catalog'
 
-// Reviewed library entries are names and demonstrations only. Dose and wording are the clinician's.
+// Reviewed library entries are names only: the movement is shown by the animated guide. Dose and wording are the clinician's.
 const LIBRARY = [
-  { id: 'lib-knee-ext', name: 'Seated knee extension', area: 'Knee', image: IMG.libDesk },
-  { id: 'lib-heel-raise', name: 'Supported heel raise', area: 'Ankle and calf', image: IMG.libStanding },
-  { id: 'lib-walk', name: 'Short walk', area: 'General', image: IMG.libStanding },
-  { id: 'lib-sit-stand', name: 'Sit to stand', area: 'Hip and knee', image: IMG.libDesk },
-  { id: 'lib-shoulder-roll', name: 'Shoulder roll', area: 'Shoulder', image: IMG.libDesk },
-  { id: 'lib-wall-press', name: 'Wall press', area: 'Shoulder and arm', image: IMG.libGym },
-  { id: 'lib-ankle-circle', name: 'Ankle circles', area: 'Ankle and calf', image: IMG.libStanding },
-  { id: 'lib-side-reach', name: 'Standing side reach', area: 'Trunk', image: IMG.libStanding },
+  { id: 'lib-knee-ext', name: 'Seated knee extension', area: 'Knee' },
+  { id: 'lib-heel-raise', name: 'Supported heel raise', area: 'Ankle and calf' },
+  { id: 'lib-walk', name: 'Short walk', area: 'General' },
+  { id: 'lib-sit-stand', name: 'Sit to stand', area: 'Hip and knee' },
+  { id: 'lib-shoulder-roll', name: 'Shoulder roll', area: 'Shoulder' },
+  { id: 'lib-wall-press', name: 'Wall press', area: 'Shoulder and arm' },
+  { id: 'lib-ankle-circle', name: 'Ankle circles', area: 'Ankle and calf' },
+  { id: 'lib-side-reach', name: 'Standing side reach', area: 'Trunk' },
 ]
+/** Stands in for the picture when the animated guide cannot be shown. It says so; it does not pretend to be a picture. */
+const NoGuide = ({ name, why }: { name: string; why: string }) => (
+  <div role="status" className="w-full aspect-[4/3] rounded-media border border-outline-variant bg-surface-container flex flex-col items-center justify-center gap-step-2 p-step-4 text-center">
+    <Box className="w-6 h-6 text-on-surface-variant" strokeWidth={1.75} aria-hidden />
+    <RowTitle as="p">{name}</RowTitle>
+    <Meta>{why}</Meta>
+  </div>
+)
 interface Draft { exercises: PlanExercise[]; restrictions: string; reviewDate: string; reason: string }
 let savedDraft: Draft | null = null
 
@@ -46,6 +54,7 @@ export default function Programme() {
   const [checked, setChecked] = useState<string[] | null>(null)
   const [confirm, setConfirm] = useState(false)
   const [agree, setAgree] = useState(false)
+  const [noGuide, setNoGuide] = useState(false)
 
   // Unfinished edits survive leaving the page: they come back as the draft.
   const unsaved = useRef<Draft | null>(null)
@@ -67,7 +76,8 @@ export default function Programme() {
   const lib = LIBRARY.find((x) => x.id === preview) ?? LIBRARY[0]
   const inPlan = draft.exercises.some((e) => e.name === lib.name)
   const libClip = clipForExercise(lib.name)
-  const still = <Photo src={lib.image} alt={`Photo for ${lib.name}`} className="w-full aspect-video rounded-media" />
+  // Whether the preview is the animated figure, or the plain panel that stands in for it.
+  const shown3d = !!libClip && webglAvailable() && !noGuide
   const add = () => { edit({ exercises: [...draft.exercises, { id: `${lib.id}-${draft.exercises.length + 1}`, name: lib.name, minutes: null, reps: null, instructions: '', stop: '' }] }); setSel(draft.exercises.length) }
   const cur = draft.exercises[sel]
   const passed = checked !== null && checked.length === 0
@@ -103,10 +113,12 @@ export default function Programme() {
             </ul>
             <div className="flex flex-col gap-step-3">
               {libClip
-                ? <ExerciseGuide key={lib.id} clip={libClip} className="w-full aspect-[4/3]" fallback={still} />
-                : still}
-              <div><RowTitle>{lib.name}</RowTitle><Meta>{lib.area} · {libClip ? 'animated guide' : 'photo'}</Meta></div>
-              <Meta>The animation shows the general movement only. The patient follows the instructions you write, and sees a note saying so.</Meta>
+                ? <ExerciseGuide key={lib.id} clip={libClip} className="w-full aspect-[4/3]" onUnavailable={() => setNoGuide(true)} fallback={<NoGuide name={lib.name} why="The animated guide is not available on this device." />} />
+                : <NoGuide name={lib.name} why="There is no animated guide for this exercise." />}
+              <div><RowTitle>{lib.name}</RowTitle><Meta>{lib.area} · {shown3d ? 'animated guide' : 'no animated guide'}</Meta></div>
+              <Meta>{libClip
+                ? 'The animation shows the general movement only. The patient follows the instructions you write, and sees a note saying so.'
+                : 'The patient follows the instructions you write.'}</Meta>
               <Button variant="secondary" size="sm" icon={Plus} onClick={add} disabled={inPlan} className="self-start">Add to sequence</Button>
               {inPlan && <Meta>Already in the sequence.</Meta>}
             </div>
