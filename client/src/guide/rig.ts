@@ -1,8 +1,9 @@
 /** The guide's figure: a joint hierarchy with a clothed character hung on it. About 7.5 heads tall. */
 import { Group, Object3D, type Mesh, type Vector3 } from 'three'
 import { dress } from './character/body'
-import { Shape } from './character/build'
-import { Kit, TONE } from './character/kit'
+import { buildFace } from './character/face'
+import { buildHead } from './character/head'
+import { Kit } from './character/kit'
 
 /**
  * Body measurements in metres. The figure stands on y = 0 and faces +z; its left side is +x.
@@ -65,6 +66,5 @@ export function buildRig(): Rig {
 
   const kit = new Kit()
   const { ribs } = dress(joints, kit, DIM, RIBS)
-  kit.mesh(head, kit.geometry(new Shape().ball(0, 0.105, 0.008, 0.09, 0.115, 0.1, TONE.skin)), kit.skin)
-  return { root, joints, ribs, face: { update: () => {} }, dispose: () => kit.dispose() }
+  return { root, joints, ribs, face: buildFace(buildHead(head, kit), kit), dispose: () => kit.dispose() }
 }

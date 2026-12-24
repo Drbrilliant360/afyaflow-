@@ -28,19 +28,24 @@ const full = (r: Ring) => ({ y: r.y, w: r.w, f: r.f, b: r.b ?? r.f, x: r.x ?? 0,
 type Full = ReturnType<typeof full>
 interface Row { t: number; scale: number; inset: number; lift: number; inside: boolean }
 
-/** A smooth curve through evenly spaced values that never overshoots them. */
-function through(values: number[]) {
-  const n = values.length, slope: number[] = []
+/** A smooth curve through points `[x, y]`, given with x rising, that never overshoots them. Outside the points it holds the end values. */
+export function curve(points: [number, number][]) {
+  const n = points.length, slope: number[] = []
   for (let k = 0; k < n; k++) {
-    const before = k > 0 ? values[k] - values[k - 1] : null, after = k < n - 1 ? values[k + 1] - values[k] : null
+    const before = k > 0 ? (points[k][1] - points[k - 1][1]) / (points[k][0] - points[k - 1][0]) : null
+    const after = k < n - 1 ? (points[k + 1][1] - points[k][1]) / (points[k + 1][0] - points[k][0]) : null
     slope.push(before === null ? after ?? 0 : after === null ? before : before * after <= 0 ? 0 : (2 * before * after) / (before + after))
   }
-  return (t: number) => {
-    if (n < 2) return values[0]
-    const k = Math.min(n - 2, Math.max(0, Math.floor(t))), s = t - k, a = values[k], b = values[k + 1]
-    return (2 * s ** 3 - 3 * s * s + 1) * a + (s ** 3 - 2 * s * s + s) * slope[k] + (-2 * s ** 3 + 3 * s * s) * b + (s ** 3 - s * s) * slope[k + 1]
+  return (x: number) => {
+    if (n < 2 || x <= points[0][0]) return points[0][1]
+    if (x >= points[n - 1][0]) return points[n - 1][1]
+    let k = 0
+    while (k < n - 2 && points[k + 1][0] <= x) k++
+    const h = points[k + 1][0] - points[k][0], s = (x - points[k][0]) / h, a = points[k][1], b = points[k + 1][1]
+    return (2 * s ** 3 - 3 * s * s + 1) * a + (s ** 3 - 2 * s * s + s) * h * slope[k] + (-2 * s ** 3 + 3 * s * s) * b + (s ** 3 - s * s) * h * slope[k + 1]
   }
 }
+const through = (values: number[]) => curve(values.map((v, k) => [k, v]))
 /** The outline of every ring, read anywhere along the stack: `t` counts rings from 0. */
 function stack(rings: Ring[]) {
   const all = rings.map(full), curve = Object.fromEntries(FIELDS.map((k) => [k, through(all.map((r) => r[k]))])) as Record<(typeof FIELDS)[number], (t: number) => number>
@@ -164,6 +169,58 @@ export class Shape {
     }
     g.computeBoundingSphere()
     return g
+  }
+}
+
+/**
+ * Small surfaces that change shape while the figure is on screen: eyelids, brows and lips. Each is a grid
+ * whose points are worked out again when its shape changes; all of them share one mesh.
+ */
+export class Live {
+  readonly geometry = new BufferGeometry()
+  private grids: { first: number; cols: number; nu: number; nv: number; flip: boolean }[] = []
+  private color: number[] = []
+  private index: number[] = []
+  private count = 0
+  private position!: Float32Array
+  private normal!: Float32Array
+
+  /** Adds a grid of `nu` by `nv` faces and returns its number. `paint` gives the colour at each point. */
+  grid(nu: number, nv: number, paint: Color | ((u: number, v: number) => Color), flip = false) {
+    const cols = nu + 1, first = this.count
+    for (let j = 0; j <= nv; j++) for (let i = 0; i < cols; i++) { const tint = paint instanceof Color ? paint : paint(i / nu, j / nv); this.color.push(tint.r, tint.g, tint.b) }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const p = first + j * cols + i, q = p + 1, r = p + cols + 1, s = p + cols
+      if (flip) this.index.push(p, s, q, q, s, r); else this.index.push(p, q, s, q, r, s)
+    }
+    this.count += cols * (nv + 1)
+    return this.grids.push({ first, cols, nu, nv, flip }) - 1
+  }
+  /** Call once, when every grid has been added. */
+  seal() {
+    this.position = new Float32Array(this.count * 3); this.normal = new Float32Array(this.count * 3)
+    this.geometry.setAttribute('position', new BufferAttribute(this.position, 3))
+    this.geometry.setAttribute('normal', new BufferAttribute(this.normal, 3))
+    this.geometry.setAttribute('color', new BufferAttribute(new Float32Array(this.color), 3))
+    this.geometry.setIndex(new BufferAttribute(new Uint16Array(this.index), 1))
+    return this
+  }
+  /** Gives a grid its shape. */
+  fill(id: number, point: Point) {
+    const { first, cols, nu, nv, flip } = this.grids[id], position = this.position, normal = this.normal
+    for (let j = 0; j <= nv; j++) for (let i = 0; i < cols; i++) { point(i / nu, j / nv, a); a.toArray(position, (first + j * cols + i) * 3) }
+    normal.fill(0, first * 3, (first + cols * (nv + 1)) * 3)
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const p = first + j * cols + i, corners = flip ? [p, p + cols, p + 1, p + cols + 1] : [p, p + 1, p + cols, p + cols + 1]
+      // The two triangles of a face, each adding its slant to its corners.
+      for (const [i0, i1, i2] of [[corners[0], corners[1], corners[2]], [corners[1], corners[3], corners[2]]]) {
+        a.fromArray(position, i0 * 3); b.fromArray(position, i1 * 3).sub(a); c.fromArray(position, i2 * 3).sub(a); n.crossVectors(b, c)
+        for (const k of [i0, i1, i2]) { normal[k * 3] += n.x; normal[k * 3 + 1] += n.y; normal[k * 3 + 2] += n.z }
+      }
+    }
+    for (let k = first; k < first + cols * (nv + 1); k++) { n.fromArray(normal, k * 3); if (n.lengthSq() > 0) n.normalize().toArray(normal, k * 3) }
+    this.geometry.attributes.position.needsUpdate = true
+    this.geometry.attributes.normal.needsUpdate = true
   }
 }
 

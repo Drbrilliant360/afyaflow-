@@ -4,8 +4,8 @@ import { hex, type Shape } from './build'
 
 /** What each part should read as on screen, under the studio's lights. */
 export const TONE = {
-  skin: hex(0x8e5a40), palm: hex(0xb07a5c), lip: hex(0x7a4034), hair: hex(0x1a1412),
-  tee: hex(0x15181d), jeans: hex(0x254e8f), shoe: hex(0xf5f2ee), sole: hex(0xfbfaf8), red: hex(0xc93a36), green: hex(0x2f9a5b), gold: hex(0xc9a24b),
+  skin: hex(0xae6c4d), palm: hex(0xc98f6f), lip: hex(0x7a4034), hair: hex(0x1a1412),
+  tee: hex(0x1b1e24), jeans: hex(0x27529a), shoe: hex(0xf0ede9), sole: hex(0xf4f2ee), red: hex(0xc93a36), green: hex(0x2f9a5b), gold: hex(0xc9a24b),
   white: hex(0xf3eee8), iris: hex(0x4a2c1b), pupil: hex(0x0d0908),
 }
 

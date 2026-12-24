@@ -89,7 +89,7 @@ export function dress(j: Joints, kit: Kit, d: Size, ribSize: readonly [number, n
     .hoop(0.064, 0.056, 0.007, shade(tee, 1.25), { at: placed(0, 0.236, 0.007, [10, 0, 0]) })), kit.cloth)
   kit.mesh(j.chest, kit.geometry(new Shape().ball(0, 0.226, 0.006, 0.058, 0.02, 0.052, skin)), kit.skin)
   kit.mesh(j.neck, kit.geometry(new Shape().loft([
-    { y: -0.05, w: 0.052, f: 0.052, b: 0.05 }, { y: 0.02, w: 0.047, f: 0.047, b: 0.048 }, { y: 0.095, w: 0.046, f: 0.045, b: 0.05 },
+    { y: -0.05, w: 0.052, f: 0.052, b: 0.05 }, { y: 0.02, w: 0.045, f: 0.046, b: 0.048 }, { y: 0.095, w: 0.043, f: 0.044, b: 0.05 },
   ], { paint: skin, end: { cap: 0.01 } })), kit.skin)
 
   // ---- arms ----
