@@ -73,7 +73,7 @@ export default function Player() {
         <button type="button" onClick={stop} className="pressable inline-flex items-center gap-step-2 min-h-[44px] pr-step-2 font-label text-label-meta md:text-label-control rounded-control">
           <X className="w-5 h-5" strokeWidth={1.75} aria-hidden /><span>{t('Exit', 'Ondoka')}</span>
         </button>
-        <h1 className="min-w-0 truncate font-title text-title-row-mobile md:text-title-row">{title}</h1>
+        <h1 className="min-w-0 line-clamp-2 leading-tight text-center font-title text-title-row-mobile md:text-title-row">{title}</h1>
         <Mono as="span" className="shrink-0 !text-on-surface"><span className="sr-only">{t('Remaining', 'Zimebaki')} </span>{mmss(total - elapsed)}</Mono>
       </header>
       {!online && (

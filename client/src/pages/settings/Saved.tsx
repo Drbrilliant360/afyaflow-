@@ -3,7 +3,8 @@ import { Bookmark, BookmarkCheck, BookOpen, ChevronRight, ClipboardList, LockKey
 import { useStore } from '../../store'
 import { pick, useL, useT, type Bi } from '../../lib/i18n'
 import { RECIPES, ROUTINES } from '../../data/demo'
-import { Button, ButtonLink, Card, EmptyState, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, Switch, Tabs } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, EmptyState, IconButton, Input, Meta, Mono, Notice, PageBanner, Photo, Pill, RowTitle, Switch, Tabs } from '../../ui'
 
 type Tab = 'routines' | 'meals' | 'guides'
 const GUIDES: { id: string; title: Bi; body: Bi; mb: number }[] = [
@@ -41,8 +42,8 @@ export default function Saved() {
   )
 
   return (
-    <div className="flex flex-col gap-step-5 max-w-[920px]">
-      <PageTitle sub={t('Routines, meals and guides you want to find again.', 'Mazoezi, milo na miongozo unayotaka kuipata tena.')}>{l('saved')}</PageTitle>
+    <div className="page-read flex flex-col gap-step-5">
+      <PageBanner src={PHOTOS.legStretch} position="object-[50%_62%]" sub={t('Routines, meals and guides you want to find again.', 'Mazoezi, milo na miongozo unayotaka kuipata tena.')}>{l('saved')}</PageBanner>
       <div className="relative">
         <Search className="absolute left-step-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant pointer-events-none" strokeWidth={1.75} aria-hidden />
         <Input type="search" aria-label={t('Search saved items', 'Tafuta vilivyohifadhiwa')} placeholder={t('Search saved items', 'Tafuta vilivyohifadhiwa')} value={query} onChange={(e) => setQuery(e.target.value)} className="!pl-step-12" />

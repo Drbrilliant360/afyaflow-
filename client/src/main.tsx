@@ -1,9 +1,11 @@
 import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import './index.css'
 import { loadSession, useStore } from './store'
+import { pick } from './lib/i18n'
 import { track } from './lib/pending'
+import { pageTitle } from './lib/titles'
 import { ErrorBoundary, PageSkeleton, TopProgress } from './ui/feedback'
 import { motionReduced } from './ui/motion'
 import { useQuietHours } from './pages/progress/quietHours'
@@ -40,6 +42,7 @@ const Programme = page(() => import('./pages/clinic/Programme'))
 const Reviews = page(() => import('./pages/clinic/Reviews'))
 const Demo = page(() => import('./pages/misc/Demo'))
 const Components = page(() => import('./pages/misc/Components'))
+const NotFound = page(() => import('./pages/misc/NotFound'))
 
 function Effects() {
   const { pathname, hash } = useLocation()
@@ -56,6 +59,8 @@ function Effects() {
     else window.scrollTo({ top: 0, behavior })
   }, [pathname, hash])
   useEffect(() => { document.documentElement.lang = lang }, [lang])
+  const title = pick(lang, pageTitle(pathname))
+  useEffect(() => { document.title = `${title} · AfyaFlow` }, [title])
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = String(reduced)
     document.documentElement.dataset.lowData = String(lowData)
@@ -73,7 +78,8 @@ function Effects() {
     })
     return () => { fromServer(); fromScreen() }
   }, [])
-  return null
+  // Tells screen readers that the page changed.
+  return <p className="sr-only" aria-live="polite">{title}</p>
 }
 
 createRoot(document.getElementById('root')!).render(
@@ -129,7 +135,7 @@ createRoot(document.getElementById('root')!).render(
 
         <Route path="/demo" element={<Demo />} />
         <Route path="/components" element={<Components />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route element={<PublicShell />}><Route path="*" element={<NotFound />} /></Route>
       </Routes>
       </Suspense>
       </ErrorBoundary>

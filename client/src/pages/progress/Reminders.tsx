@@ -3,7 +3,7 @@ import { Activity, AlarmClock, AlarmClockOff, BellOff, BellRing, Building2, Cale
 import { useStore, type Reminder } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { DEMO_NOW } from '../../data/demo'
-import { Button, ButtonLink, Card, Chip, Dialog, Emblem, EmptyState, Field, FieldError, Meta, Mono, Notice, PageTitle, Pill, RowTitle, Select, Switch, Tabs, Time24 } from '../../ui'
+import { Button, ButtonLink, Card, Chip, ConfirmDialog, Dialog, Emblem, EmptyState, Field, FieldError, Meta, Mono, Notice, PageTitle, Pill, RowTitle, Select, Switch, Tabs, Time24 } from '../../ui'
 import { isQuiet, useQuietHours } from './quietHours'
 
 type Tab = 'upcoming' | 'history'
@@ -28,6 +28,7 @@ export default function Reminders() {
   const quiet = useQuietHours()
   const [tab, setTab] = useState<Tab>('upcoming')
   const [editing, setEditing] = useState<Reminder | 'new' | null>(null)
+  const [removing, setRemoving] = useState<Reminder | null>(null)
 
   const kindLabel: Record<Reminder['kind'], string> = { workout: t('Workout', 'Mazoezi'), meal: t('Meal', 'Mlo'), clinic: t('Clinic review', 'Mapitio ya kliniki'), planning: t('Weekly planning', 'Mpango wa wiki') }
   const day = (d: string) => (lang === 'sw' ? DAYS_SW[d] ?? d : d)
@@ -88,7 +89,7 @@ export default function Reminders() {
                     <Button variant="secondary" size="sm" icon={Pencil} onClick={() => setEditing(r)}>{t('Reschedule', 'Panga upya')}</Button>
                     {r.on
                       ? <Button variant="ghost" size="sm" icon={BellOff} onClick={() => updateReminder(r.id, { on: false, snoozedUntil: undefined })}>{t('Turn off', 'Zima')}</Button>
-                      : <Button variant="ghost" size="sm" icon={Trash2} onClick={() => { removeReminder(r.id); showToast(t('Reminder removed', 'Kikumbusho kimeondolewa')) }}>{t('Remove', 'Ondoa')}</Button>}
+                      : <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setRemoving(r)}>{t('Remove', 'Ondoa')}</Button>}
                   </div>
                 </Card>
               )
@@ -147,6 +148,10 @@ export default function Reminders() {
         </Card>
       </aside>
 
+      <ConfirmDialog open={!!removing} onClose={() => setRemoving(null)} title={t('Remove this reminder?', 'Ondoa kikumbusho hiki?')} confirm={t('Remove reminder', 'Ondoa kikumbusho')} cancel={t('Keep it', 'Kiache')}
+        onConfirm={() => { if (removing) { removeReminder(removing.id); showToast(t('Reminder removed', 'Kikumbusho kimeondolewa')) } }}>
+        {removing ? `${removing.label} · ${removing.time}` : ''}
+      </ConfirmDialog>
       <ReminderDialog key={editing === null ? 'closed' : editing === 'new' ? 'new' : editing.id} editing={editing} onClose={() => setEditing(null)} kindLabel={kindLabel} day={day} />
     </div>
   )

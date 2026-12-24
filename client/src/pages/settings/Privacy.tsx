@@ -104,7 +104,7 @@ export default function Privacy() {
   const permissionLabel = { default: t('Not decided yet', 'Bado haijaamuliwa'), granted: t('Allowed', 'Imeruhusiwa'), denied: t('Not allowed', 'Haijaruhusiwa') }[permission]
 
   return (
-    <div className="flex flex-col gap-step-5 max-w-[760px]">
+    <div className="flex flex-col gap-step-5 max-w-form">
       <TextLink to="/settings" icon={ArrowLeft} className="self-start">{l('settings')}</TextLink>
       <PageTitle sub={t('See who receives your information, and change it at any time.', 'Angalia nani anapokea taarifa zako, na ubadili wakati wowote.')}>{t('Privacy and sharing', 'Faragha na kushiriki')}</PageTitle>
 

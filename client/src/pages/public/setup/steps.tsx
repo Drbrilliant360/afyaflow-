@@ -210,9 +210,9 @@ export function WeekPreview({ days, start }: { days: number[]; start: string }) 
         const on = days.includes(i)
         return (
           <li key={d.full.en} className={cn('flex flex-col items-center gap-step-1 py-step-2 rounded-control', on && 'bg-primary-container')}>
-            <span aria-hidden className={cn('font-label text-[13px]', on ? 'text-on-primary-container font-semibold' : 'text-on-surface-variant')}>{pick(lang, d.short)}</span>
+            <span aria-hidden className={cn('font-label text-label-small', on ? 'text-on-primary-container font-semibold' : 'text-on-surface-variant')}>{pick(lang, d.short)}</span>
             <Marker state={on ? 'scheduled' : 'rest'} />
-            <span aria-hidden className="font-mono text-[11px] tnum text-on-surface-variant h-4">{on ? start : ''}</span>
+            <span aria-hidden className="font-mono text-label-small tnum text-on-surface-variant h-4">{on ? start : ''}</span>
             <span className="sr-only">{pick(lang, d.full)}: {on ? `${t('session at', 'mazoezi saa')} ${start}` : t('rest', 'kupumzika')}</span>
           </li>
         )
@@ -283,7 +283,7 @@ export function StepFood({ a, set }: StepProps) {
         <Q title={t('How many people do you cook for?', 'Unapikia watu wangapi?')}>
           <div className="flex items-center gap-step-3">
             <IconButton icon={Minus} label={t('Fewer people', 'Punguza watu')} disabled={a.household <= 1} onClick={() => set({ household: a.household - 1 })} />
-            <Mono as="span" className="!text-on-surface w-8 text-center text-[18px]"><span aria-live="polite">{a.household}</span></Mono>
+            <Mono as="span" className="!text-on-surface w-8 text-center"><span aria-live="polite">{a.household}</span></Mono>
             <IconButton icon={Plus} label={t('More people', 'Ongeza watu')} disabled={a.household >= 12} onClick={() => set({ household: a.household + 1 })} />
           </div>
         </Q>

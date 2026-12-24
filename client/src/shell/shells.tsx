@@ -48,12 +48,12 @@ function OfflineBar() {
     </div>
   )
 }
-const TOAST = { success: { icon: CircleCheck, cls: 'bg-ink text-on-ink', mark: 'text-[#86D993]' }, info: { icon: Info, cls: 'bg-ink text-on-ink', mark: 'text-on-ink' }, error: { icon: CircleAlert, cls: 'bg-danger text-white', mark: 'text-white' } }
+const TOAST = { success: { icon: CircleCheck, cls: 'bg-ink text-on-ink', mark: 'text-success-on-ink' }, info: { icon: Info, cls: 'bg-ink text-on-ink', mark: 'text-on-ink' }, error: { icon: CircleAlert, cls: 'bg-danger text-white', mark: 'text-white' } }
 /** Result of an action. Successes leave on their own; errors stay longer and can be closed. */
 export function Toast() {
   const t = useT()
   const toast = useStore((s) => s.toast), hide = useStore((s) => s.hideToast)
-  useEffect(() => { if (!toast) return; const id = setTimeout(hide, toast.tone === 'error' ? 10_000 : 3200); return () => clearTimeout(id) }, [toast, hide])
+  useEffect(() => { if (!toast) return; const id = setTimeout(hide, toast.tone === 'error' ? 10_000 : toast.undo ? 7000 : 3200); return () => clearTimeout(id) }, [toast, hide])
   // Keep the last message mounted while it leaves.
   const [shown, setShown] = useState(toast)
   if (toast && toast !== shown) setShown(toast)
@@ -71,6 +71,7 @@ export function Toast() {
     <div key={shown.id} data-open={!!toast} onTransitionEnd={() => { if (!toast) setShown(null) }} className={cn('toast pointer-events-auto rounded-control pl-step-4 pr-step-4 py-step-3 font-label text-label-meta shadow-panel flex items-start gap-step-2 max-w-[560px]', k.cls)}>
       <k.icon className={cn('w-5 h-5 shrink-0', k.mark)} strokeWidth={2} aria-hidden />
       <span>{shown.text}</span>
+      {shown.undo && <button type="button" onClick={() => { if (!toast) return; shown.undo!(); hide() }} className="-my-step-3 -mr-step-4 min-h-[44px] px-step-4 shrink-0 font-label text-label-control underline underline-offset-4 rounded-control">{t('Undo', 'Tendua')}</button>}
       {shown.tone === 'error' && <button type="button" onClick={hide} aria-label={t('Close message', 'Funga ujumbe')} className="-my-step-3 -mr-step-3 w-[44px] h-[44px] shrink-0 inline-flex items-center justify-center rounded-control"><X className="w-4 h-4" aria-hidden /></button>}
     </div>
   )
@@ -95,8 +96,8 @@ export function AppShell() {
     <div className="min-h-dvh flex bg-canvas">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-step-4 focus:left-step-4 focus:z-50 focus:bg-primary focus:text-on-primary focus:px-step-4 focus:py-step-2 focus:rounded-control font-label text-label-control">{t('Skip to content', 'Ruka hadi maudhui')}</a>
 
-      <aside aria-label={t('Primary navigation', 'Urambazaji mkuu')} className="hidden rail:flex w-[228px] shrink-0 sticky top-0 h-dvh bg-canvas border-r border-outline-variant flex-col justify-between p-step-4">
-        <div className="flex flex-col gap-step-6">
+      <aside aria-label={t('Primary navigation', 'Urambazaji mkuu')} className="hidden rail:flex w-[228px] shrink-0 sticky top-0 h-dvh overflow-y-auto bg-canvas border-r border-outline-variant flex-col justify-between gap-step-4 p-step-4">
+        <div className="flex flex-col gap-step-6 [@media(max-height:700px)]:gap-step-3">
           <Logo className="px-step-2 py-step-2" />
           <nav aria-label={t('Main sections', 'Sehemu kuu')} className="flex flex-col gap-step-1">
             {PRIMARY.map((n) => (
@@ -134,9 +135,9 @@ export function AppShell() {
           </div>
           <div className="flex items-center gap-step-3">
             <LanguageSwitch />
-            <Link to="/reminders" className="pressable inline-flex items-center gap-step-2 min-h-[44px] px-step-3 rounded-control bg-surface text-on-surface border border-outline-variant hover:bg-surface-container font-label text-label-meta">
+            <NavLink to="/reminders" className={({ isActive }) => cn('pressable inline-flex items-center gap-step-2 min-h-[44px] px-step-3 rounded-control border font-label text-label-meta', isActive ? 'bg-primary-container text-on-primary-container border-primary' : 'bg-surface text-on-surface border-outline-variant hover:bg-surface-container')}>
               <Bell className="w-5 h-5" strokeWidth={1.75} aria-hidden /><span>{pick(lang, L.reminders)}</span>
-            </Link>
+            </NavLink>
             <Link to="/settings" aria-label={`${person.name} · ${pick(lang, L.settings)}`} className="pressable w-[44px] h-[44px] rounded-full bg-primary text-on-primary font-label text-label-meta flex items-center justify-center hover:bg-primary-hover">{person.initials}</Link>
           </div>
         </header>
@@ -146,7 +147,7 @@ export function AppShell() {
           <div className="flex items-center gap-step-2">
             <LanguageSwitch compact />
             <Link to="/reminders" aria-label={pick(lang, L.reminders)} className="pressable w-[44px] h-[44px] rounded-control border border-outline-variant bg-surface flex items-center justify-center"><Bell className="w-5 h-5" strokeWidth={1.75} aria-hidden /></Link>
-            <button type="button" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label={t('Profile and more destinations', 'Wasifu na sehemu nyingine')} className="pressable w-[44px] h-[44px] rounded-full bg-primary text-on-primary font-label text-label-meta flex items-center justify-center">{person.initials}</button>
+            <button type="button" onClick={() => setMenu(true)} aria-haspopup="dialog" className="pressable min-h-[44px] px-step-3 rounded-control border border-outline-variant bg-surface font-label text-label-meta flex items-center gap-step-1"><Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />{t('Menu', 'Menyu')}</button>
           </div>
         </header>
         <OfflineBar />
@@ -171,9 +172,9 @@ export function AppShell() {
         <p className="font-label text-label-meta text-on-surface-variant -mt-step-2">{person.place}</p>
         <nav aria-label={t('Secondary destinations', 'Sehemu nyingine')} className="grid grid-cols-2 gap-step-2">
           {mobileMenu.map((n) => (
-            <Link key={n.to} to={n.to} className="pressable flex items-center gap-step-2 min-h-[48px] px-step-3 rounded-control border border-outline-variant text-on-surface font-label text-label-meta">
-              <n.icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden /><span>{pick(lang, n.label)}</span>
-            </Link>
+            <NavLink key={n.to} to={n.to} className={({ isActive }) => cn('pressable flex items-center gap-step-2 min-h-[52px] px-step-3 rounded-control border font-label', isActive ? 'border-primary bg-primary-container text-on-primary-container text-label-control' : 'border-outline-variant text-on-surface text-label-meta')}>
+              <n.icon className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden /><span>{pick(lang, n.label)}</span>
+            </NavLink>
           ))}
         </nav>
       </Dialog>
@@ -191,7 +192,7 @@ export function FocusShell({ backTo, backLabel, center, right, max = 720, childr
         <button type="button" onClick={() => (onBack ? onBack() : backTo ? nav(backTo) : nav(-1))} className="pressable inline-flex items-center gap-step-2 min-h-[44px] pr-step-2 text-on-surface font-label text-label-meta md:text-label-control rounded-control">
           <ArrowLeft className="w-5 h-5" strokeWidth={1.75} aria-hidden /><span>{backLabel}</span>
         </button>
-        {center && <div className="min-w-0 truncate">{center}</div>}
+        {center && <div className="min-w-0 text-center line-clamp-2">{center}</div>}
         <div className="flex items-center gap-step-2 min-w-[44px] justify-end">{right}</div>
       </header>
       <OfflineBar />
@@ -252,6 +253,9 @@ export function PublicShell() {
 export function ClinicShell() {
   const role = useStore((s) => s.role), setAccount = useStore((s) => s.setAccount)
   const nav = useNavigate()
+  const [menu, setMenu] = useState(false)
+  const at = useLocation()
+  useEffect(() => setMenu(false), [at])
   const items: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
     { to: '/clinic', label: 'Overview', icon: LayoutDashboard, end: true },
     { to: '/clinic/patients/neema', label: 'Patients', icon: Users },
@@ -274,20 +278,28 @@ export function ClinicShell() {
     )
   }
   const signOut = () => { setAccount('asha', 'member'); nav('/demo') }
+  const links = items.map((n) => {
+    const [path, q] = n.to.split('?')
+    return <ClinicLink key={n.to} to={n.to} path={path} q={q} end={n.end} icon={n.icon}>{n.label}</ClinicLink>
+  })
+  const leave = <button type="button" onClick={signOut} className="pressable w-full flex items-center gap-step-2 min-h-[44px] px-step-3 rounded-control text-on-surface-variant hover:bg-surface-container font-label text-label-meta"><LogOut className="w-5 h-5" strokeWidth={1.75} aria-hidden /><span>Sign out</span></button>
   return (
     <div className="min-h-dvh flex flex-col rail:flex-row bg-canvas">
-      <aside aria-label="Clinic navigation" className="rail:w-[228px] shrink-0 rail:sticky rail:top-0 rail:h-dvh bg-canvas border-b rail:border-b-0 rail:border-r border-outline-variant flex rail:flex-col justify-between p-step-3 rail:p-step-4 gap-step-3">
-        <div className="flex rail:flex-col gap-step-3 rail:gap-step-6 min-w-0 flex-1">
-          <div className="flex items-center gap-step-2 px-step-2 py-step-2 shrink-0"><Emblem size={34} /><div className="hidden rail:flex flex-col"><img src="/wordmark.png" alt="AfyaFlow" height={18} width={76} className="select-none" draggable={false} /><span className="font-label text-label-meta text-on-surface-variant leading-tight">Demo clinic</span></div></div>
-          <nav aria-label="Clinic sections" className="flex rail:flex-col gap-step-1 overflow-x-auto">
-            {items.map((n) => {
-              const [path, q] = n.to.split('?')
-              return <ClinicLink key={n.to} to={n.to} path={path} q={q} end={n.end} icon={n.icon}>{n.label}</ClinicLink>
-            })}
-          </nav>
+      <header className="rail:hidden sticky top-0 z-30 h-[56px] bg-canvas border-b border-outline-variant px-step-4 flex items-center justify-between gap-step-3">
+        <Link to="/clinic" className="flex items-center gap-step-2 min-w-0 min-h-[44px] rounded-control"><Emblem size={34} /><span className="font-label text-label-control text-on-surface truncate">Demo clinic</span></Link>
+        <button type="button" onClick={() => setMenu(true)} aria-haspopup="dialog" className="pressable min-h-[44px] px-step-3 rounded-control border border-outline-variant bg-surface font-label text-label-meta flex items-center gap-step-1"><Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />Menu</button>
+      </header>
+      <aside aria-label="Clinic navigation" className="hidden rail:flex w-[228px] shrink-0 sticky top-0 h-dvh overflow-y-auto bg-canvas border-r border-outline-variant flex-col justify-between p-step-4 gap-step-4">
+        <div className="flex flex-col gap-step-6">
+          <Link to="/clinic" className="flex items-center gap-step-2 px-step-2 py-step-2 rounded-control"><Emblem size={34} /><span className="flex flex-col"><span className="font-headline font-bold text-[18px] leading-tight">AfyaFlow</span><span className="font-label text-label-meta text-on-surface-variant leading-tight">Demo clinic</span></span></Link>
+          <nav aria-label="Clinic sections" className="flex flex-col gap-step-1">{links}</nav>
         </div>
-        <button type="button" onClick={signOut} className="pressable flex items-center gap-step-2 min-h-[44px] px-step-3 rounded-control text-on-surface-variant hover:bg-surface-container font-label text-label-meta shrink-0"><LogOut className="w-5 h-5" strokeWidth={1.75} aria-hidden /><span className="hidden rail:inline">Sign out</span></button>
+        {leave}
       </aside>
+      <Dialog open={menu} onClose={() => setMenu(false)} title="Demo clinic">
+        <nav aria-label="Clinic sections" className="flex flex-col gap-step-1">{links}</nav>
+        <div className="border-t border-outline-variant pt-step-3">{leave}</div>
+      </Dialog>
       <main id="main-content" className="flex-1 min-w-0 w-full max-w-[1360px] p-step-4 rail:p-step-8"><Outlet /></main>
       <Toast />
     </div>

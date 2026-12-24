@@ -63,7 +63,7 @@ export default function ShoppingList() {
                     <li key={i.id} className="py-step-3 flex flex-col gap-step-3">
                       <div className="flex items-start gap-step-3">
                         <label className="flex-1 min-w-0 flex items-start gap-step-3 min-h-[44px] cursor-pointer">
-                          <input type="checkbox" checked={i.bought} disabled={i.haveIt} onChange={(e) => update(i.id, { bought: e.target.checked })} className="mt-[2px] w-6 h-6 rounded-[6px] border-outline text-primary focus:ring-primary disabled:opacity-45" />
+                          <input type="checkbox" checked={i.bought} disabled={i.haveIt} onChange={(e) => update(i.id, { bought: e.target.checked })} className="mt-[2px] w-6 h-6 rounded-tick border-outline text-primary focus:ring-primary disabled:opacity-45" />
                           <span className="min-w-0 flex flex-col">
                             <span className={cn('font-title text-title-row-mobile md:text-title-row', (i.bought || i.haveIt) && 'line-through text-on-surface-variant')}>{name}</span>
                             <span className="font-label text-label-meta text-on-surface-variant">{i.qty}{i.bought ? ` · ${t('Bought', 'Imenunuliwa')}` : ''}{i.haveIt ? ` · ${t('Not counted', 'Haihesabiwi')}` : ''}</span>
@@ -81,7 +81,7 @@ export default function ShoppingList() {
                           </Field>
                         </div>
                         <Chip icon={House} selected={i.haveIt} onClick={() => update(i.id, { haveIt: !i.haveIt, bought: false })}>{t('Already have this', 'Tayari ninayo')}</Chip>
-                        <IconButton icon={Trash2} label={t(`Remove ${i.name}`, `Ondoa ${name}`)} onClick={() => { remove(i.id); showToast(t(`${i.name} removed from your list`, `${name} imeondolewa kwenye orodha yako`)) }} />
+                        <IconButton icon={Trash2} label={t(`Remove ${i.name}`, `Ondoa ${name}`)} onClick={() => { const at = items.indexOf(i); remove(i.id); showToast(t(`${i.name} removed from your list`, `${name} imeondolewa kwenye orodha yako`), 'success', () => useStore.getState().restoreShopItem(i, at)) }} />
                       </div>
                     </li>
                   )

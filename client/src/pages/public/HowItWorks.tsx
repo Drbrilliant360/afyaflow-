@@ -6,7 +6,7 @@ import { PHOTOS } from '../../lib/photos'
 import { Backdrop, ButtonLink, Card, Marker, Meta, Mono, Notice, RowTitle, TextLink, type MarkerState } from '../../ui'
 import { delay, Reveal } from '../../ui/motion'
 
-const h2 = 'font-display text-[30px] leading-[36px] md:text-[40px] md:leading-[46px] tracking-[-0.03em] font-[550] text-on-surface text-balance'
+const h2 = 'font-display text-headline-public-mobile md:text-headline-public text-on-surface text-balance'
 
 /** W02 · How it works. Three steps on one day line, each with its own small example. */
 export default function HowItWorks() {
@@ -29,7 +29,7 @@ export default function HowItWorks() {
       <header className="grid grid-cols-1 rail:grid-cols-12 gap-step-6 rail:gap-step-8 items-center">
         <div className="rail:col-span-7 flex flex-col gap-step-4">
         <h1 className="rise font-display text-display-public-mobile md:text-display-public text-on-surface text-balance">{t('How it works', 'Inavyofanya kazi')}</h1>
-        <p style={delay(70)} className="rise font-body text-body-reading md:text-[19px] md:leading-[30px] text-on-surface-variant max-w-[56ch]">{t('Three steps, in the order your day runs. You can change any answer later.', 'Hatua tatu, kwa mpangilio wa siku yako. Unaweza kubadili jibu lolote baadaye.')}</p>
+        <p style={delay(70)} className="rise font-body text-body-reading md:text-body-lead text-on-surface-variant max-w-[56ch]">{t('Three steps, in the order your day runs. You can change any answer later.', 'Hatua tatu, kwa mpangilio wa siku yako. Unaweza kubadili jibu lolote baadaye.')}</p>
         <nav aria-label={t('Topics', 'Mada')} className="flex flex-wrap gap-x-step-6">
           <TextLink to="/#movement">{t('Movement', 'Mazoezi')}</TextLink>
           <TextLink to="/#food">{t('Food', 'Chakula')}</TextLink>

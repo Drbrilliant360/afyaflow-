@@ -48,7 +48,7 @@ export default function RequestReview() {
 
   if (urgent) {
     return (
-      <div className="max-w-[720px] flex flex-col gap-step-5">
+      <div className="max-w-form flex flex-col gap-step-5">
         <PageTitle>{t('Request review', 'Omba mapitio')}</PageTitle>
         <Notice tone="urgent" icon={ShieldAlert} role="alert" className="p-step-5">
           <p className="font-title text-title-row-mobile md:text-title-row">{t('Seek urgent medical care now. Do not wait for a message from the clinic.', 'Tafuta huduma ya dharura sasa. Usisubiri ujumbe kutoka kliniki.')}</p>
@@ -62,7 +62,7 @@ export default function RequestReview() {
   if (sent) {
     const d = DELIVERY[sent.status]
     return (
-      <div className="max-w-[720px] flex flex-col gap-step-5">
+      <div className="max-w-form flex flex-col gap-step-5">
         <PageTitle>{t('Request review', 'Omba mapitio')}</PageTitle>
         <Card className="enter flex flex-col gap-step-4" aria-live="polite">
           <div className="flex items-start gap-step-3">
@@ -99,11 +99,12 @@ export default function RequestReview() {
   const required = t('Choose one.', 'Chagua moja.')
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-[720px] flex flex-col gap-step-5">
+    <form onSubmit={submit} noValidate className="max-w-form flex flex-col gap-step-5">
+      <TextLink to="/recovery" icon={ArrowLeft} className="self-start">{t('Recovery', 'Urejeshaji wa afya')}</TextLink>
       <PageTitle sub={t('Tell your clinician what changed. They decide whether your plan should change.', 'Mwambie mtaalamu wako kilichobadilika. Yeye ndiye anayeamua kama mpango wako ubadilike.')}>{t('Request review', 'Omba mapitio')}</PageTitle>
       <Notice icon={ShieldAlert}>
         {emergency}{' '}
-        <TextLink to="/recovery/help?urgent=1" className="!min-h-0">{t('View emergency options', 'Angalia msaada wa dharura')}</TextLink>
+        <TextLink to="/recovery/help?urgent=1" className="!min-h-[44px]">{t('View emergency options', 'Angalia msaada wa dharura')}</TextLink>
       </Notice>
 
       <Card className="flex flex-col gap-step-4">

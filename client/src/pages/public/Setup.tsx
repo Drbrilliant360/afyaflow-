@@ -117,7 +117,7 @@ export default function Setup() {
                 <li key={n}>
                   <Link to={`/setup/${s}`} aria-current={cur ? 'step' : undefined} className={cn('-ml-px pl-step-4 py-step-2 min-h-[44px] flex flex-col justify-center border-l-2 rounded-r-control hover:bg-surface-container', cur ? 'border-primary' : 'border-transparent')}>
                     <span className={cn('font-label', cur ? 'text-label-control text-primary' : 'text-label-meta text-on-surface')}>{n}</span>
-                    {text && !cur && <span className="font-label text-[13px] leading-5 text-on-surface-variant line-clamp-2">{text}</span>}
+                    {text && !cur && <span className="font-label text-label-small text-on-surface-variant line-clamp-2">{text}</span>}
                   </Link>
                 </li>
               )

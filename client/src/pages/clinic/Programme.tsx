@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Archive, ArrowDown, ArrowUp, BadgeCheck, CircleAlert, CircleCheck, FilePen, ListChecks, LockKeyhole, Plus, Search, Trash2 } from 'lucide-react'
 import { useStore, type PlanExercise } from '../../store'
 import { CLINIC, IMG } from '../../data/demo'
@@ -45,14 +45,22 @@ export default function Programme() {
   const [confirm, setConfirm] = useState(false)
   const [agree, setAgree] = useState(false)
 
-  const edit = (p: Partial<Draft>) => { setDraft((d) => ({ ...d, ...p })); setChecked(null) }
+  // Unfinished edits survive leaving the page: they come back as the draft.
+  const unsaved = useRef<Draft | null>(null)
+  useEffect(() => { if (unsaved.current) unsaved.current = draft }, [draft])
+  useEffect(() => () => { if (unsaved.current) savedDraft = unsaved.current }, [])
+  const edit = (p: Partial<Draft>) => { unsaved.current ??= draft; setDraft((d) => ({ ...d, ...p })); setChecked(null) }
   const editEx = (i: number, p: Partial<PlanExercise>) => edit({ exercises: draft.exercises.map((e, k) => (k === i ? { ...e, ...p } : e)) })
   const move = (i: number, by: number) => {
     const next = [...draft.exercises]
     ;[next[i], next[i + by]] = [next[i + by], next[i]]
     edit({ exercises: next }); setSel(i + by)
   }
-  const remove = (i: number) => { edit({ exercises: draft.exercises.filter((_, k) => k !== i) }); setSel(Math.max(0, Math.min(sel, draft.exercises.length - 2))) }
+  const remove = (i: number) => {
+    const gone = draft.exercises[i]
+    showToast(`${gone.name} removed`, 'success', () => { setDraft((d) => (d.exercises.some((e) => e.id === gone.id) ? d : { ...d, exercises: [...d.exercises.slice(0, i), gone, ...d.exercises.slice(i)] })); setChecked(null) })
+    edit({ exercises: draft.exercises.filter((_, k) => k !== i) }); setSel(Math.max(0, Math.min(sel, draft.exercises.length - 2)))
+  }
   const shown = LIBRARY.filter((x) => `${x.name} ${x.area}`.toLowerCase().includes(query.trim().toLowerCase()))
   const lib = LIBRARY.find((x) => x.id === preview) ?? LIBRARY[0]
   const inPlan = draft.exercises.some((e) => e.name === lib.name)
@@ -63,7 +71,7 @@ export default function Programme() {
   const approve = () => {
     setRecovery({ restrictions: draft.restrictions.trim() })
     approvePlan(draft.exercises, draft.reason.trim(), draft.reviewDate)
-    savedDraft = null
+    savedDraft = null; unsaved.current = null
     setConfirm(false); setAgree(false); setChecked(null); setDraft((d) => ({ ...d, reason: '' }))
     showToast(`Version ${recovery.version + 1} assigned to Neema K.`)
   }
@@ -103,9 +111,9 @@ export default function Programme() {
           {!draft.exercises.length && <Meta>No exercises yet. Add one from the library.</Meta>}
           <ol className="flex flex-col gap-step-2">
             {draft.exercises.map((e, i) => (
-              <li key={e.id} className={cn('rounded-control border flex items-center gap-step-2 p-step-2', sel === i ? 'border-primary bg-primary-container' : 'border-outline-variant')}>
-                <button type="button" aria-pressed={sel === i} onClick={() => setSel(i)} className="flex-1 min-w-0 min-h-[44px] flex items-center gap-step-3 text-left rounded-control px-step-2">
-                  <Mono as="span" className="w-5 shrink-0">{i + 1}</Mono><span className="font-label text-label-control truncate">{e.name}</span>
+              <li key={e.id} className={cn('rounded-control border flex flex-wrap sm:flex-nowrap items-center justify-end gap-step-2 p-step-2', sel === i ? 'border-primary bg-primary-container' : 'border-outline-variant')}>
+                <button type="button" aria-pressed={sel === i} onClick={() => setSel(i)} className="basis-full sm:basis-0 flex-1 min-w-0 min-h-[44px] flex items-center gap-step-3 text-left rounded-control px-step-2">
+                  <Mono as="span" className="w-5 shrink-0">{i + 1}</Mono><span className="font-label text-label-control line-clamp-2">{e.name}</span>
                 </button>
                 <IconButton icon={ArrowUp} label={`Move up: ${e.name}`} disabled={i === 0} className="disabled:opacity-40" onClick={() => move(i, -1)} />
                 <IconButton icon={ArrowDown} label={`Move down: ${e.name}`} disabled={i === draft.exercises.length - 1} className="disabled:opacity-40" onClick={() => move(i, 1)} />

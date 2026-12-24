@@ -157,6 +157,7 @@ npm start
 | `client/src/main.tsx` | Entry point and routes |
 | `client/src/pages/` | One folder per area: public, today, move, eat, ask, recovery, progress, settings, clinic, misc |
 | `client/src/ui/` | Shared components (buttons, chips, tabs, dialog, day line) |
+| `client/src/lib/titles.ts` | Browser tab title for every route: add new pages here |
 | `client/src/ui/feedback.tsx`, `client/src/lib/pending.ts` | Loading bar, skeletons, error page and the unsaved-changes bar |
 | `client/src/ui/motion.tsx`, `client/src/index.css` | Scroll reveals, shared photos, entrances and their reduced-motion rules |
 | `client/src/shell/` | Member, focus-flow, public and clinic layouts |

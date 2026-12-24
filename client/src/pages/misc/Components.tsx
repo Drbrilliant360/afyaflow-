@@ -102,7 +102,7 @@ export default function Components() {
               <li key={x.name} className="flex flex-col items-center text-center gap-step-1 p-step-2 rounded-control border border-outline-variant bg-surface">
                 <x.icon className="w-6 h-6 text-on-surface" strokeWidth={1.75} aria-hidden />
                 <span className="font-label text-label-meta text-on-surface">{x.use}</span>
-                <span className="font-mono text-[11px] leading-4 text-on-surface-variant break-all">{x.name}</span>
+                <span className="font-mono text-label-small text-on-surface-variant break-all">{x.name}</span>
               </li>
             ))}
           </ul>

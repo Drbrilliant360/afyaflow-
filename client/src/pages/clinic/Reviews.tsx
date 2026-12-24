@@ -5,7 +5,7 @@ import { useStore, type ReviewRequest, type Saved } from '../../store'
 import type { ClinicAppointment, ClinicMessage } from '../../lib/api'
 import { toEAT } from '../../lib/time'
 import { CLINIC, DEMO_NOW } from '../../data/demo'
-import { Button, ButtonLink, Card, Dialog, EmptyState, Field, focusFirstInvalid, Input, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Select, Tabs, Textarea, TextButton } from '../../ui'
+import { Button, ButtonLink, Card, ConfirmDialog, Dialog, EmptyState, Field, focusFirstInvalid, Input, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Select, Tabs, Textarea, TextButton } from '../../ui'
 import { SkeletonRows } from '../../ui/feedback'
 import { DeliveryPill, fmtDate } from '../recovery/status'
 import { NAMES, OPENS, outOfHours, REVIEWER } from './shared'
@@ -53,6 +53,7 @@ export default function Reviews() {
   const [body, setBody] = useState('')
   const [editing, setEditing] = useState<ClinicMessage | null>(null)
   const [draft, setDraft] = useState('')
+  const [deleting, setDeleting] = useState<ClinicMessage | null>(null)
   const toId = patients.some((p) => p.id === to) ? to : patients[0].id
 
   // With a clinician session the lists are the server's; without one they are this device's demo rows.
@@ -99,7 +100,7 @@ export default function Reviews() {
   const msgPill = { draft: <Pill icon={FilePen}>Draft · not sent</Pill>, sent: <Pill tone="teal" icon={Send}>Sent</Pill>, failed: <Pill tone="warn" icon={CircleAlert}>Failed · not delivered</Pill> }
 
   return (
-    <div className="max-w-[1040px] flex flex-col gap-step-5">
+    <div className="max-w-read flex flex-col gap-step-5">
       <PageTitle sub={`${CLINIC.name} · ${CLINIC.hours.en}`}>Reviews and appointments</PageTitle>
       {outOfHours && <Notice icon={MoonStar} role="status">Out of hours: it is {DEMO_NOW.time} {DEMO_NOW.tz} and the clinic opens at {OPENS}. Patients see that replies come during opening hours. This inbox is not an emergency service.</Notice>}
       {loadFailed && <Notice tone="warn" icon={CircleAlert} role="status">Appointments and messages could not be loaded from the server. What is shown may be out of date. <TextButton className="!text-inherit" onClick={() => void loadClinic().then((ok) => setLoadFailed(!ok))}>Try again</TextButton></Notice>}
@@ -197,7 +198,7 @@ export default function Reviews() {
                         {m.state === 'failed' && <Button variant="secondary" size="sm" icon={RotateCw} busy={busy === `send-${m.id}`} onClick={() => void sendExisting(m.id)}>Retry</Button>}
                         {m.state === 'draft' && <Button variant="secondary" size="sm" icon={Send} busy={busy === `send-${m.id}`} onClick={() => void sendExisting(m.id)}>Send draft</Button>}
                         {m.state === 'draft' && <Button variant="secondary" size="sm" icon={Pencil} disabled={!!busy} onClick={() => { setDraft(m.text); setEditing(m) }}>Edit draft</Button>}
-                        {m.state === 'draft' && <Button variant="ghost" size="sm" icon={Trash2} busy={busy === `del-${m.id}`} onClick={() => void run(`del-${m.id}`, () => deleteClinicMessage(m.id), 'Draft deleted', 'The draft was not deleted.')}>Delete draft</Button>}
+                        {m.state === 'draft' && <Button variant="ghost" size="sm" icon={Trash2} busy={busy === `del-${m.id}`} onClick={() => setDeleting(m)}>Delete draft</Button>}
                       </div>
                     )}
                   </li>
@@ -207,6 +208,11 @@ export default function Reviews() {
           </section>
         </div>
       )}
+
+      <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete this draft?" confirm="Delete draft" cancel="Keep it"
+        onConfirm={() => { if (deleting) void run(`del-${deleting.id}`, () => deleteClinicMessage(deleting.id), 'Draft deleted', 'The draft was not deleted.') }}>
+        {deleting ? `To ${deleting.to}: “${deleting.text}”` : ''}
+      </ConfirmDialog>
 
       <Dialog open={!!closing} onClose={() => setClosing(null)} title="Close with note"
         footer={<><Button variant="secondary" onClick={() => setClosing(null)}>Cancel</Button><Button onClick={close}>Close request</Button></>}>

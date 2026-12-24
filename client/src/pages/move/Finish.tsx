@@ -18,6 +18,7 @@ export default function Finish() {
   if (today.status !== 'done' && !partial) {
     return (
       <FocusShell backTo="/today" backLabel={l('today')}>
+        <PageTitle>{t('Session', 'Mazoezi')}</PageTitle>
         <EmptyState icon={CircleCheck} title={t('No session has been saved yet today.', 'Hakuna mazoezi yaliyohifadhiwa leo bado.')}>
           <ButtonLink to="/today" icon={ArrowLeft}>{t('Back to today', 'Rudi kwenye leo')}</ButtonLink>
         </EmptyState>

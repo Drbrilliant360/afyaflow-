@@ -154,7 +154,7 @@ export interface State {
   care: { messages: ClinicMessage[]; appointments: ClinicAppointment[] }
   /** Clinic workspace lists for a clinician session. Filled from the server. */
   clinic: { patients: { id: string; displayName: string }[]; appointments: ClinicAppointment[]; messages: ClinicMessage[] }
-  toast: null | { id: number; text: string; tone: ToastTone }
+  toast: null | { id: number; text: string; tone: ToastTone; undo?: () => void }
   /** Lists being read from the server right now, by name. */
   loading: Record<string, boolean>
   /** Changes a signed-in person made that the server has not taken yet. */
@@ -182,6 +182,8 @@ export interface Actions {
   updateShopItem: (id: string, p: Partial<ShopItem>) => void
   addShopItem: (item: Omit<ShopItem, 'id'>) => void
   removeShopItem: (id: string) => void
+  /** Puts a removed item back where it was. */
+  restoreShopItem: (item: ShopItem, index: number) => void
   setReceiptTotal: (n: number | null) => void
   pushChat: (m: Omit<ChatMessage, 'id'>) => void
   clearChat: () => void
@@ -220,7 +222,7 @@ export interface Actions {
   loadCare: () => Promise<boolean>
   respondAppointment: (id: string, confirmation: 'confirmed' | 'declined') => Promise<Saved>
   /** 'success' for a finished action, 'error' when something did not happen, 'info' for anything else. */
-  showToast: (text: string, tone?: ToastTone) => void
+  showToast: (text: string, tone?: ToastTone, undo?: () => void) => void
   /** Sends the changes counted in `unsaved` again, oldest first. */
   retryUnsaved: () => Promise<void>
   hideToast: () => void
@@ -472,6 +474,7 @@ export const useStore = create<State & Actions>()(
       updateShopItem: (id, p) => { set((s) => ({ food: { ...s.food, shopping: s.food.shopping.map((i) => (i.id === id ? { ...i, ...p } : i)) } })); syncShopping() },
       addShopItem: (item) => { set((s) => ({ food: { ...s.food, shopping: [...s.food.shopping, { ...item, id: uid() }] } })); syncShopping() },
       removeShopItem: (id) => { set((s) => ({ food: { ...s.food, shopping: s.food.shopping.filter((i) => i.id !== id) } })); syncShopping() },
+      restoreShopItem: (item, index) => { set((s) => (s.food.shopping.some((i) => i.id === item.id) ? s : { food: { ...s.food, shopping: [...s.food.shopping.slice(0, index), item, ...s.food.shopping.slice(index)] } })); syncShopping() },
       setReceiptTotal: (receiptTotal) => { set((s) => ({ food: { ...s.food, receiptTotal } })); syncMealPlan() },
       pushChat: (m) => { const msg = { ...m, id: uid() }; set((s) => ({ chat: [...s.chat, msg] })); sync(() => api.post('/chat/messages', msg)) },
       clearChat: () => { set({ chat: [] }); sync(() => api.del('/chat')) },
@@ -655,7 +658,7 @@ export const useStore = create<State & Actions>()(
         if (out.ok) set((s) => ({ care: { ...s.care, appointments: s.care.appointments.map((a) => (a.id === id ? { ...a, confirmation } : a)) } }))
         return out
       },
-      showToast: (text, tone = 'success') => set({ toast: { id: Date.now(), text, tone } }),
+      showToast: (text, tone = 'success', undo) => set({ toast: { id: Date.now(), text, tone, undo } }),
       retryUnsaved: () => flush(),
       hideToast: () => set({ toast: null }),
       // Server data wins field by field; anything the API does not return keeps its local value.

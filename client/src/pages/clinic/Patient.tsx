@@ -29,7 +29,7 @@ export default function Patient() {
 
   if (id !== 'neema') {
     return (
-      <div className="max-w-[640px] flex flex-col gap-step-5">
+      <div className="max-w-form flex flex-col gap-step-5">
         <PageTitle>Patient record</PageTitle>
         <EmptyState icon={UserRoundSearch} title="No record is available at this address. Either it does not exist or you do not have access.">
           <ButtonLink to="/clinic" variant="secondary" size="sm" icon={ArrowLeft}>Back to overview</ButtonLink>
@@ -39,7 +39,7 @@ export default function Patient() {
   }
   if (!sharing.active) {
     return (
-      <div className="max-w-[640px] flex flex-col gap-step-5">
+      <div className="max-w-form flex flex-col gap-step-5">
         <PageTitle>Neema K.</PageTitle>
         <span><Pill icon={ShieldOff} tone="warn">Access revoked</Pill></span>
         <Notice icon={ShieldOff} role="status">The patient has stopped sharing with {CLINIC.name}. No part of the record is shown. Contact the patient through your clinic’s usual channel if care is ongoing.</Notice>

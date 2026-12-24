@@ -84,7 +84,7 @@ export function UnsavedBar() {
   const unsaved = useStore((s) => s.unsaved), saving = useStore((s) => s.savingUnsaved), retry = useStore((s) => s.retryUnsaved)
   if (!unsaved) return null
   return (
-    <div role="status" className="bg-[#FFFAEB] border-b border-[#FEDF89] text-[#7A2E0E] px-step-4 rail:px-step-8 py-step-2 flex flex-wrap items-center justify-between gap-step-2 font-label text-label-meta">
+    <div role="status" className="bg-warn-container border-b border-warn-outline text-warn px-step-4 rail:px-step-8 py-step-2 flex flex-wrap items-center justify-between gap-step-2 font-label text-label-meta">
       <span className="flex items-center gap-step-2"><TriangleAlert className="w-4 h-4 shrink-0" aria-hidden />{t('Your latest changes have not reached your account yet. Keep this page open.', 'Mabadiliko yako ya hivi karibuni bado hayajafika kwenye akaunti yako. Acha ukurasa huu wazi.')}</span>
       <Button size="sm" variant="secondary" icon={RotateCw} busy={saving} onClick={() => void retry()}>{saving ? t('Saving…', 'Inahifadhi…') : t('Try again', 'Jaribu tena')}</Button>
     </div>

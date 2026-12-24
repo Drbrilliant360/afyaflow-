@@ -3,7 +3,8 @@ import { Activity as ActivityIcon, Building2, CalendarDays, Check, ChevronLeft, 
 import { useStore, type Activity } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { DEMO_NOW } from '../../data/demo'
-import { Button, ButtonLink, Checkbox, cn, Dialog, EmptyState, Field, FieldError, focusFirstInvalid, IconButton, Input, Marker, Meta, Mono, Notice, PageTitle, Pill, Segmented, Select, Time24, type MarkerState } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Checkbox, cn, Dialog, EmptyState, Field, FieldError, focusFirstInvalid, IconButton, Input, Marker, Meta, Mono, Notice, PageBanner, Pill, Segmented, Select, Time24, type MarkerState } from '../../ui'
 
 type Slot = Activity['slot']
 type Scope = 'one' | 'future'
@@ -71,16 +72,18 @@ export default function Calendar() {
 
   return (
     <div className="flex flex-col gap-step-5">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-step-4">
-        <PageTitle sub={<Mono as="span" className="!text-body-reading">{range}</Mono>}>{l('calendar')}</PageTitle>
-        <Button icon={Plus} onClick={() => setAdding(true)} className="self-start md:self-auto">{t('Add activity', 'Ongeza shughuli')}</Button>
+      <PageBanner src={PHOTOS.sideReach} position="object-[50%_42%]" sub={t('Move, skip or add anything. Your other plans stay as they are.', 'Hamisha, ruka au ongeza chochote. Mipango yako mingine haibadiliki.')}>{l('calendar')}</PageBanner>
+      <div className="flex flex-wrap items-center justify-between gap-step-3">
+        <h2 className="font-headline text-headline-section-mobile md:text-headline-section" aria-live="polite">{range}</h2>
+        <Button icon={Plus} onClick={() => setAdding(true)}>{t('Add activity', 'Ongeza shughuli')}</Button>
       </div>
-      <div className="flex flex-wrap items-center gap-step-2">
+      <div className="flex flex-wrap items-center justify-between gap-step-2">
         <Segmented label={t('Calendar view', 'Mwonekano wa ratiba')} value={view} onChange={setView} options={[{ id: 'week', label: t('Week', 'Wiki') }, { id: 'month', label: t('Month', 'Mwezi') }]} />
-        <span className="flex-1" />
+        <div className="flex items-center gap-step-2">
         <IconButton icon={ChevronLeft} label={t('Previous', 'Iliyotangulia')} onClick={() => step(-1)} />
         <Button variant="secondary" size="sm" onClick={() => setCursor(TODAY)}>{l('today')}</Button>
         <IconButton icon={ChevronRight} label={t('Next', 'Inayofuata')} onClick={() => step(1)} />
+        </div>
       </div>
 
       {view === 'week' && weekItems.length === 0 && (
@@ -131,7 +134,7 @@ export default function Calendar() {
 
       {view === 'month' && (
         <div className="grid grid-cols-7 gap-px bg-outline-variant border border-outline-variant rounded-panel overflow-hidden">
-          {DAY[lang].map((d) => <span key={d} className="bg-surface-container py-step-2 text-center font-label text-[12px] xs:text-label-meta text-on-surface-variant">{d}</span>)}
+          {DAY[lang].map((d) => <span key={d} className="bg-surface-container py-step-2 text-center font-label text-label-small xs:text-label-meta text-on-surface-variant">{d}</span>)}
           {monthDays.map((d) => {
             const n = items.filter((a) => a.date === d).length, inMonth = d.slice(0, 7) === monthStart.slice(0, 7)
             return (
@@ -139,7 +142,7 @@ export default function Calendar() {
                 aria-label={`${short(d)}: ${n} ${t(n === 1 ? 'activity' : 'activities', 'shughuli')}`}
                 className={cn('min-h-[56px] md:min-h-[80px] p-step-1 md:p-step-2 flex flex-col items-start gap-step-1 hover:bg-surface-container', d === TODAY ? 'bg-primary-container' : 'bg-surface', !inMonth && 'text-on-surface-variant/60')}>
                 <span className={cn('font-mono text-mono-data tnum', d === TODAY && 'font-semibold text-on-primary-container')}>{parse(d).getUTCDate()}</span>
-                {n > 0 && <span className="font-mono text-[12px] leading-4 tnum px-[6px] rounded-full border border-primary text-primary bg-surface">{n}</span>}
+                {n > 0 && <span className="font-mono text-label-small tnum px-[6px] rounded-full border border-primary text-primary bg-surface">{n}</span>}
               </button>
             )
           })}

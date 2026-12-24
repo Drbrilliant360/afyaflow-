@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CircleHelp, ClipboardList, Clock, CookingPot, Flag, History, LockKeyhole, MessagesSquare, PanelRightClose, PanelRightOpen, Plus, Send, ShieldAlert, Trash2, WifiOff, type LucideIcon } from 'lucide-react'
+import { CircleHelp, ClipboardList, Clock, CookingPot, Flag, History, LockKeyhole, PanelRightClose, PanelRightOpen, Plus, Send, ShieldAlert, Trash2, WifiOff, type LucideIcon } from 'lucide-react'
 import { useStore, type ChatMessage } from '../../store'
 import { useT } from '../../lib/i18n'
-import { Button, ButtonLink, Card, Chip, cn, Dialog, IconButton, Input, Meta, Notice, PageTitle, Pill, RowTitle, TextButton } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, Chip, cn, ConfirmDialog, Dialog, IconButton, Input, Meta, Notice, PageBanner, Pill, RowTitle, TextButton } from '../../ui'
 import { ASK_PREFIX, EXAMPLE_QUESTION, respond, SOURCE_SEP, useAskHistory, type AskContext, type Conversation } from './responder'
 
 type Kind = NonNullable<ChatMessage['kind']>
@@ -56,6 +57,8 @@ export default function Ask() {
   }
   const submit = (e: FormEvent) => { e.preventDefault(); ask(text) }
   const act = (to: string) => (to.startsWith(ASK_PREFIX) ? ask(to.slice(ASK_PREFIX.length)) : nav(to))
+  /** Waiting for a yes before deleting: the open conversation, or an earlier one by id. */
+  const [asking, setAsking] = useState<string | null>(null)
   const startNew = () => { history.archive(chat); clearChat(); setPicked(null); setHistoryOpen(false) }
   const open = (c: Conversation) => { history.archive(chat); hydrate({ chat: c.messages }); setPicked(null); setHistoryOpen(false) }
   const suggestions: { text: string; icon: LucideIcon }[] = [
@@ -80,7 +83,7 @@ export default function Ask() {
             <button type="button" disabled={urgent} onClick={() => open(c)} className="flex-1 min-w-0 min-h-[44px] text-left rounded-control font-label text-label-meta text-on-surface-variant hover:text-on-surface disabled:opacity-45">
               <span className="line-clamp-2">{c.title}</span>
             </button>
-            <IconButton icon={Trash2} label={t('Delete conversation', 'Futa mazungumzo')} className="border-0 bg-transparent" onClick={() => history.remove(c.id)} />
+            <IconButton icon={Trash2} label={t('Delete conversation', 'Futa mazungumzo')} className="border-0 bg-transparent" onClick={() => setAsking(c.id)} />
           </li>
         ))}
       </ul>
@@ -94,13 +97,11 @@ export default function Ask() {
         {historyList}
       </aside>
 
-      <section aria-label={t('Conversation', 'Mazungumzo')} className="w-full max-w-[720px] mx-auto xl:mx-0 flex flex-col gap-step-5">
-        <div className="flex items-start justify-between gap-step-3">
-          <PageTitle sub={t('AfyaFlow can explain your plan. A clinician decides changes to treatment.', 'AfyaFlow inaweza kueleza ratiba yako. Mtaalamu wa afya ndiye anayeamua mabadiliko ya matibabu.')}>
-            <span className="inline-flex items-center gap-step-3"><MessagesSquare className="w-7 h-7 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />{chat.length ? t('Ask AfyaFlow', 'Uliza AfyaFlow') : t('What would help today?', 'Nini kitakusaidia leo?')}</span>
-          </PageTitle>
-          <IconButton icon={History} label={t('Conversation history', 'Historia ya mazungumzo')} className="xl:hidden" aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
-        </div>
+      <section aria-label={t('Conversation', 'Mazungumzo')} className="w-full max-w-form mx-auto xl:mx-0 flex flex-col gap-step-5">
+        <PageBanner src={PHOTOS.beachWalk} position="object-[50%_52%]" sub={t('AfyaFlow can explain your plan. A clinician decides changes to treatment.', 'AfyaFlow inaweza kueleza ratiba yako. Mtaalamu wa afya ndiye anayeamua mabadiliko ya matibabu.')}>
+          {chat.length ? t('Ask AfyaFlow', 'Uliza AfyaFlow') : t('What would help today?', 'Nini kitakusaidia leo?')}
+        </PageBanner>
+        <Button variant="secondary" size="sm" icon={History} className="xl:hidden self-start" aria-haspopup="dialog" onClick={() => setHistoryOpen(true)}>{t('Earlier conversations', 'Mazungumzo ya awali')}</Button>
 
         {!online && !urgent && (
           <Notice icon={WifiOff} role="status">{t('Offline. General education stays readable. Personalised guidance is withheld until you reconnect.', 'Huna mtandao. Elimu ya jumla inaendelea kusomeka. Ushauri unaokuhusu binafsi umesitishwa hadi urudi mtandaoni.')}</Notice>
@@ -109,7 +110,7 @@ export default function Ask() {
         {chat.length > 0 && (
           <ol className="flex flex-col gap-step-4" aria-live="polite">
             {chat.map((m) => m.from === 'user'
-              ? <li key={m.id} className="self-end max-w-[85%] rounded-panel rounded-br-[6px] bg-primary-container text-on-primary-container px-step-4 py-step-3 font-body text-body-reading"><span className="sr-only">{t('You asked:', 'Uliuliza:')} </span>{m.text}</li>
+              ? <li key={m.id} className="self-end max-w-[85%] rounded-panel rounded-br-tick bg-primary-container text-on-primary-container px-step-4 py-step-3 font-body text-body-reading"><span className="sr-only">{t('You asked:', 'Uliuliza:')} </span>{m.text}</li>
               : <Answer key={m.id} m={m} disabled={urgent && m.kind !== 'urgent'} onAct={act} selected={focused?.id === m.id}
                   onInspect={() => { setPicked(m.id); setInspector(true) }}
                   onReport={() => showToast(t('Report noted. This answer is flagged for review.', 'Taarifa imepokelewa. Jibu hili limewekwa alama ili lipitiwe.'))} />)}
@@ -146,7 +147,7 @@ export default function Ask() {
               </div>
               <div className="flex items-center justify-between gap-step-3">
                 <Meta>{t('Answers come from fixed, reviewed rules.', 'Majibu yanatokana na kanuni zilizopitiwa.')}</Meta>
-                {chat.length > 0 && <TextButton icon={Trash2} onClick={() => { clearChat(); setPicked(null) }} className="shrink-0">{t('Clear conversation', 'Futa mazungumzo')}</TextButton>}
+                {chat.length > 0 && <TextButton icon={Trash2} onClick={() => setAsking('current')} className="shrink-0">{t('Clear conversation', 'Futa mazungumzo')}</TextButton>}
               </div>
             </form>
           </>
@@ -164,6 +165,10 @@ export default function Ask() {
       </aside>
 
       <Dialog side open={historyOpen} onClose={() => setHistoryOpen(false)} title={t('Conversation history', 'Historia ya mazungumzo')}>{historyList}</Dialog>
+      <ConfirmDialog open={!!asking} onClose={() => setAsking(null)} title={t('Delete this conversation?', 'Futa mazungumzo haya?')} confirm={t('Delete conversation', 'Futa mazungumzo')} cancel={t('Keep it', 'Yaache')}
+        onConfirm={() => { if (asking === 'current') { clearChat(); setPicked(null) } else if (asking) history.remove(asking); showToast(t('Conversation deleted', 'Mazungumzo yamefutwa')) }}>
+        {t('The questions and answers are removed and cannot be brought back.', 'Maswali na majibu yataondolewa na hayawezi kurejeshwa.')}
+      </ConfirmDialog>
     </div>
   )
 }

@@ -41,8 +41,8 @@ const variants: Record<Variant, string> = {
   primary: 'bg-primary text-on-primary hover:bg-primary-hover',
   secondary: 'bg-surface text-on-surface border border-outline hover:bg-surface-container',
   ghost: 'text-on-surface hover:bg-surface-container',
-  danger: 'bg-danger text-white hover:bg-[#912018]',
-  ink: 'bg-ink text-on-ink hover:bg-[#27272A]',
+  danger: 'bg-danger text-white hover:bg-danger-hover',
+  ink: 'bg-ink text-on-ink hover:bg-ink-hover',
 }
 const btnBase = 'pressable inline-flex items-center justify-center gap-step-2 rounded-control font-label text-label-control select-none disabled:opacity-45 disabled:cursor-not-allowed'
 const sizes = { md: 'min-h-[48px] px-step-5', sm: 'min-h-[44px] px-step-4 text-label-meta' }
@@ -122,7 +122,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
     <div role="group" aria-label={label} className="inline-flex items-center rounded-control border border-outline-variant bg-surface p-step-1">
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={cn('min-h-[36px] px-step-3 rounded-[8px] font-label text-label-meta', value === o.id ? 'bg-primary-container text-on-primary-container' : 'text-on-surface-variant hover:text-on-surface')}>
+          className={cn('min-h-[36px] px-step-3 rounded-inner font-label text-label-meta', value === o.id ? 'bg-primary-container text-on-primary-container' : 'text-on-surface-variant hover:text-on-surface')}>
           {o.label}
         </button>
       ))}
@@ -179,7 +179,7 @@ export function Backdrop({ src, className, sizes = '100vw', drift }: { src: stri
  */
 export function PageBanner({ src, position, sub, children, className }: { src: string; position?: string; sub?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <header className={cn('relative isolate overflow-hidden rounded-panel bg-primary flex items-end min-h-[148px] md:min-h-[208px] p-step-5 md:p-step-8', className)}>
+    <header className={cn('page-banner relative isolate overflow-hidden rounded-panel bg-primary flex items-end min-h-[148px] md:min-h-[208px] p-step-5 md:p-step-8', className)}>
       <Backdrop src={src} className={cn('-z-20', position)} sizes="(min-width: 1024px) 1100px, 100vw" />
       <span className="scrim absolute inset-0 -z-10" aria-hidden />
       <span className="khanga absolute inset-x-0 bottom-0 h-[10px] -z-10" aria-hidden />
@@ -195,7 +195,7 @@ type Tone = 'neutral' | 'teal' | 'warn' | 'urgent'
 const noticeTone: Record<Tone, string> = {
   neutral: 'bg-surface-container border-outline-variant text-on-surface-variant',
   teal: 'bg-primary-container border-primary/30 text-on-primary-container',
-  warn: 'bg-[#FFFAEB] border-[#FEDF89] text-[#7A2E0E]',
+  warn: 'bg-warn-container border-warn-outline text-warn',
   urgent: 'bg-ink border-ink text-on-ink',
 }
 export function Notice({ icon: I, tone = 'neutral', children, className, role }: { icon?: LucideIcon; tone?: Tone; children: ReactNode; className?: string; role?: 'status' | 'alert' }) {
@@ -206,10 +206,10 @@ export function Notice({ icon: I, tone = 'neutral', children, className, role }:
     </div>
   )
 }
-const pillTone: Record<Tone | 'done', string> = { neutral: 'bg-surface-container text-on-surface-variant', teal: 'bg-primary-container text-on-primary-container', warn: 'bg-[#FFFAEB] text-[#7A2E0E]', urgent: 'bg-ink text-on-ink', done: 'bg-primary text-on-primary' }
+const pillTone: Record<Tone | 'done', string> = { neutral: 'bg-surface-container text-on-surface-variant', teal: 'bg-primary-container text-on-primary-container', warn: 'bg-warn-container text-warn', urgent: 'bg-ink text-on-ink', done: 'bg-primary text-on-primary' }
 /** Status is always text + shape, never colour alone. */
 export function Pill({ tone = 'neutral', icon: I, children }: { tone?: Tone | 'done'; icon?: LucideIcon; children: ReactNode }) {
-  return <span className={cn('inline-flex items-center gap-step-1 px-step-2 py-[2px] rounded-full font-label text-[13px] leading-5 font-medium whitespace-nowrap', pillTone[tone])}>{I && <I className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />}{children}</span>
+  return <span className={cn('inline-flex items-center gap-step-1 px-step-2 py-[2px] rounded-full font-label text-label-small whitespace-nowrap', pillTone[tone])}>{I && <I className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />}{children}</span>
 }
 export function EmptyState({ icon: I, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
   return (
@@ -282,7 +282,7 @@ export function Switch({ checked, onChange, label, description, disabled }: { ch
 export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex items-start gap-step-3 min-h-[44px] py-step-2 cursor-pointer">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-[2px] w-5 h-5 rounded-[6px] border-outline text-primary focus:ring-primary" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-[2px] w-5 h-5 rounded-tick border-outline text-primary focus:ring-primary" />
       <span className="font-body text-body-reading text-on-surface">{children}</span>
     </label>
   )
@@ -318,6 +318,16 @@ export function Dialog({ open, onClose, title, side, children, footer }: { open:
   )
 }
 
+/** One question before something that cannot be taken back. Focus starts on the safe choice. */
+export function ConfirmDialog({ open, title, children, confirm, cancel, onConfirm, onClose }: { open: boolean; title: string; children: ReactNode; confirm: string; cancel: string; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Dialog open={open} onClose={onClose} title={title}
+      footer={<><Button variant="secondary" ref={(el) => el?.setAttribute('autofocus', '')} onClick={onClose}>{cancel}</Button><Button variant="danger" onClick={() => { onConfirm(); onClose() }}>{confirm}</Button></>}>
+      <p className="font-body text-body-reading text-on-surface-variant">{children}</p>
+    </Dialog>
+  )
+}
+
 // ---- Signature: the day line ------------------------------------------------
 export type MarkerState = 'done' | 'next' | 'scheduled' | 'rest' | 'skipped' | 'unrecorded'
 /** Day-line marker. Shape carries the state so it reads without colour. */
@@ -347,7 +357,7 @@ export function DayLine({ items }: { items: DayLineItem[] }) {
             <>
               <span className="flex items-center gap-step-3 md:gap-step-4 min-w-0">
                 <span className={cn('font-mono text-mono-data tnum w-12 shrink-0', next ? 'text-on-primary-container' : 'text-on-surface-variant')}>{it.time}</span>
-                <span className={cn('font-title text-title-row-mobile md:text-title-row truncate', next ? 'text-on-primary-container' : 'text-on-surface')}>{it.title}</span>
+                <span className={cn('font-title text-title-row-mobile md:text-title-row line-clamp-2', next ? 'text-on-primary-container' : 'text-on-surface')}>{it.title}</span>
               </span>
               <span className={cn('font-label shrink-0', next ? 'text-label-control text-on-primary-container' : 'text-label-meta text-on-surface-variant')}>{it.status}</span>
             </>

@@ -44,7 +44,7 @@ export default function Progress() {
   const min = l('min')
 
   return (
-    <div className="flex flex-col gap-step-5 rail:gap-step-6 max-w-[920px]">
+    <div className="flex flex-col gap-step-5 rail:gap-step-6 page-read">
       <PageBanner src={PHOTOS.dhow} position="object-[50%_78%]" sub={t('Your own week, in your own time. Nothing here is compared with anyone else.', 'Wiki yako, kwa wakati wako. Hakuna kinacholinganishwa na mtu mwingine.')}>{l('progress')}</PageBanner>
       <Tabs label={l('progress')} value={tab} onChange={setTab} tabs={[{ id: 'week', label: t('Week', 'Wiki') }, { id: 'month', label: t('Month', 'Mwezi') }, { id: 'milestones', label: t('Milestones', 'Hatua muhimu') }]} />
 
@@ -84,8 +84,8 @@ export default function Progress() {
                     <li key={d.date} className={cn('flex flex-col items-center gap-step-2 py-step-2 rounded-control', i === 3 && 'bg-primary-container')}>
                       <Mono as="span" className="!text-on-surface" >{d.status === 'rest' ? '–' : d.minutes}</Mono>
                       <span className="relative h-24 w-5 xs:w-6" aria-hidden>
-                        {d.plan > 0 && <span className="absolute inset-x-0 bottom-0 rounded-[6px] border border-dashed border-primary/60" style={{ height: `${(d.plan / scale) * 100}%` }} />}
-                        {d.minutes > 0 && <span className="absolute inset-x-0 bottom-0 rounded-[6px] bg-primary" style={{ height: `${(d.minutes / scale) * 100}%` }} />}
+                        {d.plan > 0 && <span className="absolute inset-x-0 bottom-0 rounded-tick border border-dashed border-primary/60" style={{ height: `${(d.plan / scale) * 100}%` }} />}
+                        {d.minutes > 0 && <span className="absolute inset-x-0 bottom-0 rounded-tick bg-primary" style={{ height: `${(d.minutes / scale) * 100}%` }} />}
                         <span className="absolute inset-x-0 bottom-0 h-px bg-outline-variant" />
                       </span>
                       <Marker state={marker[d.status]} />
@@ -97,8 +97,8 @@ export default function Progress() {
                 </ul>
                 <ul className="flex flex-wrap gap-x-step-4 gap-y-step-2 border-t border-outline-variant pt-step-3" aria-label={t('Chart key', 'Ufunguo wa chati')}>
                   {LEGEND.map((s) => <li key={s} className="inline-flex items-center gap-step-1 font-label text-label-meta text-on-surface-variant"><Marker state={marker[s]} />{label[s]}</li>)}
-                  <li className="inline-flex items-center gap-step-2 font-label text-label-meta text-on-surface-variant"><span className="w-3 h-4 rounded-[4px] bg-primary" aria-hidden />{t('Minutes done', 'Dakika zilizofanyika')}</li>
-                  <li className="inline-flex items-center gap-step-2 font-label text-label-meta text-on-surface-variant"><span className="w-3 h-4 rounded-[4px] border border-dashed border-primary/60" aria-hidden />{t('Minutes planned', 'Dakika zilizopangwa')}</li>
+                  <li className="inline-flex items-center gap-step-2 font-label text-label-meta text-on-surface-variant"><span className="w-3 h-4 rounded-tick bg-primary" aria-hidden />{t('Minutes done', 'Dakika zilizofanyika')}</li>
+                  <li className="inline-flex items-center gap-step-2 font-label text-label-meta text-on-surface-variant"><span className="w-3 h-4 rounded-tick border border-dashed border-primary/60" aria-hidden />{t('Minutes planned', 'Dakika zilizopangwa')}</li>
                 </ul>
               </>
             )}

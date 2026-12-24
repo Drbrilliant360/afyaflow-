@@ -105,7 +105,7 @@ export default function Move() {
                 <Link {...openPhoto(`/move/${r.id}`)} className="flex items-center gap-step-3 md:gap-step-4 min-w-0 flex-1 rounded-control">
                   <SharedPhoto name={`routine-${r.id}`}><Photo src={r.image} alt="" sizes="180px" className="w-20 md:w-28 aspect-video rounded-control shrink-0" /></SharedPhoto>
                   <span className="min-w-0 flex flex-col gap-step-1">
-                    <RowTitle as="span" className="truncate">{pick(lang, r.title)}</RowTitle>
+                    <RowTitle as="span" className="line-clamp-2">{pick(lang, r.title)}</RowTitle>
                     <Mono as="span" className="md:hidden">{meta(r, false)}</Mono>
                     <Mono as="span" className="hidden md:block">{meta(r, true)}</Mono>
                   </span>

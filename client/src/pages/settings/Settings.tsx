@@ -41,7 +41,7 @@ export default function Settings() {
     draft.captions ? t('Captions show on every demonstration.', 'Manukuu yanaonekana kwenye kila onyesho.') : t('Captions are hidden until you turn them on in the player.', 'Manukuu yamefichwa hadi uyawashe kwenye kichezaji.'),
     draft.reducedMotion ? t('Screens change without movement.', 'Skrini zinabadilika bila mwendo.') : t('Screens use short, subtle transitions.', 'Skrini zinatumia mabadiliko mafupi na ya upole.'),
   ]
-  const save = () => { setPrefs(draft); showToast(t('Changes saved', 'Mabadiliko yamehifadhiwa')); navigate(-1) }
+  const save = () => { setPrefs(draft); showToast(t('Changes saved', 'Mabadiliko yamehifadhiwa')) }
   const signOut = () => { setAuth({ signedIn: false }); navigate('/') }
   const tiles: { to: string; label: string; icon: LucideIcon }[] = [
     { to: '/calendar', label: l('calendar'), icon: CalendarDays },
@@ -50,14 +50,14 @@ export default function Settings() {
   ]
 
   return (
-    <div className="flex flex-col gap-step-5 max-w-[760px]">
+    <div className="flex flex-col gap-step-5 max-w-form">
       <PageTitle>{t('Profile and settings', 'Wasifu na mipangilio')}</PageTitle>
 
       <nav aria-label={t('Shortcuts', 'Njia za mkato')} className="rail:hidden grid grid-cols-3 gap-step-2">
         {tiles.map((x) => (
           <Link key={x.to} to={x.to} className="pressable min-h-[72px] p-step-2 rounded-panel border border-outline-variant bg-surface hover:bg-surface-container flex flex-col items-center justify-center gap-step-1 text-center">
             <x.icon className="w-5 h-5 text-primary" strokeWidth={1.75} aria-hidden />
-            <span className="font-label text-[13px] leading-4 font-medium text-on-surface break-words">{x.label}</span>
+            <span className="font-label text-label-small text-on-surface break-words">{x.label}</span>
           </Link>
         ))}
       </nav>

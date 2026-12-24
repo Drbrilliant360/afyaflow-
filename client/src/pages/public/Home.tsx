@@ -9,7 +9,7 @@ import { Backdrop, ButtonLink, Card, Checkbox, Chip, cn, Meta, Mono, Notice, Pho
 import { delay, Reveal } from '../../ui/motion'
 
 const wrap = 'max-w-[1200px] mx-auto px-step-4 md:px-step-8'
-const h2 = 'font-display text-[30px] leading-[36px] md:text-[40px] md:leading-[46px] tracking-[-0.03em] font-[550] text-on-surface text-balance'
+const h2 = 'font-display text-headline-public-mobile md:text-headline-public text-on-surface text-balance'
 
 /** W01 · Public home. Each demonstration is a working preview built from the app's own components. */
 export default function Home() {
@@ -43,7 +43,7 @@ export default function Home() {
             </span>
           </h1>
           <Figure className="rail:hidden w-full" />
-          <p style={delay(130)} className="rise font-body text-body-reading md:text-[19px] md:leading-[30px] text-on-surface-variant max-w-[52ch]">
+          <p style={delay(130)} className="rise font-body text-body-reading md:text-body-lead text-on-surface-variant max-w-[52ch]">
             {t('Choose a guided workout, plan a meal with local ingredients or follow exercises from your physiotherapist.', 'Chagua mazoezi yenye maelekezo, panga mlo kwa viungo vya hapa nyumbani au fuata mazoezi kutoka kwa mtaalamu wako wa fiziotherapia.')}
           </p>
           <div style={delay(170)} className="rise w-full sm:w-auto"><ButtonLink to="/setup" className="w-full sm:w-auto">{t('Build my plan', 'Tengeneza mpango wangu')}</ButtonLink></div>

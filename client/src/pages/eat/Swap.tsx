@@ -63,7 +63,7 @@ export default function Swap() {
   }
 
   return (
-    <div className="flex flex-col gap-step-5 rail:gap-step-6 max-w-[880px]">
+    <div className="flex flex-col gap-step-5 rail:gap-step-6 max-w-read">
       <TextLink to={back} icon={ArrowLeft} className="self-start">{pick(lang, recipe.title)}</TextLink>
       <PageTitle sub={t('Reviewed alternatives that cook the same way. Nothing changes until you choose "Use replacement".', 'Mbadala uliopitiwa unaopikwa kwa njia ileile. Hakuna kinachobadilika hadi uchague "Tumia mbadala".')}>
         {t(`Replace ${current.name.en.toLowerCase()}`, `Badilisha ${currentName}`)}

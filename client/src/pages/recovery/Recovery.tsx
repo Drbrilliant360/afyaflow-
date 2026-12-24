@@ -17,7 +17,7 @@ export default function Recovery() {
   const urgent = useStore((s) => s.urgent)
   const t = useT(), l = useL()
   return (
-    <div className="flex flex-col gap-step-5 rail:gap-step-8 max-w-[960px]">
+    <div className="flex flex-col gap-step-5 rail:gap-step-8 page-read">
       {urgent && (
         <Notice tone="urgent" icon={ShieldAlert} role="alert" className="p-step-5">
           <p className="font-title text-title-row-mobile md:text-title-row">{t('Seek urgent medical care now. Do not wait for a message from the clinic.', 'Tafuta huduma ya dharura sasa. Usisubiri ujumbe kutoka kliniki.')}</p>

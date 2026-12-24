@@ -29,6 +29,9 @@
   :where(button, summary, [role='tab'], a, label):not(.pressable):active:not(:disabled) { opacity: 0.65; }
   button, a, summary, label { touch-action: manipulation; }
 
+  /* Header photo spans the page; the reading column under it keeps one width. */
+  .page-read > :not(.page-banner) { width: 100%; max-width: 920px; }
+
   /* Loading. `late` keeps fast answers from flashing a placeholder. */
   .spin { animation: spin 700ms linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -45,6 +48,8 @@
   /* Right panel / dialog: transitions (interruptible), not keyframes. */
   dialog.af-dialog { opacity: 0; transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-drawer), overlay 260ms allow-discrete, display 260ms allow-discrete; }
   dialog.af-dialog[open] { opacity: 1; transform: none; }
+  /* A closing dialog no longer takes clicks, so a double-click cannot submit twice. */
+  dialog.af-dialog:not([open]) { pointer-events: none; }
   dialog.af-dialog.af-center { transform: scale(0.97); }
   dialog.af-dialog.af-side { transform: translateX(24px); }
   dialog.af-dialog.af-center[open], dialog.af-dialog.af-side[open] { transform: none; }
