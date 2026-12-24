@@ -3,7 +3,7 @@ import { Activity, AlarmClock, AlarmClockOff, BellOff, BellRing, Building2, Cale
 import { useStore, type Reminder } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { DEMO_NOW } from '../../data/demo'
-import { Button, ButtonLink, Card, Chip, Dialog, Emblem, EmptyState, Field, Meta, Mono, Notice, PageTitle, Pill, RowTitle, Select, Switch, Tabs , Time24 } from '../../ui'
+import { Button, ButtonLink, Card, Chip, Dialog, Emblem, EmptyState, Field, FieldError, Meta, Mono, Notice, PageTitle, Pill, RowTitle, Select, Switch, Tabs, Time24 } from '../../ui'
 import { isQuiet, useQuietHours } from './quietHours'
 
 type Tab = 'upcoming' | 'history'
@@ -34,11 +34,13 @@ export default function Reminders() {
   const allow = async () => {
     if (typeof Notification === 'undefined') {
       setNotifications('denied')
-      showToast(t('This browser cannot show notifications. Your in-app schedule still works.', 'Kivinjari hiki hakiwezi kuonyesha arifa. Ratiba yako ndani ya programu bado inafanya kazi.'))
+      showToast(t('This browser cannot show notifications. Your in-app schedule still works.', 'Kivinjari hiki hakiwezi kuonyesha arifa. Ratiba yako ndani ya programu bado inafanya kazi.'), 'error')
       return
     }
     const result = await Notification.requestPermission()
     setNotifications(result)
+    if (result === 'granted') showToast(t('Notifications are on for this device', 'Arifa zimewashwa kwenye kifaa hiki'))
+    else if (result === 'denied') showToast(t('Notifications are blocked. You can allow them in your browser settings for this site.', 'Arifa zimezuiwa. Unaweza kuziruhusu kwenye mipangilio ya kivinjari chako kwa tovuti hii.'), 'error')
   }
 
   return (
@@ -186,7 +188,7 @@ function ReminderDialog({ editing, onClose, kindLabel, day }: { editing: Reminde
           {DAYS.map((d) => <Chip key={d} selected={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>{day(d)}</Chip>)}
         </div>
       </fieldset>
-      {error && <p role="alert" className="font-label text-label-meta text-danger">{error}</p>}
+      {error ? <FieldError>{error}</FieldError> : unchanged && <Meta>{t('Change the time or the days to save.', 'Badili muda au siku ili kuhifadhi.')}</Meta>}
     </Dialog>
   )
 }

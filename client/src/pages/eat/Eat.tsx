@@ -5,7 +5,7 @@ import { purchaseTotal, totalVerified, useStore } from '../../store'
 import { L, pick, tzs, useL, useT } from '../../lib/i18n'
 import { RECIPES, type Recipe } from '../../data/demo'
 import { PHOTOS } from '../../lib/photos'
-import { Button, ButtonLink, Card, Chip, cn, Dialog, Field, Input, Meta, Mono, Notice, PageBanner, Photo, RemovableChip, RowTitle, SectionTitle, Select, Tabs } from '../../ui'
+import { Button, ButtonLink, Card, Chip, cn, Dialog, Field, FieldError, focusFirstInvalid, Input, Meta, Mono, Notice, PageBanner, Photo, RemovableChip, RowTitle, SectionTitle, Select, Tabs } from '../../ui'
 import { SharedPhoto, useOpenPhoto } from '../../ui/motion'
 import ShoppingList from './ShoppingList'
 
@@ -26,6 +26,7 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
   const [nearby, setNearby] = useState(false)
   const [editBudget, setEditBudget] = useState(false)
   const [entry, setEntry] = useState('')
+  const [entryError, setEntryError] = useState('')
   const b = food.budget
   const name = (p: string) => (lang === 'sw' ? SW[p] ?? p : p)
   const meal = { Dinner: t('Dinner', 'Chakula cha jioni'), Lunch: t('Lunch', 'Chakula cha mchana'), Breakfast: t('Breakfast', 'Kifungua kinywa') }[b.meal] ?? b.meal
@@ -33,8 +34,14 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
   const add = (e: FormEvent) => {
     e.preventDefault()
     const v = entry.trim()
-    if (v && !food.pantry.some((p) => p.toLowerCase() === v.toLowerCase())) setPantry([...food.pantry, v[0].toUpperCase() + v.slice(1)])
-    setEntry('')
+    const twin = food.pantry.some((p) => p.toLowerCase() === v.toLowerCase() || name(p).toLowerCase() === v.toLowerCase())
+    if (!v || twin) {
+      setEntryError(!v ? t('Type an item first, for example Beans.', 'Andika kitu kwanza, kwa mfano Maharage.') : t(`${v} is already in your kitchen list.`, `${v} tayari ipo kwenye orodha ya jiko lako.`))
+      focusFirstInvalid()
+      return
+    }
+    setPantry([...food.pantry, v[0].toUpperCase() + v.slice(1)])
+    setEntry(''); setEntryError('')
   }
   const has = (r: Recipe) => r.ingredients.filter((i) => i.atHome || food.pantry.some((p) => i.name.en.toLowerCase().includes(p.toLowerCase()))).length
   const recipes = RECIPES
@@ -48,9 +55,10 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
         {food.pantry.length === 0 && <Meta>{t('Nothing listed yet.', 'Hakuna kilichoorodheshwa bado.')}</Meta>}
       </div>
       <form onSubmit={add} className="flex gap-step-2 max-w-md">
-        <Input value={entry} onChange={(e) => setEntry(e.target.value)} placeholder={t('Add an item you have', 'Ongeza kitu ulichonacho')} aria-label={t('Add an item you have', 'Ongeza kitu ulichonacho')} />
-        <Button type="submit" variant="secondary" icon={Plus} disabled={!entry.trim()}>{t('Add', 'Ongeza')}</Button>
+        <Input value={entry} aria-describedby={entryError ? 'pantry-note' : undefined} invalid={!!entryError} onChange={(e) => { setEntry(e.target.value); setEntryError('') }} placeholder={t('Add an item you have', 'Ongeza kitu ulichonacho')} aria-label={t('Add an item you have', 'Ongeza kitu ulichonacho')} />
+        <Button type="submit" variant="secondary" icon={Plus}>{t('Add', 'Ongeza')}</Button>
       </form>
+      {entryError && <FieldError id="pantry-note">{entryError}</FieldError>}
     </div>
   )
 

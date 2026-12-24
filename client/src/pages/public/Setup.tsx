@@ -71,7 +71,7 @@ export default function Setup() {
   const usePlan = () => {
     const pending = [1, 2, 3, 4].map((s) => (s === 4 && !safetyAnswered(a) ? { en: 'Answer the safety questions first.', sw: 'Jibu maswali ya usalama kwanza.' } : stepBlocked(s, a)))
     const first = pending.findIndex((r) => r !== null)
-    if (first >= 0) { showToast(pick(lang, pending[first]!)); go(first + 1); return }
+    if (first >= 0) { showToast(pick(lang, pending[first]!), 'error'); go(first + 1); return }
     if (relevant(5, a)) updateToday(withheld(a) ? { status: 'paused' } : { start: a.start, minutes: a.minutes, place: a.facility, status: 'upnext' })
     if (relevant(6, a)) { setBudget({ amount: a.amount, people: a.household, period: a.period }); setPantry(a.pantry) }
     setPrefs({ guidance: a.guidance, lowData: a.guidance === 'illustrated' })

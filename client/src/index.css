@@ -24,6 +24,21 @@
   .pressable { transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
   .pressable:active:not(:disabled) { transform: scale(0.97); }
 
+  /* Every control answers on press, at once: no delay, no transition on the way down. */
+  .pressable:active:not(:disabled) { filter: brightness(0.93); }
+  :where(button, summary, [role='tab'], a, label):not(.pressable):active:not(:disabled) { opacity: 0.65; }
+  button, a, summary, label { touch-action: manipulation; }
+
+  /* Loading. `late` keeps fast answers from flashing a placeholder. */
+  .spin { animation: spin 700ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .skeleton { background-color: #E4E4E7; animation: skeleton 1400ms ease-in-out infinite; }
+  @keyframes skeleton { 50% { opacity: 0.55; } }
+  .late, .top-progress { animation: late 200ms ease 180ms both; }
+  @keyframes late { from { opacity: 0; } }
+  .top-progress-bar { animation: topProgress 1100ms var(--ease-in-out) infinite; }
+  @keyframes topProgress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
   .tnum { font-variant-numeric: tabular-nums; }
   .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 
@@ -138,4 +153,8 @@ html[data-reduced-motion='true'] :is(.rise, .settle, .step-in, .tick-badge, .tic
 html[data-reduced-motion='true'] :is(.toast, .menu-down) { transform: none !important; }
 html[data-reduced-motion='true'] :is(.grow-x, .accordion .chevron), html[data-reduced-motion='true'] .accordion details::details-content { transition: none; }
 html[data-reduced-motion='true']::view-transition-group(*), html[data-reduced-motion='true']::view-transition-old(*), html[data-reduced-motion='true']::view-transition-new(*) { animation: none !important; }
+/* Loading still shows without movement: the spinner and bar pulse instead of travelling. */
+@media (prefers-reduced-motion: reduce) { .spin, .top-progress-bar { animation: skeleton 1400ms ease-in-out infinite; } .top-progress-bar { width: 100%; } }
+html[data-reduced-motion='true'] :is(.spin, .top-progress-bar) { animation: skeleton 1400ms ease-in-out infinite; }
+html[data-reduced-motion='true'] .top-progress-bar { width: 100%; }
 @media print { [data-reveal='out'] { opacity: 1; transform: none; } }

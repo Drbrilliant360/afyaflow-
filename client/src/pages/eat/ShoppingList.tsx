@@ -3,7 +3,7 @@ import { CalendarPlus, House, LockKeyhole, Plus, ShoppingBasket, Trash2, Triangl
 import { shoppingEstimate, useStore, type ShopItem } from '../../store'
 import { pick, tzs, useL, useT, type Bi } from '../../lib/i18n'
 import { recipeById } from '../../data/demo'
-import { Button, ButtonLink, Card, Chip, cn, Dialog, EmptyState, Field, IconButton, Input, Meta, Mono, Notice, RowTitle, Select, TextButton, TextLink } from '../../ui'
+import { Button, ButtonLink, Card, Chip, cn, Dialog, EmptyState, Field, focusFirstInvalid, IconButton, Input, Meta, Mono, Notice, RowTitle, Select, TextButton, TextLink } from '../../ui'
 
 const GROUPS: { id: ShopItem['group']; label: Bi }[] = [
   { id: 'Vegetables', label: { en: 'Vegetables', sw: 'Mboga' } },
@@ -21,6 +21,8 @@ export default function ShoppingList() {
   const setReceiptTotal = useStore((s) => s.setReceiptTotal), showToast = useStore((s) => s.showToast)
   const [dialog, setDialog] = useState<null | 'add' | 'budget'>(null)
   const [receipt, setReceipt] = useState(receiptTotal?.toString() ?? '')
+  const [receiptTried, setReceiptTried] = useState(false)
+  const receiptBad = receipt !== '' && num(receipt) === null
   const recipe = recipeById(recipeId)
 
   if (items.length === 0) {
@@ -79,7 +81,7 @@ export default function ShoppingList() {
                           </Field>
                         </div>
                         <Chip icon={House} selected={i.haveIt} onClick={() => update(i.id, { haveIt: !i.haveIt, bought: false })}>{t('Already have this', 'Tayari ninayo')}</Chip>
-                        <IconButton icon={Trash2} label={t(`Remove ${i.name}`, `Ondoa ${name}`)} onClick={() => remove(i.id)} />
+                        <IconButton icon={Trash2} label={t(`Remove ${i.name}`, `Ondoa ${name}`)} onClick={() => { remove(i.id); showToast(t(`${i.name} removed from your list`, `${name} imeondolewa kwenye orodha yako`)) }} />
                       </div>
                     </li>
                   )
@@ -112,8 +114,8 @@ export default function ShoppingList() {
         )}
         <Button variant="secondary" icon={Wallet} onClick={() => setDialog('budget')}>{t('Edit budget', 'Badili bajeti')}</Button>
 
-        <form className="flex flex-col gap-step-2 border-t border-outline-variant pt-step-4" onSubmit={(e) => { e.preventDefault(); setReceiptTotal(num(receipt)); showToast(num(receipt) === null ? t('Receipt total cleared', 'Jumla ya risiti imefutwa') : t('Receipt total saved', 'Jumla ya risiti imehifadhiwa')) }}>
-          <Field label={t('Receipt total', 'Jumla ya risiti')} htmlFor="receipt" optional={t('optional', 'si lazima')}>
+        <form className="flex flex-col gap-step-2 border-t border-outline-variant pt-step-4" noValidate onSubmit={(e) => { e.preventDefault(); if (receiptBad || (receipt === '' && receiptTotal === null)) { setReceiptTried(true); focusFirstInvalid(e.currentTarget); return } setReceiptTried(false); setReceiptTotal(num(receipt)); showToast(num(receipt) === null ? t('Receipt total cleared', 'Jumla ya risiti imefutwa') : t('Receipt total saved', 'Jumla ya risiti imehifadhiwa')) }}>
+          <Field label={t('Receipt total', 'Jumla ya risiti')} htmlFor="receipt" optional={t('optional', 'si lazima')} error={receiptBad ? t('Enter the total as a number, 0 or more.', 'Weka jumla kwa namba, 0 au zaidi.') : receiptTried && receipt === '' ? t('Enter the total from your receipt first.', 'Weka kwanza jumla iliyo kwenye risiti yako.') : undefined}>
             <Input id="receipt" mono type="number" inputMode="numeric" min={0} placeholder="TZS" value={receipt} onChange={(e) => setReceipt(e.target.value)} />
           </Field>
           <Button type="submit">{t('Save receipt total', 'Hifadhi jumla ya risiti')}</Button>
@@ -147,10 +149,13 @@ function AddItem({ open, onClose }: { open: boolean; onClose: () => void }) {
   const items = useStore((s) => s.food.shopping)
   const add = useStore((s) => s.addShopItem), update = useStore((s) => s.updateShopItem), showToast = useStore((s) => s.showToast)
   const [f, setF] = useState({ name: '', qty: '', group: 'Pantry' as ShopItem['group'], price: '' })
-  const submit = (e: FormEvent) => {
+  const [tried, setTried] = useState(false)
+  const badPrice = f.price !== '' && num(f.price) === null
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const name = f.name.trim(), qty = f.qty.trim(), price = num(f.price)
-    if (!name) return
+    if (!name || badPrice) { setTried(true); focusFirstInvalid(e.currentTarget); return }
+    setTried(false)
     const twin = items.find((i) => i.name.toLowerCase() === name.toLowerCase() || i.nameSw?.toLowerCase() === name.toLowerCase())
     if (twin) {
       update(twin.id, { qty: qty ? `${twin.qty} + ${qty}` : twin.qty, estimate: price === null ? twin.estimate : (twin.estimate ?? 0) + price, haveIt: false })
@@ -163,16 +168,16 @@ function AddItem({ open, onClose }: { open: boolean; onClose: () => void }) {
     onClose()
   }
   return (
-    <Dialog open={open} onClose={onClose} title={t('Add item', 'Ongeza bidhaa')}>
-      <form onSubmit={submit} className="flex flex-col gap-step-4">
-        <Field label={t('Item', 'Bidhaa')} htmlFor="add-name"><Input id="add-name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+    <Dialog open={open} onClose={() => { setTried(false); onClose() }} title={t('Add item', 'Ongeza bidhaa')}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-step-4">
+        <Field label={t('Item', 'Bidhaa')} htmlFor="add-name" error={tried && !f.name.trim() ? t('Enter the item name.', 'Weka jina la bidhaa.') : undefined}><Input id="add-name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={t('Amount', 'Kiasi')} htmlFor="add-qty" hint={t('e.g. 1 bunch, 500 g', 'mf. fungu 1, g 500')}><Input id="add-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>
         <Field label={t('Group', 'Kundi')} htmlFor="add-group">
           <Select id="add-group" value={f.group} onChange={(e) => setF({ ...f, group: e.target.value as ShopItem['group'] })}>
             {GROUPS.map((g) => <option key={g.id} value={g.id}>{pick(lang, g.label)}</option>)}
           </Select>
         </Field>
-        <Field label={t('Estimated price', 'Bei ya makadirio')} htmlFor="add-price" optional={t('optional', 'si lazima')} hint={t('TZS. Leave empty if you do not know it.', 'TZS. Acha wazi kama huijui.')}><Input id="add-price" mono type="number" inputMode="numeric" min={0} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
+        <Field label={t('Estimated price', 'Bei ya makadirio')} htmlFor="add-price" error={tried && badPrice ? t('Enter the price as a number, 0 or more.', 'Weka bei kwa namba, 0 au zaidi.') : undefined} optional={t('optional', 'si lazima')} hint={t('TZS. Leave empty if you do not know it.', 'TZS. Acha wazi kama huijui.')}><Input id="add-price" mono type="number" inputMode="numeric" min={0} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-step-2">
           <Button variant="secondary" onClick={onClose}>{l('cancel')}</Button>
           <Button type="submit" icon={Plus}>{t('Add item', 'Ongeza bidhaa')}</Button>
@@ -200,7 +205,7 @@ function EditBudget({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog open={open} onClose={onClose} title={t('Edit budget', 'Badili bajeti')}>
       <form onSubmit={submit} className="flex flex-col gap-step-4">
         <Field label={t('Meal limit (TZS)', 'Kikomo cha mlo (TZS)')} htmlFor="bud-amount" error={a === null || a <= 0 ? t('Enter an amount above 0.', 'Weka kiasi kinachozidi 0.') : undefined}><Input id="bud-amount" mono type="number" inputMode="numeric" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-        <Field label={t('People (1–6)', 'Watu (1–6)')} htmlFor="bud-people"><Input id="bud-people" mono type="number" inputMode="numeric" min={1} max={6} value={people} onChange={(e) => setPeople(e.target.value)} /></Field>
+        <Field label={t('People (1–6)', 'Watu (1–6)')} htmlFor="bud-people" error={!(Number.isInteger(p) && p >= 1 && p <= 6) ? t('Enter a whole number from 1 to 6.', 'Weka namba kamili kati ya 1 na 6.') : undefined}><Input id="bud-people" mono type="number" inputMode="numeric" min={1} max={6} value={people} onChange={(e) => setPeople(e.target.value)} /></Field>
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-step-2">
           <Button variant="secondary" onClick={onClose}>{l('cancel')}</Button>
           <Button type="submit" disabled={!valid}>{l('saveChanges')}</Button>

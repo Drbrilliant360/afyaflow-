@@ -6,7 +6,8 @@ import { isApiError, privacy as privacyApi, type AccessLogEntry, type DataReques
 import { clearDeviceData, downloadJson } from '../../lib/device'
 import { toEAT } from '../../lib/time'
 import { fmtDate } from '../recovery/status'
-import { Button, Card, Checkbox, Dialog, Field, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Switch, TextLink, Textarea } from '../../ui'
+import { Button, Card, Checkbox, Dialog, Field, FieldError, focusFirstInvalid, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Switch, Textarea, TextLink } from '../../ui'
+import { SkeletonRows } from '../../ui/feedback'
 
 type Open = null | 'review' | 'stop' | 'correct' | 'delete'
 const FIELDS = ['Assigned plan progress', 'Check-in answers', 'Review requests']
@@ -24,9 +25,12 @@ export default function Privacy() {
   const [open, setOpen] = useState<Open>(null)
   const [fields, setFields] = useState(sharing.fields)
   const [correction, setCorrection] = useState('')
+  const [correctionTried, setCorrectionTried] = useState(false)
   const [step, setStep] = useState(1)
   const [understood, setUnderstood] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<null | 'copy' | 'correction' | 'download' | 'erase'>(null)
+  const loading = useStore((s) => !!s.loading.requests)
+  const [accessState, setAccessState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [error, setError] = useState('')
   const [loadFailed, setLoadFailed] = useState(false)
   const [access, setAccess] = useState<AccessLogEntry[] | null>(null)
@@ -37,7 +41,8 @@ export default function Privacy() {
   useEffect(() => {
     if (open !== 'review' || !signedIn) return
     let live = true
-    privacyApi.accessLog().then((r) => { if (live) setAccess(r.entries) }).catch(() => { if (live) setAccess(null) })
+    setAccessState('loading')
+    privacyApi.accessLog().then((r) => { if (live) { setAccess(r.entries); setAccessState('ready') } }).catch(() => { if (live) { setAccess(null); setAccessState('failed') } })
     return () => { live = false }
   }, [open, signedIn])
 
@@ -50,10 +55,10 @@ export default function Privacy() {
   const openCopy = requests.some((r) => r.kind === 'copy' && (r.local || r.status === 'received' || r.status === 'in_progress'))
 
   const record = async (kind: 'copy' | 'correction', detail?: string) => {
-    setBusy(true); setError('')
+    setBusy(kind); setError('')
     const out = await requestData(kind, detail)
-    setBusy(false)
-    if (!out.ok) { const msg = out.message || unreachable; if (kind === 'correction') setError(msg); else showToast(msg); return false }
+    setBusy(null)
+    if (!out.ok) { const msg = out.message || unreachable; if (kind === 'correction') setError(msg); else showToast(msg, 'error'); return false }
     const done = kind === 'copy' ? t('Copy request recorded', 'Ombi la nakala limerekodiwa') : t('Correction request recorded', 'Ombi la marekebisho limerekodiwa')
     showToast(out.on === 'server' ? done : `${done} · ${t('kept on this device', 'limehifadhiwa kwenye kifaa hiki')}`)
     return true
@@ -63,27 +68,28 @@ export default function Privacy() {
       // No server holds anything: the copy is what this browser keeps.
       const { toast: _toast, ...state } = useStore.getState()
       downloadJson('afyaflow-this-device.json', JSON.parse(JSON.stringify({ exportedAt: new Date().toISOString(), source: 'this device only', record: state })))
+      showToast(t("This device's data was downloaded", 'Data ya kifaa hiki imepakuliwa'))
       return
     }
-    setBusy(true)
+    setBusy('download')
     try {
       downloadJson('afyaflow-record.json', await privacyApi.exportRecord())
       showToast(t('Your record was downloaded', 'Rekodi yako imepakuliwa'))
       setLoadFailed(!(await loadDataRequests())) // the export completes an open copy request
     } catch (e) {
-      showToast(isApiError(e) && !e.unreachable ? e.message : t('The server could not be reached. No file was produced.', 'Seva haikupatikana. Hakuna faili lililotolewa.'))
+      showToast(isApiError(e) && !e.unreachable ? e.message : t('The server could not be reached. No file was produced.', 'Seva haikupatikana. Hakuna faili lililotolewa.'), 'error')
     }
-    setBusy(false)
+    setBusy(null)
   }
   const erase = async () => {
     if (!signedIn) { clearDeviceData(); return }
-    setBusy(true); setError('')
+    setBusy('erase'); setError('')
     try {
       await privacyApi.request('deletion') // the dated request; it is erased with the account
       await privacyApi.deleteAccount()
       clearDeviceData()
     } catch (e) {
-      setBusy(false)
+      setBusy(null)
       if (isApiError(e) && e.unauthenticated) useStore.getState().clearSession()
       setError(isApiError(e) && e.code === 'demo_account' ? t('This is a fictional demo account, so the server refused to erase it. The deletion request was recorded and nothing was deleted.', 'Hii ni akaunti ya majaribio ya kubuni, kwa hiyo seva imekataa kuifuta. Ombi la kufuta limerekodiwa na hakuna kilichofutwa.')
         : isApiError(e) && !e.unreachable ? `${e.message} ${t('Nothing was deleted.', 'Hakuna kilichofutwa.')}`
@@ -93,8 +99,8 @@ export default function Privacy() {
   }
 
   const field = (f: string) => (lang === 'sw' ? FIELDS_SW[f] ?? f : f)
-  const close = () => { setOpen(null); setStep(1); setUnderstood(false); setCorrection(''); setError('') }
-  const cancel = <Button variant="secondary" onClick={close} disabled={busy && open === 'delete'}>{l('cancel')}</Button>
+  const close = () => { setOpen(null); setStep(1); setUnderstood(false); setCorrection(''); setCorrectionTried(false); setError('') }
+  const cancel = <Button variant="secondary" onClick={close} disabled={busy === 'erase' || busy === 'correction'}>{l('cancel')}</Button>
   const permissionLabel = { default: t('Not decided yet', 'Bado haijaamuliwa'), granted: t('Allowed', 'Imeruhusiwa'), denied: t('Not allowed', 'Haijaruhusiwa') }[permission]
 
   return (
@@ -150,11 +156,12 @@ export default function Privacy() {
         <SectionTitle id="data-heading">{t('Your information', 'Taarifa zako')}</SectionTitle>
         <Card className="flex flex-col gap-step-3" aria-live="polite">
           <div className="flex flex-wrap gap-step-2">
-            <Button variant="secondary" size="sm" icon={Download} disabled={busy || openCopy} onClick={() => void record('copy')}>{t('Request a copy', 'Omba nakala')}</Button>
+            <Button variant="secondary" size="sm" icon={Download} busy={busy === 'copy'} disabled={openCopy} onClick={() => void record('copy')}>{t('Request a copy', 'Omba nakala')}</Button>
             <Button variant="secondary" size="sm" icon={Pencil} onClick={() => setOpen('correct')}>{t('Correct information', 'Sahihisha taarifa')}</Button>
             <Button variant="ghost" size="sm" icon={Trash2} className="!text-danger" onClick={() => setOpen('delete')}>{signedIn ? t('Delete account', 'Futa akaunti') : t('Clear this device', 'Futa data ya kifaa hiki')}</Button>
           </div>
           {loadFailed && <Notice tone="warn" icon={Info} role="status">{t('Your requests could not be loaded from the server. This list shows only what this device has.', 'Maombi yako hayakuweza kupakiwa kutoka kwenye seva. Orodha hii inaonyesha kilichopo kwenye kifaa hiki tu.')}</Notice>}
+          {loading && requests.length === 0 && <SkeletonRows rows={2} label={t('Loading your requests', 'Inapakia maombi yako')} />}
           {requests.length > 0 && (
             <ul className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant" aria-label={t('Your requests', 'Maombi yako')}>
               {requests.map((r) => (
@@ -171,7 +178,7 @@ export default function Privacy() {
           )}
           {requests.some((r) => r.kind === 'copy') && (
             <div className="flex flex-col gap-step-2">
-              <Button variant="secondary" size="sm" icon={FileDown} className="self-start" disabled={busy} onClick={() => void download()}>{signedIn ? t('Download my record (JSON)', 'Pakua rekodi yangu (JSON)') : t("Download this device's data (JSON)", 'Pakua data ya kifaa hiki (JSON)')}</Button>
+              <Button variant="secondary" size="sm" icon={FileDown} className="self-start" busy={busy === 'download'} onClick={() => void download()}>{busy === 'download' ? t('Preparing your file…', 'Inaandaa faili lako…') : signedIn ? t('Download my record (JSON)', 'Pakua rekodi yangu (JSON)') : t("Download this device's data (JSON)", 'Pakua data ya kifaa hiki (JSON)')}</Button>
               <Meta>{signedIn
                 ? t('The file holds everything stored about your account. Keep it somewhere private.', 'Faili lina kila kilichohifadhiwa kuhusu akaunti yako. Lihifadhi mahali pa faragha.')
                 : t('You are not signed in, so no server holds a record. The file contains only what is kept on this device.', 'Hujaingia, kwa hiyo hakuna seva yenye rekodi. Faili lina kilichohifadhiwa kwenye kifaa hiki tu.')}</Meta>
@@ -188,7 +195,9 @@ export default function Privacy() {
           {FIELDS.map((f) => <Checkbox key={f} checked={fields.includes(f)} onChange={(v) => setFields(v ? [...fields, f] : fields.filter((x) => x !== f))}>{field(f)}</Checkbox>)}
         </div>
         <Notice icon={ShieldCheck}>{t('Meals, costs and notes you write for yourself are never shared with a clinic.', 'Milo, gharama na maelezo unayojiandikia hayashirikiwi kamwe na kliniki.')}</Notice>
-        {signedIn && access && (
+        {signedIn && accessState === 'loading' && <SkeletonRows rows={3} label={t('Loading who opened your record', 'Inapakia waliofungua rekodi yako')} />}
+        {signedIn && accessState === 'failed' && <Notice tone="warn" icon={Info} role="status">{t('The list of who opened your record could not be loaded. Close this and try again.', 'Orodha ya waliofungua rekodi yako haikuweza kupakiwa. Funga hapa kisha ujaribu tena.')}</Notice>}
+        {signedIn && accessState === 'ready' && access && (
           <section aria-labelledby="access-log" className="flex flex-col gap-step-2">
             <RowTitle as="h3"><span id="access-log">{t('Who opened your record', 'Nani alifungua rekodi yako')}</span></RowTitle>
             {access.length === 0 ? <Meta>{t('No clinic has opened or changed your record.', 'Hakuna kliniki iliyofungua au kubadilisha rekodi yako.')}</Meta> : (
@@ -216,19 +225,19 @@ export default function Privacy() {
       </Dialog>
 
       <Dialog open={open === 'correct'} onClose={close} title={t('Correct information', 'Sahihisha taarifa')}
-        footer={<>{cancel}<Button disabled={!correction.trim() || busy} onClick={() => void record('correction', correction.trim()).then((ok) => { if (ok) close() })}>{t('Record request', 'Rekodi ombi')}</Button></>}>
-        <Field label={t('What needs correcting?', 'Nini kinahitaji kusahihishwa?')} htmlFor="correction" hint={signedIn
+        footer={<>{cancel}<Button busy={busy === 'correction'} onClick={() => { if (!correction.trim()) { setCorrectionTried(true); focusFirstInvalid(); return } void record('correction', correction.trim()).then((ok) => { if (ok) close() }) }}>{busy === 'correction' ? t('Sending…', 'Inatuma…') : t('Record request', 'Rekodi ombi')}</Button></>}>
+        <Field label={t('What needs correcting?', 'Nini kinahitaji kusahihishwa?')} htmlFor="correction" error={correctionTried && !correction.trim() ? t('Describe what needs correcting.', 'Eleza kinachohitaji kusahihishwa.') : undefined} hint={signedIn
           ? t('Do not include symptoms or urgent concerns here. The request is saved with your account and waits for a person to review it.', 'Usiweke dalili au mambo ya dharura hapa. Ombi linahifadhiwa kwenye akaunti yako na linasubiri mtu alipitie.')
           : t('Do not include symptoms or urgent concerns here. You are not signed in, so this is kept on this device only and nobody receives it.', 'Usiweke dalili au mambo ya dharura hapa. Hujaingia, kwa hiyo hili linahifadhiwa kwenye kifaa hiki tu na hakuna anayelipokea.')}>
           <Textarea id="correction" value={correction} maxLength={400} onChange={(e) => setCorrection(e.target.value)} />
         </Field>
-        {error && <p role="alert" className="font-label text-label-meta text-danger">{error}</p>}
+        {error && <FieldError>{error}</FieldError>}
       </Dialog>
 
       <Dialog open={open === 'delete'} onClose={() => { if (!busy) close() }} title={signedIn ? t('Delete account', 'Futa akaunti') : t('Clear this device', 'Futa data ya kifaa hiki')}
         footer={<>{cancel}{step < 3
-          ? <Button variant="secondary" disabled={step === 2 && !understood} onClick={() => setStep(step + 1)}>{l('continue')}</Button>
-          : <Button variant="danger" disabled={busy} onClick={() => void erase()}>{signedIn ? t('Delete my account', 'Futa akaunti yangu') : t("Clear this device's data", 'Futa data ya kifaa hiki')}</Button>}</>}>
+          ? <Button variant="secondary" onClick={() => { if (step === 2 && !understood) { setError(t('Tick the box to confirm before you continue.', 'Weka alama kwenye kisanduku kuthibitisha kabla ya kuendelea.')); return } setError(''); setStep(step + 1) }}>{l('continue')}</Button>
+          : <Button variant="danger" busy={busy === 'erase'} onClick={() => void erase()}>{busy === 'erase' ? t('Deleting your account…', 'Inafuta akaunti yako…') : signedIn ? t('Delete my account', 'Futa akaunti yangu') : t("Clear this device's data", 'Futa data ya kifaa hiki')}</Button>}</>}>
         <Mono>{t(`Step ${step} of 3`, `Hatua ${step} kati ya 3`)}</Mono>
         {step === 1 && (signedIn ? <>
           <p className="font-body text-body-reading text-on-surface">{t('Deleting your account permanently erases it from the AfyaFlow server: your contact details, plans, saved items, notes, reminders, requests and clinic messages. Sharing with any clinic ends.', 'Kufuta akaunti yako kunaifuta kabisa kwenye seva ya AfyaFlow: mawasiliano yako, ratiba, vilivyohifadhiwa, maelezo, vikumbusho, maombi na jumbe za kliniki. Kushiriki na kliniki yoyote kunakoma.')}</p>
@@ -241,7 +250,7 @@ export default function Privacy() {
         {step === 3 && <Notice tone="warn" icon={Info}>{signedIn
           ? t('This is the final step. Your account is erased from the server now, you are signed out, and this device is cleared. It cannot be undone.', 'Hii ni hatua ya mwisho. Akaunti yako inafutwa kwenye seva sasa, unatolewa, na kifaa hiki kinasafishwa. Haiwezi kutenduliwa.')
           : t("This is the final step. This device's data is cleared now. No account is deleted because none exists on a server.", 'Hii ni hatua ya mwisho. Data ya kifaa hiki inafutwa sasa. Hakuna akaunti inayofutwa kwa sababu hakuna iliyopo kwenye seva.')}</Notice>}
-        {error && <p role="alert" className="font-label text-label-meta text-danger">{error}</p>}
+        {error && <FieldError>{error}</FieldError>}
       </Dialog>
     </div>
   )

@@ -119,7 +119,7 @@ The app is local-first. State lives in the browser (`client/src/store`) and each
 ## Not production-ready yet
 
 - **No message provider is connected or tested.** The webhook sender has not been exercised against a real gateway. Until one is configured, production cannot issue codes.
-- **Mirroring is best-effort.** Writes from one device reach the server in order, but a write made while offline is not queued or retried (review requests are the exception: they show as queued or failed and can be sent again), and there is no conflict handling between devices. `bootstrap` leaves out slices with nothing stored, so a list emptied on one device can linger on another.
+- **Mirroring is best-effort.** Writes from one device reach the server in order, and a write the server does not answer waits in memory: a bar says so, and it is sent again on reconnect or with "Try again". The waiting writes are lost if the page is closed. Review requests keep their own queued or failed state, and there is no conflict handling between devices. `bootstrap` leaves out slices with nothing stored, so a list emptied on one device can linger on another.
 - **The client still starts from fictional local data** (Asha's calendar, reminders, pantry) for a new account, as the prototype did. On first sign-in the calendar and reminders shown on the device are saved to the new account so screen and server agree; a real launch needs an empty starting state instead.
 - **The clinic screens show one patient.** The API handles any number of sharing patients (`GET /clinic/patients`, `?patient=` on bootstrap), but the client store holds a single recovery plan, and the demo clinician works on Neema K.
 - **A member with no clinic** is reported as "not sharing" with the first clinic in the table as the suggested recipient. There is no flow for choosing or connecting a clinic yet.
@@ -157,6 +157,7 @@ npm start
 | `client/src/main.tsx` | Entry point and routes |
 | `client/src/pages/` | One folder per area: public, today, move, eat, ask, recovery, progress, settings, clinic, misc |
 | `client/src/ui/` | Shared components (buttons, chips, tabs, dialog, day line) |
+| `client/src/ui/feedback.tsx`, `client/src/lib/pending.ts` | Loading bar, skeletons, error page and the unsaved-changes bar |
 | `client/src/ui/motion.tsx`, `client/src/index.css` | Scroll reveals, shared photos, entrances and their reduced-motion rules |
 | `client/src/shell/` | Member, focus-flow, public and clinic layouts |
 | `client/src/store/` | App state, persisted locally and mirrored to the API |

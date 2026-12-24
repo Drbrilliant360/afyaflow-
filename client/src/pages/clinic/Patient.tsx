@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Archive, ArrowLeft, CalendarPlus, CircleCheck, ClipboardList, FileCheck2, FileLock2, GitCompareArrows, Inbox, LockKeyhole, RotateCw, ShieldCheck, ShieldOff, UserRoundSearch } from 'lucide-react'
 import { useStore } from '../../store'
 import { CLINIC } from '../../data/demo'
-import { Button, ButtonLink, Card, Checkbox, Dialog, EmptyState, Field, Meta, Mono, Notice, PageTitle, Pill, RowTitle, Select, Tabs, Textarea } from '../../ui'
+import { Button, ButtonLink, Card, Checkbox, Dialog, EmptyState, Field, focusFirstInvalid, Meta, Mono, Notice, PageTitle, Pill, RowTitle, Select, Tabs, Textarea } from '../../ui'
 import { DeliveryPill, fmtDate, PLAN_STATUS } from '../recovery/status'
 
 type Tab = 'summary' | 'plan' | 'checkins' | 'messages' | 'history'
@@ -24,6 +24,7 @@ export default function Patient() {
   const open = reviews.filter((r) => r.status !== 'reviewed')
   const [target, setTarget] = useState('')
   const [decision, setDecision] = useState('')
+  const [tried, setTried] = useState(false)
   const targetId = open.some((r) => r.id === target) ? target : open[0]?.id ?? ''
 
   if (id !== 'neema') {
@@ -51,8 +52,9 @@ export default function Patient() {
   const why = mode === 'readonly' ? 'Read-only access: you can view but not record.' : mode === 'conflict' ? 'Resolve the conflict before recording.' : ''
   const st = PLAN_STATUS[recovery.status]
   const record = () => {
+    if (!decision.trim()) { setTried(true); focusFirstInvalid(); return }
     updateReview(targetId, { status: 'reviewed', decision: decision.trim(), owner: reviews.find((r) => r.id === targetId)?.owner ?? CLINIC.physio })
-    setDialog(false); setDecision('')
+    setDialog(false); setDecision(''); setTried(false)
     showToast('Decision recorded')
   }
   const reported = (
@@ -182,13 +184,13 @@ export default function Patient() {
       </aside>
 
       <Dialog open={dialog} onClose={() => setDialog(false)} title="Record decision"
-        footer={<><Button variant="secondary" onClick={() => setDialog(false)}>Cancel</Button><Button disabled={!decision.trim() || !targetId} onClick={record}>Record decision</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setDialog(false)}>Cancel</Button><Button disabled={!targetId} onClick={record}>Record decision</Button></>}>
         <Field label="Request" htmlFor="dec-target">
           <Select id="dec-target" value={targetId} onChange={(e) => setTarget(e.target.value)}>
             {open.map((r) => <option key={r.id} value={r.id}>{r.activity} · {r.changed}</option>)}
           </Select>
         </Field>
-        <Field label="Decision note" htmlFor="dec-note" hint="The patient sees this note with the request. Write the decision yourself; nothing is suggested.">
+        <Field label="Decision note" htmlFor="dec-note" error={tried && !decision.trim() ? 'Write the decision before recording it.' : undefined} hint="The patient sees this note with the request. Write the decision yourself; nothing is suggested.">
           <Textarea id="dec-note" value={decision} onChange={(e) => setDecision(e.target.value)} />
         </Field>
       </Dialog>

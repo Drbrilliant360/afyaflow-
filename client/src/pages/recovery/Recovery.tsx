@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Baby, Building2, CalendarClock, CalendarX, CircleCheck, ClipboardList, Clock, Eye, History, Link2, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, ShieldCheck, Stethoscope, Unlink, type LucideIcon } from 'lucide-react'
+import { Baby, Building2, CalendarClock, CalendarX, CircleAlert, CircleCheck, ClipboardList, Clock, Eye, History, Link2, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, ShieldCheck, Stethoscope, Unlink, type LucideIcon } from 'lucide-react'
 import { useStore, type PlanExercise } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
 import { toEAT } from '../../lib/time'
 import { PHOTOS } from '../../lib/photos'
 import { Button, ButtonLink, Card, Chip, Dialog, EmptyState, Meta, Mono, Notice, PageBanner, PageTitle, Pill, RowTitle, SectionTitle, Tabs, TextButton, TextLink } from '../../ui'
+import { SkeletonRows } from '../../ui/feedback'
 import { DELIVERY, DeliveryPill, fmtDate, PLAN_STATUS } from './status'
 
 type Tab = 'plan' | 'checkins' | 'clinic'
@@ -41,15 +42,17 @@ function Linked({ paused }: { paused: boolean }) {
   const { loadCare, respondAppointment, showToast } = useStore.getState()
   const [tab, setTab] = useState<Tab>('plan')
   const [open, setOpen] = useState<PlanExercise | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const loading = useStore((s) => !!s.loading.care)
+  const [loadFailed, setLoadFailed] = useState(false)
   // What the clinic sent: read again when the Clinic tab opens, so a new proposal or message shows without a reload.
-  useEffect(() => { if (tab === 'clinic') void loadCare() }, [tab, signedIn, loadCare])
+  useEffect(() => { if (tab === 'clinic') void loadCare().then((ok) => setLoadFailed(!ok)) }, [tab, signedIn, loadCare])
   const respond = async (id: string, confirmation: 'confirmed' | 'declined') => {
-    setBusy(true)
+    setBusy(id + confirmation)
     const out = await respondAppointment(id, confirmation)
-    setBusy(false)
+    setBusy(null)
     showToast(out.ok ? (confirmation === 'confirmed' ? t('Appointment confirmed', 'Miadi imethibitishwa') : t('Appointment declined', 'Miadi imekataliwa'))
-      : out.reason === 'unreachable' ? t('The server could not be reached. Your answer was not sent.', 'Seva haikupatikana. Jibu lako halijatumwa.') : t('Your answer was not saved.', 'Jibu lako halijahifadhiwa.'))
+      : out.reason === 'unreachable' ? t('The server could not be reached. Your answer was not sent.', 'Seva haikupatikana. Jibu lako halijatumwa.') : t('Your answer was not saved.', 'Jibu lako halijahifadhiwa.'), out.ok ? 'success' : 'error')
   }
   const confirmation = { confirmed: { label: t('Confirmed by you', 'Umethibitisha'), tone: 'teal' as const, icon: CircleCheck }, proposed: { label: t('Proposed · waiting for your answer', 'Imependekezwa · inasubiri jibu lako'), tone: 'warn' as const, icon: CalendarClock }, declined: { label: t('Declined by you', 'Umekataa'), tone: 'neutral' as const, icon: CalendarX } }
   const st = PLAN_STATUS[recovery.status]
@@ -151,6 +154,13 @@ function Linked({ paused }: { paused: boolean }) {
             <TextLink to="/recovery/help?urgent=1" icon={ShieldAlert}>{t('View emergency options', 'Angalia msaada wa dharura')}</TextLink>
           </div>
         </Card>
+        {loadFailed && (
+          <Notice tone="warn" icon={CircleAlert} role="status">
+            <p>{t('Messages and appointments could not be loaded. What is shown may be out of date.', 'Jumbe na miadi hazikuweza kupakiwa. Kinachoonyeshwa huenda ni cha zamani.')}</p>
+            <TextButton className="!text-inherit" onClick={() => void loadCare().then((ok) => setLoadFailed(!ok))}>{t('Try again', 'Jaribu tena')}</TextButton>
+          </Notice>
+        )}
+        {loading && !care.appointments.length && !care.messages.length && <SkeletonRows label={t('Loading messages and appointments', 'Inapakia jumbe na miadi')} />}
         {care.appointments.length > 0 && (
           <section aria-labelledby="care-appointments" className="flex flex-col gap-step-3">
             <SectionTitle id="care-appointments">{t('Appointments', 'Miadi')}</SectionTitle>
@@ -164,8 +174,8 @@ function Linked({ paused }: { paused: boolean }) {
                   <Meta>{a.format === 'Phone call' ? t('Phone call', 'Simu') : t('In person', 'Ana kwa ana')}</Meta>
                   {a.confirmation === 'proposed' && (
                     <div className="flex flex-wrap gap-step-2">
-                      <Button size="sm" disabled={busy} onClick={() => void respond(a.id, 'confirmed')}>{t('Confirm', 'Thibitisha')}</Button>
-                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => void respond(a.id, 'declined')}>{t('Decline', 'Kataa')}</Button>
+                      <Button size="sm" busy={busy === a.id + 'confirmed'} disabled={busy === a.id + 'declined'} onClick={() => void respond(a.id, 'confirmed')}>{t('Confirm', 'Thibitisha')}</Button>
+                      <Button variant="secondary" size="sm" busy={busy === a.id + 'declined'} disabled={busy === a.id + 'confirmed'} onClick={() => void respond(a.id, 'declined')}>{t('Decline', 'Kataa')}</Button>
                     </div>
                   )}
                 </li>

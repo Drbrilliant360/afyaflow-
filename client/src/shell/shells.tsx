@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowLeft, Bell, Bookmark, CalendarDays, ChartNoAxesCombined, ChevronsUpDown, ClipboardList, CookingPot, HeartHandshake, Inbox, Languages, LayoutDashboard, LogOut, Menu, MessagesSquare, Settings2, SunMedium, Users, WifiOff, X, CalendarClock, MessageSquare, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, CircleAlert, CircleCheck, Info, Bell, Bookmark, CalendarDays, ChartNoAxesCombined, ChevronsUpDown, ClipboardList, CookingPot, HeartHandshake, Inbox, Languages, LayoutDashboard, LogOut, Menu, MessagesSquare, Settings2, SunMedium, Users, WifiOff, X, CalendarClock, MessageSquare, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
 import { L, pick, useT, type Bi } from '../lib/i18n'
 import { DEMO_DATE_LABEL, DEMO_NOW } from '../data/demo'
+import { UnsavedBar } from '../ui/feedback'
 import { ButtonLink, cn, Dialog, Emblem, IconButton, Logo, Mono, Segmented } from '../ui'
 
 const PRIMARY: { to: string; label: Bi; icon: LucideIcon }[] = [
@@ -39,7 +40,7 @@ export function LanguageSwitch({ compact }: { compact?: boolean }) {
 
 function OfflineBar() {
   const online = useStore((s) => s.online), t = useT()
-  if (online) return null
+  if (online) return <UnsavedBar />
   return (
     <div role="status" className="bg-ink text-on-ink px-step-4 py-step-2 flex items-center gap-step-2 font-label text-label-meta">
       <WifiOff className="w-4 h-4 shrink-0" aria-hidden />
@@ -47,19 +48,36 @@ function OfflineBar() {
     </div>
   )
 }
+const TOAST = { success: { icon: CircleCheck, cls: 'bg-ink text-on-ink', mark: 'text-[#86D993]' }, info: { icon: Info, cls: 'bg-ink text-on-ink', mark: 'text-on-ink' }, error: { icon: CircleAlert, cls: 'bg-danger text-white', mark: 'text-white' } }
+/** Result of an action. Successes leave on their own; errors stay longer and can be closed. */
 export function Toast() {
+  const t = useT()
   const toast = useStore((s) => s.toast), hide = useStore((s) => s.hideToast)
-  useEffect(() => { if (!toast) return; const id = setTimeout(hide, 3200); return () => clearTimeout(id) }, [toast, hide])
+  useEffect(() => { if (!toast) return; const id = setTimeout(hide, toast.tone === 'error' ? 10_000 : 3200); return () => clearTimeout(id) }, [toast, hide])
   // Keep the last message mounted while it leaves.
   const [shown, setShown] = useState(toast)
   if (toast && toast !== shown) setShown(toast)
+  // Top layer, re-entered for each message, so it is never hidden behind an open dialog.
+  const layer = useRef<HTMLDivElement>(null)
+  const id = shown?.id
+  useEffect(() => {
+    const el = layer.current
+    if (!el?.showPopover) return
+    if (el.matches(':popover-open')) el.hidePopover()
+    if (id) el.showPopover()
+  }, [id])
+  const k = TOAST[shown?.tone ?? 'success']
+  const box = shown && (
+    <div key={shown.id} data-open={!!toast} onTransitionEnd={() => { if (!toast) setShown(null) }} className={cn('toast pointer-events-auto rounded-control pl-step-4 pr-step-4 py-step-3 font-label text-label-meta shadow-panel flex items-start gap-step-2 max-w-[560px]', k.cls)}>
+      <k.icon className={cn('w-5 h-5 shrink-0', k.mark)} strokeWidth={2} aria-hidden />
+      <span>{shown.text}</span>
+      {shown.tone === 'error' && <button type="button" onClick={hide} aria-label={t('Close message', 'Funga ujumbe')} className="-my-step-3 -mr-step-3 w-[44px] h-[44px] shrink-0 inline-flex items-center justify-center rounded-control"><X className="w-4 h-4" aria-hidden /></button>}
+    </div>
+  )
   return (
-    <div role="status" className="fixed z-50 inset-x-step-4 bottom-[96px] rail:bottom-step-8 flex justify-center pointer-events-none">
-      {shown && (
-        <div key={shown.id} data-open={!!toast} onTransitionEnd={() => { if (!toast) setShown(null) }} className="toast pointer-events-auto bg-ink text-on-ink rounded-control px-step-4 py-step-3 font-label text-label-meta shadow-panel">
-          {shown.text}
-        </div>
-      )}
+    <div ref={layer} popover="manual" className="fixed inset-auto left-0 bottom-[96px] rail:bottom-step-8 m-0 w-full max-w-none border-0 bg-transparent px-step-4 py-0 overflow-visible pointer-events-none">
+      <div role="status" className="flex justify-center">{shown?.tone !== 'error' && box}</div>
+      <div role="alert" className="flex justify-center">{shown?.tone === 'error' && box}</div>
     </div>
   )
 }

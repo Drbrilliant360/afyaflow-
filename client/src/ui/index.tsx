@@ -5,10 +5,10 @@
  * high-frequency actions (tabs, chips, nav), panels use interruptible transitions.
  * Entrances, scroll reveals and shared photos: see motion.tsx.
  */
-import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { createContext, forwardRef, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import clsx, { type ClassValue } from 'clsx'
-import { Check, ImageOff, X, type LucideIcon } from 'lucide-react'
+import { Check, CircleAlert, ImageOff, LoaderCircle, X, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
 import { photoAttrs } from '../lib/photos'
 
@@ -46,12 +46,15 @@ const btnBase = 'pressable inline-flex items-center justify-center gap-step-2 ro
 const sizes = { md: 'min-h-[48px] px-step-5', sm: 'min-h-[44px] px-step-4 text-label-meta' }
 
 interface BtnOwn { variant?: Variant; size?: 'md' | 'sm'; icon?: LucideIcon; iconRight?: LucideIcon; full?: boolean }
-export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & BtnOwn>(function Button(
-  { variant = 'primary', size = 'md', icon: I, iconRight: R, full, className, children, type = 'button', ...p }, ref,
+export const Spinner = ({ className }: { className?: string }) => <LoaderCircle className={cn('spin w-5 h-5 shrink-0', className)} strokeWidth={2} aria-hidden />
+/** `busy`: this button's own work is running. It shows a spinner, ignores more clicks and keeps focus. */
+export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & BtnOwn & { busy?: boolean }>(function Button(
+  { variant = 'primary', size = 'md', icon: I, iconRight: R, full, busy, className, children, type = 'button', onClick, ...p }, ref,
 ) {
   return (
-    <button ref={ref} type={type} className={cn(btnBase, sizes[size], variants[variant], full && 'w-full', className)} {...p}>
-      {I && <I className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden />}
+    <button ref={ref} type={type} aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={busy ? (e) => e.preventDefault() : onClick}
+      className={cn(btnBase, sizes[size], variants[variant], full && 'w-full', busy && 'cursor-progress', className)} {...p}>
+      {busy ? <Spinner /> : I && <I className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden />}
       <span>{children}</span>
       {R && <R className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden />}
     </button>
@@ -153,9 +156,11 @@ export const Mono = ({ children, className, as: As = 'p' }: { children: ReactNod
 /** `sizes` tells the browser how wide the photo is drawn, so small tiles fetch small files. */
 export function Photo({ src, alt, className, sizes = '(min-width: 1024px) 50vw, 100vw', eager }: { src: string; alt: string; className?: string; sizes?: string; eager?: boolean }) {
   const [failed, setFailed] = useState(false)
+  const [ready, setReady] = useState(false)
   const lowData = useStore((s) => s.prefs.lowData)
   if (failed) return <div role="img" aria-label={alt} className={cn('bg-primary-container text-primary/50 flex items-center justify-center', className)}><ImageOff className="w-6 h-6" strokeWidth={1.5} aria-hidden /></div>
-  return <img {...photoAttrs(src, lowData, sizes)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async" onError={() => setFailed(true)} className={cn('object-cover bg-surface-container', className)} />
+  return <img {...photoAttrs(src, lowData, sizes)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async"
+    ref={(el) => { if (el?.complete && el.naturalWidth) setReady(true) }} onLoad={() => setReady(true)} onError={() => setFailed(true)} className={cn('object-cover bg-surface-container', !ready && 'skeleton', className)} />
 }
 
 /** Decorative photo that fills its positioned parent. Removed entirely in low-data mode. */
@@ -228,21 +233,36 @@ export function OptionCard({ selected, icon: I, title, description, className, .
 }
 
 // ---- Forms -----------------------------------------------------------------
+const invalidCls = '!border-danger focus:!ring-danger bg-danger-container'
 const inputCls = 'w-full h-[48px] px-step-4 rounded-control border border-outline bg-surface font-body text-body-reading text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary disabled:bg-surface-container disabled:text-on-surface-variant'
+/** What a Field tells the control inside it, so errors are announced and marked without wiring each input. */
+const FieldCtx = createContext<{ describedBy?: string; invalid?: boolean }>({})
+/** Moves focus to the first field marked wrong. Call after a failed submit. */
+export const focusFirstInvalid = (root: ParentNode = document) => requestAnimationFrame(() => root.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
 export function Field({ label, hint, error, optional, htmlFor, children }: { label: string; hint?: string; error?: string; optional?: string; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-step-2">
       <label htmlFor={htmlFor} className="font-label text-label-meta font-semibold text-on-surface">{label}{optional && <span className="font-normal text-on-surface-variant"> · {optional}</span>}</label>
-      {children}
-      {error ? <p role="alert" className="font-label text-label-meta text-danger">{error}</p> : hint ? <p className="font-label text-label-meta text-on-surface-variant">{hint}</p> : null}
+      <FieldCtx.Provider value={{ describedBy: htmlFor && (error || hint) ? `${htmlFor}-note` : undefined, invalid: !!error }}>{children}</FieldCtx.Provider>
+      {error ? <FieldError id={htmlFor && `${htmlFor}-note`}>{error}</FieldError> : hint ? <p id={htmlFor && `${htmlFor}-note`} className="font-label text-label-meta text-on-surface-variant">{hint}</p> : null}
     </div>
   )
 }
+export const FieldError = ({ id, children }: { id?: string; children: ReactNode }) => (
+  <p id={id} role="alert" className="flex items-start gap-step-1 font-label text-label-meta text-danger"><CircleAlert className="w-4 h-4 shrink-0 mt-[2px]" strokeWidth={2} aria-hidden /><span>{children}</span></p>
+)
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { mono?: boolean; invalid?: boolean }>(function Input({ className, mono, invalid, ...p }, ref) {
-  return <input ref={ref} aria-invalid={invalid || undefined} className={cn(inputCls, mono && 'font-mono tnum', invalid && 'border-danger', className)} {...p} />
+  const f = useContext(FieldCtx), bad = invalid || f.invalid
+  return <input ref={ref} aria-invalid={bad || undefined} aria-describedby={f.describedBy} className={cn(inputCls, mono && 'font-mono tnum', bad && invalidCls, className)} {...p} />
 })
-export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(inputCls, 'pr-step-8', className)} {...p} />
-export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(inputCls, 'h-auto min-h-[96px] py-step-3', className)} {...p} />
+export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
+  const f = useContext(FieldCtx)
+  return <select aria-invalid={f.invalid || undefined} aria-describedby={f.describedBy} className={cn(inputCls, 'pr-step-8', f.invalid && invalidCls, className)} {...p} />
+}
+export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const f = useContext(FieldCtx)
+  return <textarea aria-invalid={f.invalid || undefined} aria-describedby={f.describedBy} className={cn(inputCls, 'h-auto min-h-[96px] py-step-3', f.invalid && invalidCls, className)} {...p} />
+}
 export function Switch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean }) {
   return (
     <label className={cn('flex items-center justify-between gap-step-4 min-h-[56px] py-step-2', disabled && 'opacity-50')}>

@@ -1,41 +1,45 @@
-import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './index.css'
 import { loadSession, useStore } from './store'
+import { track } from './lib/pending'
+import { ErrorBoundary, PageSkeleton, TopProgress } from './ui/feedback'
 import { motionReduced } from './ui/motion'
 import { useQuietHours } from './pages/progress/quietHours'
 import { AppShell, ClinicShell, PublicShell } from './shell/shells'
-const Home = lazy(() => import('./pages/public/Home'))
-const HowItWorks = lazy(() => import('./pages/public/HowItWorks'))
-const SignIn = lazy(() => import('./pages/public/SignIn'))
-const Setup = lazy(() => import('./pages/public/Setup'))
-const Today = lazy(() => import('./pages/today/Today'))
-const CheckIn = lazy(() => import('./pages/today/CheckIn'))
-const Move = lazy(() => import('./pages/move/Move'))
-const SessionPreview = lazy(() => import('./pages/move/SessionPreview'))
-const Player = lazy(() => import('./pages/move/Player'))
-const Finish = lazy(() => import('./pages/move/Finish'))
-const Eat = lazy(() => import('./pages/eat/Eat'))
-const RecipeCost = lazy(() => import('./pages/eat/RecipeCost'))
-const Swap = lazy(() => import('./pages/eat/Swap'))
-const Ask = lazy(() => import('./pages/ask/Ask'))
-const Recovery = lazy(() => import('./pages/recovery/Recovery'))
-const Help = lazy(() => import('./pages/recovery/Help'))
-const RequestReview = lazy(() => import('./pages/recovery/RequestReview'))
-const Progress = lazy(() => import('./pages/progress/Progress'))
-const Calendar = lazy(() => import('./pages/progress/Calendar'))
-const Recap = lazy(() => import('./pages/progress/Recap'))
-const Reminders = lazy(() => import('./pages/progress/Reminders'))
-const Saved = lazy(() => import('./pages/settings/Saved'))
-const Settings = lazy(() => import('./pages/settings/Settings'))
-const Privacy = lazy(() => import('./pages/settings/Privacy'))
-const Overview = lazy(() => import('./pages/clinic/Overview'))
-const Patient = lazy(() => import('./pages/clinic/Patient'))
-const Programme = lazy(() => import('./pages/clinic/Programme'))
-const Reviews = lazy(() => import('./pages/clinic/Reviews'))
-const Demo = lazy(() => import('./pages/misc/Demo'))
-const Components = lazy(() => import('./pages/misc/Components'))
+/** A page in its own file. The top bar shows while its code downloads. */
+const page = (load: () => Promise<{ default: ComponentType<any> }>) => lazy(() => track(load()))
+const Home = page(() => import('./pages/public/Home'))
+const HowItWorks = page(() => import('./pages/public/HowItWorks'))
+const SignIn = page(() => import('./pages/public/SignIn'))
+const Setup = page(() => import('./pages/public/Setup'))
+const Today = page(() => import('./pages/today/Today'))
+const CheckIn = page(() => import('./pages/today/CheckIn'))
+const Move = page(() => import('./pages/move/Move'))
+const SessionPreview = page(() => import('./pages/move/SessionPreview'))
+const Player = page(() => import('./pages/move/Player'))
+const Finish = page(() => import('./pages/move/Finish'))
+const Eat = page(() => import('./pages/eat/Eat'))
+const RecipeCost = page(() => import('./pages/eat/RecipeCost'))
+const Swap = page(() => import('./pages/eat/Swap'))
+const Ask = page(() => import('./pages/ask/Ask'))
+const Recovery = page(() => import('./pages/recovery/Recovery'))
+const Help = page(() => import('./pages/recovery/Help'))
+const RequestReview = page(() => import('./pages/recovery/RequestReview'))
+const Progress = page(() => import('./pages/progress/Progress'))
+const Calendar = page(() => import('./pages/progress/Calendar'))
+const Recap = page(() => import('./pages/progress/Recap'))
+const Reminders = page(() => import('./pages/progress/Reminders'))
+const Saved = page(() => import('./pages/settings/Saved'))
+const Settings = page(() => import('./pages/settings/Settings'))
+const Privacy = page(() => import('./pages/settings/Privacy'))
+const Overview = page(() => import('./pages/clinic/Overview'))
+const Patient = page(() => import('./pages/clinic/Patient'))
+const Programme = page(() => import('./pages/clinic/Programme'))
+const Reviews = page(() => import('./pages/clinic/Reviews'))
+const Demo = page(() => import('./pages/misc/Demo'))
+const Components = page(() => import('./pages/misc/Components'))
 
 function Effects() {
   const { pathname, hash } = useLocation()
@@ -57,7 +61,7 @@ function Effects() {
     document.documentElement.dataset.lowData = String(lowData)
   }, [reduced, lowData])
   // Load the signed-in account's record when the API is reachable; otherwise stay on local data.
-  useEffect(() => { loadSession().catch(() => {}) }, [])
+  useEffect(() => { track(loadSession()).catch(() => {}) }, [])
   // Quiet hours live in the Reminders screen's own store: keep it and the server copy in step.
   useEffect(() => {
     const fromServer = useStore.subscribe((s, prev) => {
@@ -76,7 +80,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Effects />
-      <Suspense fallback={null}>
+      <TopProgress />
+      <ErrorBoundary>
+      <Suspense fallback={<PageSkeleton />}>
       <Routes>
         <Route element={<PublicShell />}>
           <Route path="/" element={<Home />} />
@@ -126,6 +132,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   </StrictMode>,
 )
