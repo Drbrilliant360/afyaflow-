@@ -16,6 +16,9 @@
     "test": "tsx --test --test-concurrency=1 server/test/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-presigned-post": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
@@ -24,6 +27,7 @@
     "clsx": "^2.1.1",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "files-sdk": "^3.3.0",
     "lucide-react": "^1.96.0",
     "pg": "^8.23.1",
     "react": "^19.3.1",

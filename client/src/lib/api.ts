@@ -117,3 +117,36 @@ export const care = {
   list: () => api.get<{ messages: ClinicMessage[]; appointments: ClinicAppointment[] }>('/care'),
   respond: (id: string, confirmation: 'confirmed' | 'declined') => api.patch<void>(`/appointments/${encodeURIComponent(id)}`, { confirmation }),
 }
+
+/** A receipt photo in private storage. `url` is a signed link that stops working after `urlExpiresInSeconds`. */
+export interface Receipt { id: string; contentType: string; size: number; createdAt: string; url: string; urlExpiresInSeconds: number }
+export const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+type SignedUpload = { method: 'POST'; url: string; fields: Record<string, string> } | { method: 'PUT'; url: string; headers: Record<string, string> }
+
+export const receipts = {
+  list: () => api.get<{ receipts: Receipt[]; maxBytes: number; maxCount: number }>('/uploads/receipts'),
+  remove: (id: string) => api.del<void>(`/uploads/receipts/${encodeURIComponent(id)}`),
+  /**
+   * Three steps: the API signs an upload for this account, the browser sends the bytes straight to
+   * storage (they never pass through the API), then the API confirms the object and lists it.
+   */
+  async upload(file: Blob): Promise<Receipt> {
+    const signed = await api.post<{ id: string; upload: SignedUpload }>('/uploads/receipts', { contentType: file.type, size: file.size })
+    const up = signed.upload
+    let res: Response
+    try {
+      if (up.method === 'POST') {
+        const form = new FormData()
+        for (const [k, v] of Object.entries(up.fields)) form.append(k, v)
+        form.append('file', file) // the file goes last: storage ignores fields after it
+        res = await fetch(up.url, { method: 'POST', body: form })
+      } else {
+        res = await fetch(up.url, { method: 'PUT', headers: up.headers, body: file })
+      }
+    } catch {
+      throw new ApiError(0, 'network', 'The photo could not be sent.')
+    }
+    if (!res.ok) throw new ApiError(res.status, 'upload_failed', 'Storage did not accept the photo.')
+    return (await api.post<{ receipt: Receipt }>(`/uploads/receipts/${encodeURIComponent(signed.id)}/complete`)).receipt
+  },
+}

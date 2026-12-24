@@ -2,7 +2,7 @@
 
 Everyday health and lifestyle: guided movement, affordable local meals and physiotherapy follow-up for adults in Tanzania, in English and Kiswahili.
 
-React 19 · Vite · TypeScript · Tailwind CSS · Express · Neon Postgres
+React 19 · Vite · TypeScript · Tailwind CSS · Express · Neon Postgres and Object Storage
 
 > Prototype. Every person, clinic, price and plan in the app is fictional. Nothing here is clinical advice, and safety copy still needs local professional approval before any release.
 
@@ -45,6 +45,10 @@ Migrations are the ordered SQL files in `server/db/migrations/`. Each runs once,
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the API, so rate limits use the real client IP. |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to make state-changing requests. |
 | `TEST_DATABASE_URL` | `DATABASE_URL` | Server on which `npm test` creates and drops scratch databases. |
+| `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | none | Neon Object Storage (S3 API), written by `neon deploy` / `neon env pull`. Endpoint or keys missing: the receipt-photo routes answer 503 `storage_unavailable` and the control is hidden. |
+| `STORAGE_BUCKET` | `uploads` | Private bucket for member uploads. Declared in `neon.ts`. |
+
+The storage variables come from the Neon branch: `neon.ts` declares the private `uploads` bucket, and `neon deploy` provisions it and writes the values into `.env`. Nothing fails at start-up when they are absent.
 
 ## Sign-in and sessions
 
@@ -95,6 +99,7 @@ All paths are under `/api`. JSON in and out. Errors are always `{ "error": "..."
 | Today | `PATCH /today` · `POST /sessions` · `GET /sessions` · `PATCH /progress` (note, streak, week) |
 | Food | `PATCH /budget` · `PUT /pantry` · `PUT /shopping` · `PUT /meal-plan` (recipe, ingredient prices and swaps, receipt total) · `POST /price-reports` · `GET /price-reports` |
 | Ask | `POST /chat/messages` · `DELETE /chat` (clear conversation) |
+| Receipt photos | `POST /uploads/receipts` (sign a direct upload) · `POST /uploads/receipts/:id/complete` · `GET /uploads/receipts` · `DELETE /uploads/receipts/:id` |
 | Schedule | `POST /activities` · `PUT`, `PATCH`, `DELETE /activities/:id` · `POST /reminders` · `PUT`, `PATCH`, `DELETE /reminders/:id` · `PUT /saved` · `PUT /offline` |
 | Recovery (member) | `GET /recovery` · `GET /reviews` · `POST /reviews` · `PATCH /reviews/:id` (delivery status only) · `GET /care` (clinic messages and appointments) · `PATCH /appointments/:id` (confirm or decline) |
 | Data rights | `GET /data-requests` · `POST /data-requests` (copy, correction, deletion) · `GET /account/export` · `POST /account/delete` with `{ "confirm": "DELETE" }` |
@@ -103,6 +108,18 @@ All paths are under `/api`. JSON in and out. Errors are always `{ "error": "..."
 `PUT` list endpoints replace the whole list in one transaction. On `PATCH /reminders/:id`, `snoozedUntil` set to a time snoozes, `null` cancels the snooze, and leaving it out keeps what is stored; `PUT` without it clears it. `POST /account/delete` erases the account in one transaction: contact details, activity, care records, sessions, requests and the access-log entries about the person. Only a row in `deletion_log` (role and time) remains.
 
 Clinic messages are delivered in the app (`GET /care`); `urgent` marks an escalation and is listed apart from routine messages. A draft never reaches the patient.
+
+## Receipt photos and object storage
+
+The shopping list can keep photos of receipts. The images live in Neon Object Storage, in the private `uploads` bucket; Postgres holds one row per photo in `uploads` (migration `006_uploads.sql`: account, object key, content type, size, purpose, status, created time).
+
+1. `POST /uploads/receipts` with `{ "contentType", "size" }` checks the type (`image/jpeg`, `image/png`, `image/webp`) and size (up to 5 MB), picks the key itself (`receipts/<account id>/<random uuid>.<ext>`; nothing from the request goes into it), and returns a presigned POST form valid for 5 minutes. The signed policy fixes the bucket, key and content type and sets `content-length-range` to 1 byte to 5 MB, so storage itself refuses anything else.
+2. The browser sends the file straight to storage. The bytes never pass through the API. The web app first re-encodes the photo as a JPEG no larger than 1600 px, which keeps uploads small and drops embedded location data.
+3. `POST /uploads/receipts/:id/complete` checks that the object exists with the signed type and size, and only then lists it.
+
+`GET /uploads/receipts` returns the caller's photos with presigned GET URLs valid for 5 minutes. `DELETE` removes the object, then the row. Every query is scoped to the session's account, and another member's id answers 404. Limits: 20 photos per account, 20 signed uploads per account per 10 minutes; a signed upload that is never completed is dropped after an hour. `GET /account/export` lists the stored photos, and `POST /account/delete` removes the account's objects right after the database transaction commits (best effort and logged: a storage outage does not block an erasure, so objects can be left behind and need a sweep). Photos are kept until the member removes them or deletes the account; there is no automatic expiry.
+
+The storage client is the Files SDK (`files-sdk`, `neon` adapter) on the AWS S3 client, path-style. When storage is configured the app's Content-Security-Policy allows connections to the storage origin so the browser can upload.
 
 ## Tests
 
@@ -125,6 +142,7 @@ The app is local-first. State lives in the browser (`client/src/store`) and each
 - **A member with no clinic** is reported as "not sharing" with the first clinic in the table as the suggested recipient. There is no flow for choosing or connecting a clinic yet.
 - **Screens that wait for the server's answer.** Privacy (data requests, export, account deletion, access log), clinic Reviews (appointments, messages, closing a request), the recipe's local price form and the member's Clinic tab read from and write to the API when a session exists and say so when a write fails. Without a session they keep the same data on the device and label it as kept there. A data request or price report made while the server was out of reach is sent the next time its screen loads; a clinic message that could not be sent stays listed as failed, on that device only, until it is retried. Archived Ask conversations are still page-local.
 - **Deleting an account in the app is immediate.** Privacy → Delete account calls `POST /account/delete` after three confirmation steps, then clears the device. The seed demo accounts are refused by the server (the request is recorded, nothing is erased). With no session the same flow only clears the browser's data.
+- **Receipt photos are not scanned or moderated**, are not read to fill in the receipt total, have no automatic expiry, and the demo accounts' photos are not reset by `npm run db:seed`. Storage branches with the database on Neon, so erasure does not reach older branch history either.
 - **Rate limits are in memory**, per process. Several instances need a shared store or an edge limiter.
 - **Contacts are stored in clear** in `account_contacts` (they are needed to send codes). Rely on database encryption at rest, or add column encryption.
 - **Clinicians are provisioned by SQL.** There is no admin interface, no second factor for clinic staff, no session list or idle timeout.
@@ -160,10 +178,11 @@ npm start
 | `client/src/shell/` | Member, focus-flow, public and clinic layouts |
 | `client/src/store/` | App state, persisted locally and mirrored to the API |
 | `client/src/lib/api.ts` | API client: credentials, typed errors, typed endpoint calls |
+| `neon.ts` | Neon services declared for the branch (including the `uploads` bucket) |
 | `client/src/data/demo.ts` | Fictional routines, recipes, prices and people |
 | `server/src/index.ts`, `app.ts`, `config.ts` | Process start and graceful shutdown; app wiring; environment |
-| `server/src/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic` |
-| `server/src/services/` | `auth` (sessions and codes), `access` (clinic authorisation and access log), `notify` (code delivery), `record` (reading records) |
+| `server/src/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic`, `uploads` |
+| `server/src/services/` | `auth` (sessions and codes), `access` (clinic authorisation and access log), `notify` (code delivery), `record` (reading records), `storage` (object storage) |
 | `server/src/lib/` | `http` (headers, CSRF, errors), `errors`, `validate`, `rateLimit` |
 | `server/src/db/` | `pool` (connection and query helpers), `migrate` (migration and seed command) |
 | `server/db/migrations/`, `server/db/seed.sql` | Ordered SQL migrations; fictional demo records |
