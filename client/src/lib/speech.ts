@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react'
 import type { Lang } from './i18n'
 
 const synth = (): SpeechSynthesis | null => (typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window ? window.speechSynthesis : null)
-export const speechSupported = () => !!synth()
 
 /** The best installed voice for a language, or null when the device has none for it. */
 export function pickVoice(lang: Lang, voices: SpeechSynthesisVoice[] = synth()?.getVoices() ?? []): SpeechSynthesisVoice | null {
@@ -22,7 +21,7 @@ export function pickVoice(lang: Lang, voices: SpeechSynthesisVoice[] = synth()?.
 
 /** Whether there is a voice for each language. Voices often arrive a moment after the page loads. */
 export function useVoices() {
-  const read = () => ({ supported: speechSupported(), en: !!pickVoice('en'), sw: !!pickVoice('sw') })
+  const read = () => ({ supported: !!synth(), en: !!pickVoice('en'), sw: !!pickVoice('sw') })
   const [v, setV] = useState(read)
   useEffect(() => {
     const s = synth()

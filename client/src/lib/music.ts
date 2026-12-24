@@ -62,7 +62,7 @@ const AudioCtor = (): Ctor | undefined => (typeof window === 'undefined' ? undef
 /** Whether the person has tapped or pressed a key on this page yet. Browsers that cannot say are treated as "not yet". */
 const touched = () => typeof navigator !== 'undefined' && !!navigator.userActivation?.hasBeenActive
 
-export class Music {
+class Music {
   private ctx: AudioContext | null = null
   private bus: Bus | null = null
   private timer = 0

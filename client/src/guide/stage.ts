@@ -124,8 +124,6 @@ export class GuideStage {
   }
   /** Shows one moment of the loop, drawn before this returns. */
   setTime(t: number) { this.time = MathUtils.euclideanModulo(t, this.data.duration); this.pose() }
-  get duration() { return this.data.duration }
-  get clipId() { return this.clip.id }
   get poster() { return this.clip.poster }
   play() { if (this.playing) return; this.playing = true; this.wake() }
   pause() { this.playing = false }

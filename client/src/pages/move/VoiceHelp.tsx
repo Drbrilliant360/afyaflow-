@@ -4,7 +4,7 @@ import { COMMANDS, type Intent } from '../../lib/voiceCommands'
 import { Dialog, Button, Meta, Notice, RowTitle } from '../../ui'
 
 /** What each spoken command does. Also read by the explanation shown before the microphone is first used. */
-export function useCommandList() {
+function useCommandList() {
   const t = useT()
   const does: Record<Exclude<Intent, 'safety'>, string> = {
     pause: t('Pauses the session and the timer', 'Husitisha mazoezi na kipima muda'),

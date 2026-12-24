@@ -31,7 +31,7 @@ export interface Target {
   palm?: V3
 }
 export type Pose = Partial<Record<Joint, V3>> & { pos?: V3; breath?: number; ik?: Partial<Record<Limb, Target>> }
-export interface Key { t: number; pose: Pose; ease?: Ease }
+interface Key { t: number; pose: Pose; ease?: Ease }
 export type PropKind = 'chair' | 'wall' | 'mat' | 'dumbbells'
 export interface Clip {
   id: ClipId
