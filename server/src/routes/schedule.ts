@@ -1,10 +1,10 @@
 /** Calendar activities, reminders, saved and offline items. Rows are addressed as (account, id): another member's row cannot be named. */
 import { Router } from 'express'
-import { lockAccount, tx, type Db } from '../db.ts'
-import { conflict, notFound } from '../errors.ts'
-import { user } from '../auth.ts'
-import { h, param } from '../http.ts'
-import { array, bool, date, id, itemId, nullable, object, oneOf, optional, parse, partial, str, time, timeOrEmpty, uniqueBy } from '../validate.ts'
+import { lockAccount, tx, type Db } from '../db/pool.ts'
+import { conflict, notFound } from '../lib/errors.ts'
+import { user } from '../services/auth.ts'
+import { h, param } from '../lib/http.ts'
+import { array, bool, date, id, itemId, nullable, object, oneOf, optional, parse, partial, str, time, timeOrEmpty, uniqueBy } from '../lib/validate.ts'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 const days = () => uniqueBy(array(oneOf(DAYS), { max: 7 }), (d) => d)

@@ -3,11 +3,11 @@ import express, { type Express } from 'express'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Config } from './config.ts'
-import type { Db } from './db.ts'
-import { ApiError, notFound } from './errors.ts'
-import { findSession, readCookie, user, type SessionUser } from './auth.ts'
-import { csrfGuard, errorHandler, h, rateLimitAll, securityHeaders } from './http.ts'
-import type { Notifier } from './notify.ts'
+import type { Db } from './db/pool.ts'
+import { ApiError, notFound } from './lib/errors.ts'
+import { findSession, readCookie, user, type SessionUser } from './services/auth.ts'
+import { csrfGuard, errorHandler, h, rateLimitAll, securityHeaders } from './lib/http.ts'
+import type { Notifier } from './services/notify.ts'
 import { authRoutes, meRoute } from './routes/auth.ts'
 import { memberRoutes } from './routes/member.ts'
 import { foodRoutes } from './routes/food.ts'
@@ -56,7 +56,7 @@ export function createApp({ db, config, notifier, serveStatic = true }: AppDeps)
   app.use('/api', api)
 
   // In production the same process serves the built web app.
-  const dist = fileURLToPath(new URL('../dist', import.meta.url))
+  const dist = fileURLToPath(new URL('../../dist', import.meta.url))
   if (serveStatic && existsSync(dist)) {
     app.use(express.static(dist))
     app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(`${dist}/index.html`))

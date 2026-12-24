@@ -1,6 +1,6 @@
 /**
  * Single client store. Persists to localStorage so the app works offline, and
- * mirrors each write to the API when a server session exists (see src/lib/api.ts).
+ * mirrors each write to the API when a server session exists (see client/src/lib/api.ts).
  * The server takes the account from the session cookie; nothing here names one.
  */
 import { create } from 'zustand'

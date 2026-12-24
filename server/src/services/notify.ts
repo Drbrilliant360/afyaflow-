@@ -5,7 +5,7 @@
  * To add a provider: implement `Notifier`, return it from `createNotifier`,
  * and document its env vars. `send` must throw when the message was not accepted.
  */
-import type { Config } from './config.ts'
+import type { Config } from '../config.ts'
 
 export interface CodeMessage {
   channel: 'sms' | 'email'

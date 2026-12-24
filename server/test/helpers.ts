@@ -3,10 +3,10 @@ import { randomBytes } from 'node:crypto'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import pg from 'pg'
-import { createApp } from '../app.ts'
-import { loadConfig, type Config } from '../config.ts'
-import { migrate, seed } from '../migrate.ts'
-import type { CodeMessage, Notifier } from '../notify.ts'
+import { createApp } from '../src/app.ts'
+import { loadConfig, type Config } from '../src/config.ts'
+import { migrate, seed } from '../src/db/migrate.ts'
+import type { CodeMessage, Notifier } from '../src/services/notify.ts'
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL
 if (!ADMIN_URL) throw new Error('Tests need a real Postgres: set TEST_DATABASE_URL (or DATABASE_URL). A scratch database is created and dropped for each test file.')

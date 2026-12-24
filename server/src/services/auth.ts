@@ -4,9 +4,9 @@
  */
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import type { Request, Response } from 'express'
-import type { Config } from './config.ts'
-import { one, type Queryable } from './db.ts'
-import { badRequest, forbidden, unauthenticated } from './errors.ts'
+import type { Config } from '../config.ts'
+import { one, type Queryable } from '../db/pool.ts'
+import { badRequest, forbidden, unauthenticated } from '../lib/errors.ts'
 
 export type Role = 'member' | 'clinician'
 export interface SessionUser {

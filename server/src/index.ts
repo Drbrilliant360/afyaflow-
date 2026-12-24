@@ -1,11 +1,11 @@
 /**
  * AfyaFlow API · Express on Neon Postgres.
- * Routes live in server/routes; server/app.ts wires them together.
+ * Routes live in server/src/routes; server/src/app.ts wires them together.
  */
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
-import { pool } from './db.ts'
-import { createNotifier } from './notify.ts'
+import { pool } from './db/pool.ts'
+import { createNotifier } from './services/notify.ts'
 
 const config = loadConfig()
 const app = createApp({ db: pool, config, notifier: createNotifier(config) })

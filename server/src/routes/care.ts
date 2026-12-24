@@ -1,11 +1,11 @@
 /** The member's side of clinic follow-up: their own plan (read-only), review requests, messages and appointments. */
 import { Router } from 'express'
-import { one, q, tx, type Db } from '../db.ts'
-import { conflict, notFound } from '../errors.ts'
-import { requireRole, user } from '../auth.ts'
-import { h, param } from '../http.ts'
-import { memberCare, memberReviews, readPlan } from '../record.ts'
-import { bool, id, object, oneOf, optional, parse, str } from '../validate.ts'
+import { one, q, tx, type Db } from '../db/pool.ts'
+import { conflict, notFound } from '../lib/errors.ts'
+import { requireRole, user } from '../services/auth.ts'
+import { h, param } from '../lib/http.ts'
+import { memberCare, memberReviews, readPlan } from '../services/record.ts'
+import { bool, id, object, oneOf, optional, parse, str } from '../lib/validate.ts'
 
 const reviewSchema = object({
   id: id(), activity: str({ min: 1, max: 160 }), changed: str({ min: 1, max: 2000 }), noticed: str({ max: 160 }), note: str({ max: 2000 }),

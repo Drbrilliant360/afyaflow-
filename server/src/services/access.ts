@@ -1,6 +1,6 @@
 /** Clinic authorisation: clinician role + clinic membership + the patient's active sharing consent. */
-import { one, type Queryable } from './db.ts'
-import { forbidden } from './errors.ts'
+import { one, type Queryable } from '../db/pool.ts'
+import { forbidden } from '../lib/errors.ts'
 import type { SessionUser } from './auth.ts'
 
 export interface Share { clinicId: string; patientId: string; fields: string[] }

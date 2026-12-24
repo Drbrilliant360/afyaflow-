@@ -1,9 +1,9 @@
 /** Budget, pantry, planned recipe, shopping list and local price reports. */
 import { Router } from 'express'
-import { lockAccount, q, tx, type Db } from '../db.ts'
-import { user } from '../auth.ts'
-import { h } from '../http.ts'
-import { array, bool, date, id, int, itemId, money, object, oneOf, optional, orNull, parse, str, uniqueBy } from '../validate.ts'
+import { lockAccount, q, tx, type Db } from '../db/pool.ts'
+import { user } from '../services/auth.ts'
+import { h } from '../lib/http.ts'
+import { array, bool, date, id, int, itemId, money, object, oneOf, optional, orNull, parse, str, uniqueBy } from '../lib/validate.ts'
 
 const GROUPS = ['Vegetables', 'Protein', 'Pantry'] as const
 
