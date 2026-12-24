@@ -231,6 +231,56 @@ describe('exercise guide pace at normal tempo', () => {
     between('one shoulder roll', CLIPS['shoulder-roll'].duration, 2.8, 3.5)
   })
 
+  it('names the parts of each movement for the scrubber, in order, in both languages', () => {
+    for (const clip of Object.values(CLIPS)) {
+      if (!clip.phases) { assert.equal(clip.id, 'walk', `${clip.id} should name its parts`); continue }
+      assert.equal(clip.phases[0].at, 0, `${clip.id}: the first part starts with the loop`)
+      clip.phases.forEach((p, i) => {
+        if (i) assert.ok(p.at > clip.phases![i - 1].at, `${clip.id}: part ${i} starts after the one before`)
+        assert.ok(p.at < clip.duration, `${clip.id}: part ${i} starts inside the loop`)
+        assert.ok(p.name.en.length > 1 && (p.name.sw ?? '').length > 1, `${clip.id}: part ${i} is named in English and Kiswahili`)
+      })
+      // A clip that changes sides goes through the same parts on each, half a loop apart.
+      const sided = clip.phases.filter((p) => p.side)
+      if (sided.length) {
+        assert.equal(sided.length, clip.phases.length, `${clip.id}: every part says which side`)
+        const half = clip.phases.length / 2
+        clip.phases.slice(0, half).forEach((p, i) => {
+          const twin = clip.phases![i + half]
+          assert.equal(twin.name.en, p.name.en); assert.notEqual(twin.side, p.side)
+          assert.ok(Math.abs(twin.at - p.at - clip.duration / 2) < 1e-9, `${clip.id}: the second side is half a loop on`)
+        })
+      }
+    }
+  })
+
+  it('calls a part “Hold” or “Pause” only while the figure really is still', () => {
+    for (const clip of Object.values(CLIPS)) {
+      const phases = clip.phases ?? []
+      phases.forEach((p, i) => {
+        if (p.name.en !== 'Hold' && p.name.en !== 'Pause') return
+        const end = phases[i + 1]?.at ?? clip.duration
+        const quiet = still(clip.id, (p.at + end) / 2)
+        assert.ok(quiet.from <= p.at + 0.02 && quiet.to >= end - 0.02, `${clip.id}: “${p.name.en}” runs ${p.at} to ${end} s, but the figure is still from ${quiet.from.toFixed(2)} to ${quiet.to.toFixed(2)} s`)
+      })
+    }
+  })
+
+  it('shows the limb each side-changing clip names first', () => {
+    // The scrubber says "left" or "right": at the first hold, that is the limb that has moved.
+    const moved = (id: ClipName, joint: (typeof JOINTS)[number]) => { const rest = posed(id, 0)[JOINTS.indexOf(joint)]; return posed(id, CLIPS[id].poster)[JOINTS.indexOf(joint)].distanceTo(rest) }
+    const first = (id: ClipName) => CLIPS[id].phases![0].side
+    assert.equal(first('knee-extension'), 'L'); assert.ok(moved('knee-extension', 'footL') > 0.2 && moved('knee-extension', 'footR') < 0.001)
+    assert.equal(first('ankle-circles'), 'L'); assert.ok(moved('ankle-circles', 'footL') > 0.05 && moved('ankle-circles', 'footR') < 0.001)
+    assert.equal(first('knee-to-chest'), 'L'); assert.ok(moved('knee-to-chest', 'shinL') > 0.2 && moved('knee-to-chest', 'shinR') < 0.05)
+    assert.equal(first('calf-stretch'), 'R'); assert.ok(moved('calf-stretch', 'footR') > 0.3 && moved('calf-stretch', 'footL') < 0.05)
+    assert.equal(first('side-reach'), 'R'); assert.ok(moved('side-reach', 'handR') > 0.8 && moved('side-reach', 'handL') < 0.3)
+    // The neck stretch tilts the head toward the figure's left shoulder first.
+    assert.equal(first('neck-stretch'), 'L')
+    const upright = posed('neck-stretch', 0)[JOINTS.indexOf('head')].x
+    assert.ok(posed('neck-stretch', CLIPS['neck-stretch'].poster)[JOINTS.indexOf('head')].x > upright + 0.005, 'the head goes toward +x, the figure\'s left')
+  })
+
   it('never jerks: no hand, foot, head or hip moves faster than a person would in a calm demonstration', () => {
     // Metres a second, read 240 times a second, so a sudden jump between two frames would show up as speed.
     const limit = { handL: 1.8, handR: 1.8, footL: 1.4, footR: 1.4, head: 1.05, pelvis: 0.75 } as const

@@ -1,5 +1,5 @@
 /**
- * The studio the mannequin stands in, and the clock that moves it.
+ * The studio the mannequin stands in, the clock that moves it, and the camera a person can turn, tilt and zoom.
  * Clip time and camera moves run on separate clocks: turning the view never changes the movement.
  */
 import {
@@ -13,6 +13,12 @@ import { applyPose, compile, type Compiled } from './pose'
 import { buildRig, type Joint, type Rig } from './rig'
 
 const FOV = 27, ELEVATION = 11, TURN_MS = 300
+/** How high the camera may be raised above the floor, in degrees: never under the floor, and never looking straight down. */
+const TILT = { min: 3, max: 40 }
+/** The picture may be enlarged up to this many times the size at which the whole movement fits. It is never made smaller than that. */
+const ZOOM_MAX = 2.5
+/** After a drag is let go the turn dies away: over about `fade` seconds, from at most `max` degrees a second, and it is over below `stop`. */
+const COAST = { fade: 0.26, max: 320, stop: 5 }
 /** The round platform is never smaller than this, in metres. */
 const PLATFORM = 0.85
 /** Clear space kept round the picture, as a share of the canvas: above, below and at each side. */
@@ -27,6 +33,8 @@ const compiled = new Map<ClipId, Compiled>()
 const clipData = (id: ClipId) => { let c = compiled.get(id); if (!c) compiled.set(id, (c = compile(CLIPS[id]))); return c }
 const easeOut = (u: number) => 1 - (1 - u) ** 3
 const v = new Vector3()
+/** Where the camera is: its angle round the figure and its height above the floor in degrees, the enlargement, and how far the point it looks at has been moved up, in metres. */
+interface View { azimuth: number; tilt: number; zoom: number; lift: number }
 
 /** What the camera has to keep in view: a drum round the whole movement and its props, and the platform under it. */
 interface Extent { z: number; radius: number; top: number; platform: number }
@@ -38,6 +46,16 @@ export class GuideStage {
   tempo = 1
   /** Camera angle round the figure, in degrees. */
   azimuth = 0
+  /** Camera height above the floor, in degrees. */
+  tilt = ELEVATION
+  /** How much larger than fitted the picture is drawn: 1 shows the whole movement. */
+  zoom = 1
+  /** Told the moment on show whenever it changes: every frame while the movement plays, and each time someone scrubs. */
+  onTime: ((seconds: number) => void) | null = null
+  /** Told when the camera comes to rest after an eased move or a coast. */
+  onRest: (() => void) | null = null
+  /** Told each time the movement starts over. */
+  onLoop: (() => void) | null = null
 
   private renderer: WebGLRenderer
   private scene = new Scene()
@@ -56,7 +74,12 @@ export class GuideStage {
   private raf = 0
   private last = 0
   private onScreen = true
-  private turn: { from: number; to: number; start: number } | null = null
+  private turn: { from: View; to: View; start: number } | null = null
+  /** Degrees a second the view is still turning at, after a drag was let go. */
+  private spin = 0
+  private lift = 0
+  /** A moment held on screen in place of the clock's, while someone has hold of the scrubber. */
+  private held: number | null = null
   private look = { target: new Vector3(), distance: 5 }
   private observers: { disconnect: () => void }[] = []
   private width = 0
@@ -117,35 +140,80 @@ export class GuideStage {
     this.clip = CLIPS[id]
     this.data = clipData(id)
     this.time = 0
+    this.held = null
     this.showProps()
     this.frame()
-    if (first) { this.azimuth = this.clip.azimuth; this.turn = null } else this.turnTo(this.clip.azimuth)
+    // A new movement opens in its own view: its angle, the usual height and the whole of it in frame.
+    if (first) { this.azimuth = this.clip.azimuth; this.turn = null } else this.resetView()
     this.pose()
   }
-  /** Shows one moment of the loop, drawn before this returns. */
-  setTime(t: number) { this.time = MathUtils.euclideanModulo(t, this.data.duration); this.pose() }
+  get clipId() { return this.clip.id }
+  get duration() { return this.data.duration }
+  /** Moves the clock to one moment of the loop and shows it, drawn before this returns. */
+  setTime(t: number) { this.held = null; this.time = MathUtils.euclideanModulo(t, this.data.duration); this.pose() }
+  /**
+   * Shows one moment without moving the clock, for as long as someone has hold of the scrubber. The clock runs on
+   * underneath if it was running, so `peek(null)` drops back into step with whatever it keeps time with.
+   */
+  peek(t: number | null) { this.held = t === null ? null : MathUtils.euclideanModulo(t, this.data.duration); this.pose() }
+  /** The moment on show: the held one, or the clock's. */
+  get shown() { return this.held ?? this.time }
   get poster() { return this.clip.poster }
   play() { if (this.playing) return; this.playing = true; this.wake() }
   pause() { this.playing = false }
+
   /**
-   * Turns the camera to an angle, or back to the clip's own angle. Eased over 300 ms while the movement
-   * carries on; `cut` (a key press, or reduced motion) goes there at once.
+   * Turns the camera to an angle. Eased over 300 ms while the movement carries on; `cut` (a key press,
+   * or reduced motion) goes there at once.
    */
-  turnTo(deg: number, cut = false) {
-    const to = this.azimuth + MathUtils.euclideanModulo(deg - this.azimuth + 180, 360) - 180
-    if (cut || this.instant()) { this.azimuth = to; this.turn = null; this.draw(); return }
-    this.turn = { from: this.azimuth, to, start: performance.now() }
+  turnTo(deg: number, cut = false) { this.moveTo({ azimuth: deg }, cut) }
+  turnBy(deg: number, cut = false) { this.turnTo((this.turn?.to.azimuth ?? this.azimuth) + deg, cut) }
+  /** Back to the view the movement opens in: its own angle, the usual height, and all of it in frame. */
+  resetView(cut = false) { this.moveTo({ azimuth: this.clip.azimuth, tilt: ELEVATION, zoom: 1, lift: 0 }, cut) }
+  /** Where the camera is, or is turning to, in degrees from 0 to 360. */
+  get heading() { return MathUtils.euclideanModulo(this.turn?.to.azimuth ?? this.azimuth, 360) }
+  /** Whether the camera is where `resetView` would put it. */
+  get atHome() {
+    const to = this.turn?.to ?? this.view()
+    return Math.abs(MathUtils.euclideanModulo(to.azimuth - this.clip.azimuth + 180, 360) - 180) < 0.5 && Math.abs(to.tilt - ELEVATION) < 0.5 && to.zoom < 1.005
+  }
+  /** Follows a drag straight away, without easing: round the figure, and up or down within the limits. */
+  orbit(deg: number, up = 0) {
+    this.turn = null; this.spin = 0
+    this.azimuth += deg
+    if (up) { this.tilt = MathUtils.clamp(this.tilt + up, TILT.min, TILT.max); this.frame() }
+    this.draw()
+  }
+  /** Lets a drag that was let go while moving carry on and die away. Not with reduced motion. */
+  coast(degPerSecond: number) {
+    if (this.instant() || Math.abs(degPerSecond) < COAST.stop * 4) return
+    this.turn = null
+    this.spin = MathUtils.clamp(degPerSecond, -COAST.max, COAST.max)
     this.wake()
   }
-  turnBy(deg: number, cut = false) { this.turnTo((this.turn?.to ?? this.azimuth) + deg, cut) }
-  /** Where the camera is, or is turning to, in degrees from 0 to 360. */
-  get heading() { return MathUtils.euclideanModulo(this.turn?.to ?? this.azimuth, 360) }
-  /** Follows a drag straight away, without easing. */
-  orbit(deg: number) { this.turn = null; this.azimuth += deg; this.draw() }
+  /** Stops the camera where it is: a hand on the picture takes over from any move still under way. */
+  halt() { this.turn = null; this.spin = 0 }
+  /**
+   * Enlarges or reduces the picture by `factor`, within the limits. `at` is the height in the picture to keep in
+   * place, from -1 at the bottom edge to 1 at the top, so a pinch over the feet closes in on the feet.
+   * Returns false when the limit was already reached and nothing changed.
+   */
+  zoomBy(factor: number, at = 0) {
+    // A move still under way is finished first, so the zoom starts from where the camera was going.
+    if (this.turn) { this.apply(this.turn.to); this.turn = null }
+    const zoom = MathUtils.clamp(this.zoom * factor, 1, ZOOM_MAX)
+    if (Math.abs(zoom - this.zoom) < 1e-4) return false
+    this.spin = 0
+    this.lift += (MathUtils.clamp(at, -1, 1) * this.reach() * (1 / this.zoom - 1 / zoom)) / Math.cos(MathUtils.degToRad(this.tilt))
+    this.zoom = zoom
+    this.draw()
+    return true
+  }
 
   dispose() {
     cancelAnimationFrame(this.raf)
     this.raf = -1
+    this.onTime = this.onRest = this.onLoop = null
     this.observers.forEach((o) => o.disconnect())
     document.removeEventListener('visibilitychange', this.wake)
     this.canvas.removeEventListener('webglcontextlost', this.lost)
@@ -173,26 +241,57 @@ export class GuideStage {
     this.last = now
     let more = false
     if (this.playing && visible) {
-      this.time = (this.time + dt * this.tempo) % this.data.duration
-      applyPose(this.rig, this.data, this.time)
+      const next = this.time + dt * this.tempo
+      this.time = next % this.data.duration
+      if (next >= this.data.duration) this.onLoop?.()
+      // With a moment held on screen the clock still runs, but the figure stays where the scrubber put it.
+      if (this.held === null) { applyPose(this.rig, this.data, this.time); this.onTime?.(this.time) }
       more = true
     }
     if (this.turn) {
-      const u = Math.min(1, (now - this.turn.start) / TURN_MS)
-      this.azimuth = MathUtils.lerp(this.turn.from, this.turn.to, easeOut(u))
-      if (u >= 1) this.turn = null
+      const { from, to, start } = this.turn, u = Math.min(1, (now - start) / TURN_MS), k = easeOut(u)
+      this.apply({ azimuth: MathUtils.lerp(from.azimuth, to.azimuth, k), tilt: MathUtils.lerp(from.tilt, to.tilt, k), zoom: MathUtils.lerp(from.zoom, to.zoom, k), lift: MathUtils.lerp(from.lift, to.lift, k) })
+      if (u >= 1) { this.turn = null; this.onRest?.() }
+      more = true
+    } else if (this.spin) {
+      this.azimuth += this.spin * dt
+      this.spin *= Math.exp(-dt / COAST.fade)
+      if (Math.abs(this.spin) < COAST.stop) { this.spin = 0; this.onRest?.() }
       more = true
     }
     if (visible) this.draw()
     if (more && visible) this.raf = requestAnimationFrame(this.tick)
   }
-  private pose() { applyPose(this.rig, this.data, this.time); this.draw() }
+  private pose() { applyPose(this.rig, this.data, this.shown); this.onTime?.(this.shown); this.draw() }
+  private view(): View { return { azimuth: this.azimuth, tilt: this.tilt, zoom: this.zoom, lift: this.lift } }
+  private apply(to: View) {
+    const tilted = to.tilt !== this.tilt
+    this.azimuth = to.azimuth; this.tilt = to.tilt; this.zoom = to.zoom; this.lift = to.lift
+    // The fit depends on the height the scene is seen from.
+    if (tilted) this.frame()
+  }
+  /** Eases the camera to a view, or goes there at once. An angle is reached the short way round. */
+  private moveTo(change: Partial<View>, cut: boolean) {
+    this.spin = 0
+    const from = this.view(), to = { ...(this.turn?.to ?? from), ...change }
+    to.azimuth = from.azimuth + MathUtils.euclideanModulo(to.azimuth - from.azimuth + 180, 360) - 180
+    if (cut || this.instant()) { this.turn = null; this.apply(to); this.draw(); return }
+    this.turn = { from, to, start: performance.now() }
+    this.wake()
+  }
+  /** Half the height of what a fitted picture shows at the figure, in metres. */
+  private reach() { return this.look.distance * Math.tan(MathUtils.degToRad(FOV / 2)) }
   private draw() {
     if (!this.width) return
     const { target, distance } = this.look
-    const a = MathUtils.degToRad(this.azimuth), e = MathUtils.degToRad(ELEVATION)
-    this.camera.position.set(target.x + distance * Math.sin(a) * Math.cos(e), target.y + distance * Math.sin(e), target.z + distance * Math.cos(a) * Math.cos(e))
-    this.camera.lookAt(target)
+    const a = MathUtils.degToRad(this.azimuth), e = MathUtils.degToRad(this.tilt)
+    // An enlarged picture can look higher or lower, but never past what the fitted picture showed.
+    const room = (this.reach() * (1 - 1 / this.zoom)) / Math.cos(e)
+    this.lift = MathUtils.clamp(this.lift, -room, room)
+    const y = target.y + this.lift
+    if (this.camera.zoom !== this.zoom) { this.camera.zoom = this.zoom; this.camera.updateProjectionMatrix() }
+    this.camera.position.set(target.x + distance * Math.sin(a) * Math.cos(e), y + distance * Math.sin(e), target.z + distance * Math.cos(a) * Math.cos(e))
+    this.camera.lookAt(target.x, y, target.z)
     // A solid wall between the camera and the figure would hide the movement. Seen from in front it
     // clears to a pane of glass with a rim, which darkens so that it still reads as the wall being pressed.
     if (this.wall) {
@@ -249,7 +348,7 @@ export class GuideStage {
     }
     const extent = { z, radius, top, platform: Math.max(PLATFORM, ground + 0.08) }
     this.extents.set(this.clip.id, extent)
-    applyPose(this.rig, this.data, this.time)
+    applyPose(this.rig, this.data, this.shown)
     return extent
   }
   /**
@@ -257,7 +356,7 @@ export class GuideStage {
    * with the same clear margin whichever way the view is turned.
    */
   private frame() {
-    const ext = this.extent(), half = Math.tan(MathUtils.degToRad(FOV / 2)), e = MathUtils.degToRad(ELEVATION), aspect = this.camera.aspect
+    const ext = this.extent(), half = Math.tan(MathUtils.degToRad(FOV / 2)), e = MathUtils.degToRad(this.tilt), aspect = this.camera.aspect
     const sin = Math.sin(e), cos = Math.cos(e)
     // Three rings stand in for everything: the foot and the top of the drum, and the rim of the platform.
     const rings = [[ext.radius, 0], [ext.radius, ext.top], [ext.platform, 0]]

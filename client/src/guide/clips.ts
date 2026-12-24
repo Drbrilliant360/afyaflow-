@@ -13,6 +13,7 @@
  * Timing: at normal tempo a clip runs at the pace of a real, unhurried demonstration. A hold or pause that
  * the on-screen cue or a clinician's text names lasts as long here as it says; guideClips.test.ts holds them there.
  */
+import type { Bi } from '../lib/i18n'
 import type { ClipId } from './catalog'
 import { DIM, RIBS, type Joint } from './rig'
 
@@ -35,6 +36,8 @@ export interface Target {
 }
 export type Pose = Partial<Record<Joint, V3>> & { pos?: V3; breath?: number; ik?: Partial<Record<Limb, Target>> }
 interface Key { t: number; pose: Pose; ease?: Ease }
+/** A named part of the movement, from `at` seconds until the next one starts. `side` is the limb doing it, where the clip changes sides. */
+export interface Phase { at: number; name: Bi; side?: 'L' | 'R' }
 export type PropKind = 'chair' | 'wall' | 'mat' | 'dumbbells'
 export interface Clip {
   id: ClipId
@@ -44,6 +47,8 @@ export interface Clip {
   base: Pose
   /** The first key is at t = 0. The loop closes back onto it. */
   keys: Key[]
+  /** What the scrubber calls each part of the loop: the first starts at 0. Left out where the movement is one continuous cycle. */
+  phases?: Phase[]
   props?: { kind: PropKind; z?: number }[]
   /** Default camera angle in degrees round the figure: 0 is face on, 90 is the figure's left side. */
   azimuth: number
@@ -83,6 +88,19 @@ const alternate = (half: Key[], length: number): Key[] => [...half, ...half.map(
 const sample = (from: number, to: number, n: number, fn: (u: number) => Pose): Key[] =>
   Array.from({ length: n }, (_, i) => ({ t: from + ((to - from) * i) / n, pose: fn(i / n), ease: 'linear' as const }))
 const smooth = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * u)
+/** Names for the parts of a movement, as the scrubber shows them. */
+const PART = {
+  rise: { en: 'Rise', sw: 'Inuka' }, hold: { en: 'Hold', sw: 'Shikilia' }, pause: { en: 'Pause', sw: 'Tulia' }, lower: { en: 'Lower', sw: 'Shusha' }, lift: { en: 'Lift', sw: 'Inua' },
+  reach: { en: 'Reach', sw: 'Nyoosha' }, back: { en: 'Return', sw: 'Rudi' }, straighten: { en: 'Straighten', sw: 'Nyoosha' }, circle: { en: 'Circle', sw: 'Zungusha' },
+  lean: { en: 'Lean', sw: 'Inama' }, stand: { en: 'Stand', sw: 'Simama' }, sit: { en: 'Sit', sw: 'Keti' }, squat: { en: 'Squat', sw: 'Chuchumaa' }, bend: { en: 'Bend', sw: 'Kunja' }, press: { en: 'Press', sw: 'Sukuma' },
+  stepBack: { en: 'Step back', sw: 'Rudi nyuma' }, stepIn: { en: 'Step in', sw: 'Rudi mbele' }, tilt: { en: 'Tilt', sw: 'Inamisha' }, draw: { en: 'Draw in', sw: 'Vuta' },
+  breatheIn: { en: 'Breathe in', sw: 'Vuta pumzi' }, breatheOut: { en: 'Breathe out', sw: 'Toa pumzi' },
+  up: { en: 'Up', sw: 'Juu' }, backward: { en: 'Back', sw: 'Nyuma' }, down: { en: 'Down', sw: 'Chini' }, forward: { en: 'Forward', sw: 'Mbele' },
+  oneWay: { en: 'One way', sw: 'Upande mmoja' }, otherWay: { en: 'Other way', sw: 'Upande mwingine' },
+} satisfies Record<string, Bi>
+/** The parts of one side, then the same parts for the other side, `length` seconds later. */
+const eachSide = (first: 'L' | 'R', length: number, parts: [number, Bi][]): Phase[] =>
+  [first, SIDE[first] as 'L' | 'R'].flatMap((side, i) => parts.map(([at, name]) => ({ at: at + i * length, name, side })))
 /** A steady pace that builds up over the first `ramp` of the way and eases off over the last. */
 const cruise = (u: number, ramp: number) => {
   const pace = 1 / (1 - ramp), eased = (x: number) => pace * (x / 2 - (ramp / (2 * Math.PI)) * Math.sin((Math.PI * x) / ramp))
@@ -119,6 +137,7 @@ const shoulderRoll: Clip = {
   id: 'shoulder-roll', duration: 3.2, azimuth: 30, poster: 0.8,
   base: { ...REST, ik: STANCE },
   keys: sample(0, 3.2, 40, roll),
+  phases: [{ at: 0, name: PART.up }, { at: 0.8, name: PART.backward }, { at: 1.6, name: PART.down }, { at: 2.4, name: PART.forward }],
 }
 
 const reach: Pose = {
@@ -130,6 +149,7 @@ const sideReach: Clip = {
   base: { ...REST, ik: feet(0.13, 0, 6) },
   // The arm travels a long way, so each way takes close to two seconds: any quicker and the hand would whip.
   keys: alternate([{ t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 2.2, pose: reach }, { t: 3.8, pose: { ...reach, breath: 0.2 } }, { t: 5.7, pose: {} }], 5.9),
+  phases: eachSide('R', 5.9, [[0, PART.reach], [2.2, PART.hold], [3.8, PART.back]]),
 }
 
 // The hands rest on the hip bones and ride with them.
@@ -143,6 +163,7 @@ const hipCircles: Clip = {
   base: { ik: { ...feet(0.15, 0, 8), ...ON_HIPS } },
   // Two circles one way at an even pace, about 1.9 s a circle, then two the other way.
   keys: [...sample(0, 4.6, 44, (u) => hipPose(720 * cruise(u, 0.18))), ...sample(4.6, 9.2, 44, (u) => hipPose(-720 * cruise(u, 0.18)))],
+  phases: [{ at: 0, name: PART.oneWay }, { at: 4.6, name: PART.otherWay }],
 }
 
 const armsUp: Pose = { ...both('arm', [0, 0, 152]), ...both('fore', [-18, 0, 0]), ...both('sh', [0, 0, 8]), breath: 1, spine: [-2, 0, 0], chest: [-3, 0, 0], head: [-5, 0, 0] }
@@ -151,6 +172,7 @@ const breathe: Clip = {
   id: 'breathe', duration: 10, azimuth: 26, poster: 4,
   base: { ...REST, ik: STANCE, breath: 0 },
   keys: [{ t: 0, pose: {} }, { t: 4, pose: armsUp }],
+  phases: [{ at: 0, name: PART.breatheIn }, { at: 4, name: PART.breatheOut }],
 }
 
 // The thigh stays on the seat; only the knee straightens.
@@ -160,6 +182,7 @@ const kneeExtension: Clip = {
   base: SEATED,
   // "Hold two seconds": the knee stays straight from 1.6 s to 3.7 s.
   keys: alternate([{ t: 0, pose: {} }, { t: 0.2, pose: {} }, { t: 1.6, pose: kneeOut }, { t: 3.7, pose: kneeOut }, { t: 5.3, pose: {} }], 5.6),
+  phases: eachSide('L', 5.6, [[0, PART.straighten], [1.6, PART.hold], [3.7, PART.lower]]),
 }
 
 // The foot turns about the toe joint, which stays where it is: the ankle rises and moves forward as the heel lifts.
@@ -192,6 +215,7 @@ const heelRaise: Clip = {
     { t: 0, pose: {} }, ...sample(0.3, 1.3, 10, (u) => rise(HEELS_UP * smooth(u))),
     { t: 1.3, pose: rise(HEELS_UP), ease: 'linear' }, ...sample(2.5, 4.5, 16, (u) => rise(HEELS_UP * (1 - smooth(u)))), { t: 4.5, pose: {}, ease: 'linear' },
   ],
+  phases: [{ at: 0, name: PART.rise }, { at: 1.3, name: PART.pause }, { at: 2.5, name: PART.lower }],
 }
 
 // Walking on the spot at 100 steps a minute: each foot steps up and comes back down on the same place, and the heel follows the toes.
@@ -235,6 +259,7 @@ const sitToStand: Clip = {
     { t: 5.45, pose: { pelvis: [28, 0, 0], spine: [8, 0, 0], neck: [-16, 0, 0], ik: onKnees }, ease: 'out' },
     { t: 6.3, pose: {} },
   ],
+  phases: [{ at: 0, name: PART.lean }, { at: 1.2, name: PART.rise }, { at: 2.8, name: PART.stand }, { at: 3.7, name: PART.sit }],
 }
 
 // Both hands flat on a wall an arm's length away. The body stays in one line and tips forward about the ankles.
@@ -248,6 +273,7 @@ const wallPushup: Clip = {
   id: 'wall-pushup', duration: 4.2, azimuth: 104, poster: 2, props: [{ kind: 'wall', z: WALL_Z }],
   base: { ...lean(5), ik: { ...feet(0.11), ...onWall(1.3) } },
   keys: [{ t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 1.8, pose: { ...lean(14), breath: 0.6 } }, { t: 2.2, pose: { ...lean(14), breath: 0.6 } }, { t: 3.7, pose: {} }],
+  phases: [{ at: 0, name: PART.bend }, { at: 2, name: PART.press }],
 }
 
 // The thigh stays on the seat; the knee straightens enough to lift the foot, and the ankle draws two unhurried circles.
@@ -256,21 +282,25 @@ const ankleCircles: Clip = {
   id: 'ankle-circles', duration: 10.6, azimuth: 50, poster: 2.2, props: [{ kind: 'chair' }],
   base: SEATED,
   keys: alternate([{ t: 0, pose: {} }, { t: 0.9, pose: circle(0) }, ...sample(0.9, 4.3, 30, (u) => circle(u * 2)).slice(1), { t: 4.3, pose: circle(0), ease: 'linear' }, { t: 5.1, pose: {} }], 5.3),
+  phases: eachSide('L', 5.3, [[0, PART.lift], [0.9, PART.circle], [4.3, PART.lower]]),
 }
 
 const squatFeet = feet(0.17, 0, 12, [0.3, 0, 1])
 const sitBack: Pose = { pos: [0, -0.25, -0.16], pelvis: [27, 0, 0], spine: [7, 0, 0], neck: [-22, 0, 0], breath: 0.7 }
 const armsForward: Pose = { ...both('arm', [-118, 0, 4]), ...both('fore', [-10, 0, 0]) }
+const SQUAT_PARTS: Phase[] = [{ at: 0, name: PART.squat }, { at: 2.2, name: PART.stand }]
 const squat: Clip = {
   id: 'squat', duration: 4.4, azimuth: 50, poster: 2.2,
   base: { ...REST, pos: [0, -0.006, 0], ik: squatFeet },
   keys: [{ t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 2, pose: { ...sitBack, ...armsForward } }, { t: 2.4, pose: { ...sitBack, ...armsForward } }, { t: 3.9, pose: {} }],
+  phases: SQUAT_PARTS,
 }
 const carry: Pose = { ...both('arm', [0, 0, 11]), ...both('fore', [-6, 0, 0]) }
 const squatDumbbell: Clip = {
   id: 'squat-dumbbell', duration: 4.4, azimuth: 50, poster: 2.2, props: [{ kind: 'dumbbells' }],
   base: { ...carry, pos: [0, -0.006, 0], ik: squatFeet },
   keys: [{ t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 2, pose: { ...sitBack, ...both('arm', [-34, 0, 17]) } }, { t: 2.4, pose: { ...sitBack, ...both('arm', [-34, 0, 17]) } }, { t: 3.9, pose: {} }],
+  phases: SQUAT_PARTS,
 }
 
 // As the hips lift, the back peels off the mat and the weight rolls onto the shoulders, which settle lower.
@@ -294,6 +324,7 @@ const bridge: Clip = {
     { t: 0, pose: {} }, ...sample(0.3, 1.8, 14, (u) => lifted(BRIDGE * smooth(u))),
     { t: 1.8, pose: lifted(BRIDGE), ease: 'linear' }, ...sample(3.8, 5.8, 18, (u) => lifted(BRIDGE * (1 - smooth(u)))), { t: 5.8, pose: {}, ease: 'linear' },
   ],
+  phases: [{ at: 0, name: PART.lift }, { at: 1.8, name: PART.hold }, { at: 3.8, name: PART.lower }],
 }
 
 // One leg steps back and takes the stretch: knee straight, heel down, hips pressing toward the wall.
@@ -322,6 +353,7 @@ const calfStretch: Clip = {
     { t: 2.4, pose: settle(1), ease: 'linear' }, ...sample(5.4, 6.2, 5, (u) => settle(1 - smooth(u))),
     ...sample(6.2, 7.4, 16, (s) => stepBack(1 - s)), { t: 7.4, pose: {}, ease: 'linear' },
   ], 7.6),
+  phases: eachSide('R', 7.6, [[0, PART.stepBack], [2.4, PART.hold], [5.4, PART.stepIn]]),
 }
 
 const tilt: Pose = { neck: [0, 0, -15], head: [0, 0, -17], shR: [0, 0, 4] }
@@ -330,6 +362,7 @@ const neckStretch: Clip = {
   base: SEATED,
   // The head drifts over rather than drops, and the hold keeps its length.
   keys: alternate([{ t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 1.6, pose: tilt }, { t: 4, pose: tilt }, { t: 5, pose: {} }], 5.2),
+  phases: eachSide('L', 5.2, [[0, PART.tilt], [1.6, PART.hold], [4, PART.back]]),
 }
 
 const overhead: Pose = { ...both('arm', [-172, 0, 6]), ...both('fore', [-8, 0, 0]), ...both('sh', [0, 0, 10]), chest: [-3, 0, 0], head: [-6, 0, 0], breath: 1 }
@@ -337,6 +370,7 @@ const overheadReach: Clip = {
   id: 'overhead-reach', duration: 6.8, azimuth: 40, poster: 3.3,
   base: { ...REST, ik: STANCE, breath: 0 },
   keys: [{ t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 2.3, pose: overhead }, { t: 4.3, pose: overhead }, { t: 6.4, pose: {} }],
+  phases: [{ at: 0, name: PART.reach }, { at: 2.3, name: PART.hold }, { at: 4.3, name: PART.lower }],
 }
 
 // The straight leg rests on the mat; the other knee is drawn in and held just below the kneecap.
@@ -370,12 +404,14 @@ const kneeToChest: Clip = {
     { t: 0, pose: {} }, { t: 0.3, pose: {} }, { t: 1.15, pose: reaching, ease: 'in' }, { t: 1.85, pose: apart, ease: 'out' }, { t: 2.2, pose: hug },
     { t: 4.7, pose: hug }, { t: 5, pose: apart }, { t: 5.6, pose: reaching, ease: 'in' }, { t: 6.4, pose: {}, ease: 'out' },
   ], 6.6),
+  phases: eachSide('L', 6.6, [[0, PART.draw], [2.2, PART.hold], [4.7, PART.lower]]),
 }
 
 const stand: Clip = {
   id: 'stand', duration: 7, azimuth: 28, poster: 0,
   base: { ...REST, ik: STANCE, breath: 0 },
   keys: [{ t: 0, pose: {} }, { t: 3, pose: { breath: 1, chest: [-2, 0, 0], ...both('sh', [0, 0, 3]) } }, { t: 3.5, pose: { breath: 1, chest: [-2, 0, 0], ...both('sh', [0, 0, 3]) } }, { t: 6.8, pose: {} }],
+  phases: [{ at: 0, name: PART.breatheIn }, { at: 3.25, name: PART.breatheOut }],
 }
 
 export const CLIPS: Record<ClipId, Clip> = {

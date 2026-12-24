@@ -117,12 +117,13 @@ export interface State {
    * `guidance: 'video'` is the animated 3D guide (the name is the one the server stores); `'illustrated'` is photo and steps.
    * The sound and voice settings belong to this device and are not sent to the account. `musicVolume` runs 0 to 1.
    * `speakEnglish` is the person's own choice to hear English when the device has no Kiswahili voice.
-   * `guideSpeed` is how fast the animated guide plays. It stays on this device too: the server keeps no such setting.
+   * The `guide…` settings are how the animated guide plays and is shown: its speed, whether it is shown as in a mirror,
+   * and whether the "drag to turn" hint has done its job. They stay on this device too: the server keeps no such settings.
    */
   prefs: {
     reducedMotion: boolean; captions: boolean; lowData: boolean; guidance: 'video' | 'illustrated'
     music: boolean; musicVolume: number; speech: boolean; speechRate: 'slow' | 'normal'; speakEnglish: boolean; voiceExplained: boolean
-    guideSpeed: GuideSpeed
+    guideSpeed: GuideSpeed; guideMirror: boolean; guideHintSeen: boolean
   }
   auth: { signedIn: boolean; onboarded: boolean; onboardingStep: number; contact: string }
   /** The account signed in on the server, or null when the app is running on local data only. */
@@ -251,7 +252,7 @@ const uid = () => Math.random().toString(36).slice(2, 10)
 
 export const initialState = (): State => ({
   lang: 'en',
-  prefs: { reducedMotion: false, captions: true, lowData: false, guidance: 'video', music: true, musicVolume: 0.35, speech: true, speechRate: 'normal', speakEnglish: false, voiceExplained: false, guideSpeed: 'normal' },
+  prefs: { reducedMotion: false, captions: true, lowData: false, guidance: 'video', music: true, musicVolume: 0.35, speech: true, speechRate: 'normal', speakEnglish: false, voiceExplained: false, guideSpeed: 'normal', guideMirror: false, guideHintSeen: false },
   auth: { signedIn: true, onboarded: true, onboardingStep: 1, contact: '' },
   sessionUser: null,
   account: 'asha',
@@ -435,8 +436,8 @@ export const useStore = create<State & Actions>()(
       setPrefs: (p) => {
         set((s) => ({ prefs: { ...s.prefs, ...p } }))
         // Sound and voice settings stay on this device: a phone and a shared computer rarely want the same ones.
-        // So does the guide's speed: the server has nowhere to keep it, and would refuse a change that named nothing else.
-        const { music: _m, musicVolume: _v, speech: _s, speechRate: _r, speakEnglish: _e, voiceExplained: _x, guideSpeed: _g, ...account } = p
+        // So do the guide's settings: the server has nowhere to keep them, and would refuse a change that named nothing else.
+        const { music: _m, musicVolume: _v, speech: _s, speechRate: _r, speakEnglish: _e, voiceExplained: _x, guideSpeed: _g, guideMirror: _i, guideHintSeen: _h, ...account } = p
         if (Object.keys(account).length) sync(() => api.patch('/preferences', account))
       },
       setAuth: (p) => {
@@ -716,7 +717,7 @@ export const useStore = create<State & Actions>()(
     {
       name: 'afyaflow-v1',
       partialize: ({ toast: _t, loading: _l, unsaved: _u, savingUnsaved: _s, ...rest }) => rest,
-      // A setting added after this device last saved (the guide's speed) starts at its default instead of missing.
+      // A setting added after this device last saved (the guide's speed, mirror and hint) starts at its default instead of missing.
       merge: (persisted, current) => { const p = (persisted ?? {}) as Partial<State>; return { ...current, ...p, prefs: { ...current.prefs, ...p.prefs } } },
       version: 2,
       // v0 kept the clinic lists in the Reviews screen; give an on-device demo its starting rows.

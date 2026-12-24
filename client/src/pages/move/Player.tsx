@@ -288,7 +288,7 @@ export default function Player() {
           {wants3d ? (
             <ExerciseGuide clip={current.clip} playing={running} restart={restart} replay={false} onTempo={setTempo} onUnavailable={() => setGuideFailed(true)} className={MEDIA} fallback={steps}>
               <Pill icon={Box}>{t('Animated guide', 'Mwongozo wa michoro hai')}</Pill>
-              <span role="status">{stateChip}</span>
+              <span role="status" className="flex">{stateChip}</span>
             </ExerciseGuide>
           ) : (
             <div className="relative">
