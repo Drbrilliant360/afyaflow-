@@ -9,7 +9,7 @@ const BASE = (import.meta.env?.VITE_API_URL as string | undefined) ?? '/api'
 export class ApiError extends Error {
   /** HTTP status, or 0 when the request never got an answer. */
   readonly status: number
-  /** Machine-readable reason from the API (`code_incorrect`, `rate_limited`, ...). */
+  /** Machine-readable reason from the API (`invalid_credentials`, `rate_limited`, ...). */
   readonly code: string
   readonly retryAfterSeconds: number | null
   constructor(status: number, code: string, message: string, retryAfterSeconds: number | null = null) {
@@ -59,10 +59,9 @@ export const api = {
 }
 
 // ---- typed endpoints -------------------------------------------------------
-export type Method = 'phone' | 'email'
 export interface SessionUser { id: string; role: 'member' | 'clinician'; displayName?: string; demo?: boolean }
-export interface CodeRequested { ok: true; sentTo: string; expiresInSeconds: number; /** Present only when the server runs with AUTH_DEV_CODES=true. */ devCode?: string }
-export interface CodeVerified { ok: true; created: boolean; user: SessionUser; onboarded: boolean; onboardingStep: number; contact: string }
+/** What registering and signing in answer. `contact` is the phone number with most digits hidden. */
+export interface SignedIn { ok: true; created: boolean; user: SessionUser; onboarded: boolean; onboardingStep: number; contact: string }
 export interface DataRequest { id: string; kind: 'copy' | 'correction' | 'deletion'; status: string }
 /** A data request as listed. `local` marks one kept on this device only (no server session when it was made). */
 export interface DataRequestEntry extends DataRequest { detail: string; createdAt: string; completedAt: string | null; local?: boolean }
@@ -74,12 +73,16 @@ export interface ClinicAppointment { id: string; patientId: string; patient: str
 export interface ClinicMessage { id: string; patientId: string; to: string; text: string; urgent: boolean; state: 'draft' | 'sent' | 'failed'; at: string; /** Kept on this device only: the server has not stored it. */ local?: boolean }
 
 export const auth = {
-  config: () => api.get<{ demoMode: boolean; devCodes: boolean }>('/auth/config'),
-  requestCode: (method: Method, contact: string, lang: 'en' | 'sw') => api.post<CodeRequested>('/auth/request-code', { method, contact, lang }),
-  verifyCode: (method: Method, contact: string, code: string, lang: 'en' | 'sw') => api.post<CodeVerified>('/auth/verify-code', { method, contact, code, lang }),
+  config: () => api.get<{ demoMode: boolean; signIn: 'phone_password'; passwordMin: number; passwordMax: number }>('/auth/config'),
+  /** Refusals to expect: `phone_taken` (409), `weak_password` and `invalid_phone` (400), `rate_limited` (429). */
+  register: (phone: string, password: string, lang: 'en' | 'sw') => api.post<SignedIn>('/auth/register', { phone, password, lang }),
+  /** Refusals to expect: `invalid_credentials` (401), `too_many_attempts` (429, the number is locked for `retryAfterSeconds`), `rate_limited` (429). */
+  login: (phone: string, password: string) => api.post<SignedIn>('/auth/login', { phone, password }),
+  /** Ends the account's other sessions. `currentPassword` is left out only by an account that has no password yet. */
+  changePassword: (currentPassword: string | undefined, newPassword: string) => api.post<{ ok: true; otherSessionsEnded: number }>('/auth/change-password', { currentPassword, newPassword }),
   demo: (as: 'asha' | 'neema' | 'clinician') => api.post<{ ok: true; user: SessionUser }>('/auth/demo', { as }),
   logout: () => api.post<void>('/auth/logout'),
-  me: () => api.get<{ user: SessionUser; contact: string }>('/me'),
+  me: () => api.get<{ user: SessionUser; contact: string; hasPassword: boolean }>('/me'),
 }
 
 /** Data rights. `deleteAccount` erases the account on the server and cannot be undone. */

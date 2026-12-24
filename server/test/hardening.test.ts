@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from '../src/app.ts'
 import { loadConfig } from '../src/config.ts'
 import { migrate, seed } from '../src/db/migrate.ts'
-import { normaliseContact } from '../src/services/auth.ts'
+import { normalisePhone } from '../src/services/auth.ts'
 import { RateLimiter } from '../src/lib/rateLimit.ts'
 import { Client, count, createTestDb, start, type Harness } from './helpers.ts'
 
@@ -129,8 +129,8 @@ describe('validation and hardening', () => {
   })
 
   it('answers 503 with a code when no database is configured', async () => {
-    const config = loadConfig({ NODE_ENV: 'test', AUTH_SECRET: 'x'.repeat(40) })
-    const app = createApp({ db: null, config, notifier: { delivers: false, async send() {} }, serveStatic: false })
+    const config = loadConfig({ NODE_ENV: 'test' })
+    const app = createApp({ db: null, config, serveStatic: false })
     const server = app.listen(0, '127.0.0.1')
     await new Promise((r) => server.once('listening', r))
     try {
@@ -141,39 +141,19 @@ describe('validation and hardening', () => {
     } finally { server.close() }
   })
 
-  it('production config demands a real secret, ignores dev codes and uses Secure cookies', () => {
-    assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /AUTH_SECRET/)
-    assert.throws(() => loadConfig({ NODE_ENV: 'production', AUTH_SECRET: 'short' }), /AUTH_SECRET/)
-    const warn = console.warn; console.warn = () => {}
-    try {
-      const p = loadConfig({ NODE_ENV: 'production', AUTH_SECRET: 's'.repeat(64), AUTH_DEV_CODES: 'true' })
-      assert.equal(p.devCodes, false)
-      assert.equal(p.demoMode, false)
-      assert.equal(p.secureCookies, true)
-    } finally { console.warn = warn }
+  it('production config needs no auth secret, keeps demo mode off by default and uses Secure cookies', () => {
+    const p = loadConfig({ NODE_ENV: 'production', AUTH_DEV_CODES: 'true', NOTIFY_PROVIDER: 'webhook' })
+    assert.equal(p.demoMode, false)
+    assert.equal(p.secureCookies, true)
+    assert.equal(p.maxLoginFailures, 5)
+    assert.equal(p.lockoutMs, 15 * 60_000)
+    for (const gone of ['authSecret', 'devCodes', 'notify', 'codeTtlMs']) assert.ok(!(gone in p), gone)
   })
 
-  it('refuses to issue codes in production when nothing can deliver them', async () => {
-    const prod = await start({ env: 'production' })
-    try {
-      const app = createApp({ db: prod.db, config: prod.config, notifier: { delivers: false, async send() {} }, serveStatic: false })
-      const server = app.listen(0, '127.0.0.1')
-      await new Promise((r) => server.once('listening', r))
-      const addr = server.address()
-      const res = await fetch(`http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}/api/auth/request-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: 'phone', contact: '+255712000099' }) })
-      assert.equal(res.status, 503)
-      assert.equal((await res.json() as { code: string }).code, 'delivery_not_configured')
-      assert.equal(await count(prod.db, 'auth_codes'), 0)
-      server.close()
-    } finally { await prod.close() }
-  })
-
-  it('normalises contacts', () => {
-    for (const raw of ['0712 345 678', '712345678', '+255 712 345 678', '255712345678', '(0712) 345-678']) assert.equal(normaliseContact('phone', raw).value, '+255712345678', raw)
-    assert.equal(normaliseContact('phone', '+254 712 345 678').value, '+254712345678')
-    assert.equal(normaliseContact('email', '  Asha@Example.ORG ').value, 'asha@example.org')
-    for (const raw of ['', '12', '+255212345678', '07123456789', 'abc']) assert.throws(() => normaliseContact('phone', raw), raw)
-    for (const raw of ['a@b', 'a b@c.d', '@c.d', 'a@c.d\n']) assert.throws(() => normaliseContact('email', raw.replace('\n', ' x')), raw)
+  it('normalises phone numbers', () => {
+    for (const raw of ['0712 345 678', '712345678', '+255 712 345 678', '255712345678', '(0712) 345-678']) assert.equal(normalisePhone(raw), '+255712345678', raw)
+    assert.equal(normalisePhone('+254 712 345 678'), '+254712345678')
+    for (const raw of ['', '12', '+255212345678', '07123456789', 'abc', 'asha@example.org']) assert.throws(() => normalisePhone(raw), raw)
   })
 
   it('rate limiter: sliding window', () => {
@@ -199,11 +179,11 @@ describe('migrations', () => {
     const d = await createTestDb()
     try {
       const first = await migrate(d.pool)
-      assert.deepEqual(first, ['001_baseline.sql', '002_auth.sql', '003_clinic_access.sql', '004_member_state.sql', '005_recovery_versions.sql', '006_uploads.sql'])
+      assert.deepEqual(first, ['001_baseline.sql', '002_auth.sql', '003_clinic_access.sql', '004_member_state.sql', '005_recovery_versions.sql', '006_uploads.sql', '007_password_auth.sql'])
       const before = await snapshot(d.pool)
       assert.deepEqual(await migrate(d.pool), [])
       assert.deepEqual(await snapshot(d.pool), before)
-      assert.equal(await count(d.pool, 'schema_migrations'), 6)
+      assert.equal(await count(d.pool, 'schema_migrations'), 7)
     } finally { await d.drop() }
   })
 
@@ -214,12 +194,75 @@ describe('migrations', () => {
       const before = await snapshot(d.pool)
       const plans = await count(d.pool, 'recovery_plan_exercises')
       await d.pool.query('delete from schema_migrations')
-      assert.equal((await migrate(d.pool)).length, 6)
+      assert.equal((await migrate(d.pool)).length, 7)
       await seed(d.pool); await seed(d.pool)
       assert.deepEqual(await snapshot(d.pool), before)
       assert.equal(await count(d.pool, 'recovery_plan_exercises'), plans)
       assert.equal(await count(d.pool, 'accounts'), 3)
       assert.equal(await count(d.pool, `recovery_plan_versions where state = 'active'`), 1)
+    } finally { await d.drop() }
+  })
+
+  it('007 moves a database with one-time-code accounts to passwords, and can run twice', async () => {
+    const d = await createTestDb()
+    try {
+      // The production shape: 001-006 applied and recorded, demo records seeded, people signed up with codes.
+      const sql = (name: string) => readFileSync(fileURLToPath(new URL(`../db/migrations/${name}`, import.meta.url)), 'utf8')
+      await d.pool.query('create table schema_migrations (name text primary key, applied_at timestamptz not null default now())')
+      for (const f of ['001_baseline.sql', '002_auth.sql', '003_clinic_access.sql', '004_member_state.sql', '005_recovery_versions.sql', '006_uploads.sql']) {
+        await d.pool.query(sql(f))
+        await d.pool.query('insert into schema_migrations (name) values ($1)', [f])
+      }
+      await d.pool.query(readFileSync(fileURLToPath(new URL('../db/seed.sql', import.meta.url)), 'utf8'))
+      await d.pool.query(`insert into accounts (id, display_name) values ('otp-phone', 'Code Phone'), ('otp-email', 'Code Email'), ('by-hand', 'Typed in by an operator')`)
+      await d.pool.query(`insert into account_contacts (account_id, kind, contact) values ('otp-phone', 'phone', '+255712999001'), ('otp-email', 'email', 'someone@example.org'), ('by-hand', 'phone', '0712 999 002')`)
+      await d.pool.query(`insert into auth_codes (contact_hash, code_hash, expires_at) values ('aa', 'bb', now() + interval '10 minutes'), ('cc', 'dd', now() - interval '1 hour')`)
+      await d.pool.query(`insert into sessions (token_hash, account_id, expires_at) values ('${'f'.repeat(64)}', 'otp-phone', now() + interval '1 day')`)
+      await d.pool.query(`insert into activities (account_id, id, title, date, slot, kind) values ('otp-email', 'a1', 'Walk', '2026-12-21', 'Morning', 'move')`)
+
+      assert.deepEqual(await migrate(d.pool), ['007_password_auth.sql'])
+
+      const state = async () => ({
+        contacts: (await d.pool.query(`select account_id, contact, password_hash, failed_attempts, locked_until, verified_at is not null as verified from account_contacts order by account_id`)).rows,
+        columns: (await d.pool.query<{ column_name: string }>(`select column_name from information_schema.columns where table_name = 'account_contacts' order by column_name`)).rows.map((r) => r.column_name),
+        codes: await count(d.pool, `information_schema.tables where table_name = 'auth_codes'`),
+      })
+      const after = await state()
+      // The phone account keeps its number and has no password; the email address is gone, its account is not.
+      // A number someone once typed in by hand in another spelling does not stop the migration and is left as it is.
+      assert.deepEqual(after.contacts, [
+        { account_id: 'by-hand', contact: '0712 999 002', password_hash: null, failed_attempts: 0, locked_until: null, verified: true },
+        { account_id: 'otp-phone', contact: '+255712999001', password_hash: null, failed_attempts: 0, locked_until: null, verified: true },
+      ])
+      assert.deepEqual(after.columns, ['account_id', 'contact', 'failed_attempts', 'locked_until', 'password_changed_at', 'password_hash', 'verified_at'])
+      assert.equal(after.codes, 0)
+      assert.equal(await count(d.pool, `accounts where id in ('otp-phone', 'otp-email', 'by-hand')`), 3)
+      assert.equal(await count(d.pool, `activities where account_id = 'otp-email'`), 1)
+      assert.equal(await count(d.pool, 'sessions'), 1)
+      assert.equal(await count(d.pool, 'accounts where is_demo'), 3)
+      assert.equal(await count(d.pool, `account_contacts where account_id in ('asha', 'neema', 'demo-physio')`), 0)
+      // Only phone numbers fit from now on.
+      await assert.rejects(d.pool.query(`insert into account_contacts (account_id, contact) values ('otp-email', 'someone@example.org')`), /account_contacts_phone_check/)
+
+      // Running the file again changes nothing.
+      await d.pool.query(sql('007_password_auth.sql'))
+      assert.deepEqual(await state(), after)
+      assert.deepEqual(await migrate(d.pool), [])
+
+      // The app on the migrated database: the old account cannot log in or be re-registered, demo sign-in still works.
+      const config = loadConfig({ NODE_ENV: 'test', DEMO_MODE: 'true' })
+      const app = createApp({ db: d.pool, config, serveStatic: false })
+      const server = app.listen(0, '127.0.0.1')
+      await new Promise((r) => server.once('listening', r))
+      try {
+        const addr = server.address()
+        const client = new Client(`http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}/api`)
+        const login = await client.post('/auth/login', { phone: '+255712999001', password: 'whatever-it-is' })
+        assert.deepEqual([login.status, login.body.code], [401, 'invalid_credentials'])
+        const taken = await client.post('/auth/register', { phone: '+255712999001', password: 'a-new-password' })
+        assert.deepEqual([taken.status, taken.body.code], [409, 'phone_taken'])
+        assert.equal((await client.post('/auth/demo', { as: 'asha' })).status, 200)
+      } finally { server.close(); server.closeAllConnections() }
     } finally { await d.drop() }
   })
 
@@ -230,7 +273,7 @@ describe('migrations', () => {
       await d.pool.query(fixture('legacy-seed.sql'))
       await d.pool.query(`insert into review_requests (id, patient, activity, changed) values ('old1', 'neema', 'Short walk', 'Knee pain')`)
       await d.pool.query(`insert into access_log (actor, subject, action) values ('clinic', 'neema', 'approve-plan')`)
-      assert.equal((await migrate(d.pool)).length, 6)
+      assert.equal((await migrate(d.pool)).length, 7)
       await seed(d.pool)
 
       // The jsonb plan became version rows and exercise rows.
@@ -254,8 +297,8 @@ describe('migrations', () => {
       await d.pool.query(`insert into activities (account_id, id, title, date, slot, kind) values ('other', 'c1', 'Same id, other account', '2026-12-21', 'Morning', 'move')`)
 
       // And the real app runs on it.
-      const config = loadConfig({ NODE_ENV: 'test', AUTH_SECRET: 'x'.repeat(40), DEMO_MODE: 'true' })
-      const app = createApp({ db: d.pool, config, notifier: { delivers: true, async send() {} }, serveStatic: false })
+      const config = loadConfig({ NODE_ENV: 'test', DEMO_MODE: 'true' })
+      const app = createApp({ db: d.pool, config, serveStatic: false })
       const server = app.listen(0, '127.0.0.1')
       await new Promise((r) => server.once('listening', r))
       try {

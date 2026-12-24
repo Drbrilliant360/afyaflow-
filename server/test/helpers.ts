@@ -6,7 +6,6 @@ import pg from 'pg'
 import { createApp, type AppDeps } from '../src/app.ts'
 import { loadConfig, type Config } from '../src/config.ts'
 import { migrate, seed } from '../src/db/migrate.ts'
-import type { CodeMessage, Notifier } from '../src/services/notify.ts'
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL
 if (!ADMIN_URL) throw new Error('Tests need a real Postgres: set TEST_DATABASE_URL (or DATABASE_URL). A scratch database is created and dropped for each test file.')
@@ -65,38 +64,42 @@ export class Client {
 export interface Harness {
   db: pg.Pool
   config: Config
-  /** Every code "sent" during the test, newest last. */
-  sent: CodeMessage[]
   client: () => Client
-  /** Signs a fresh client in with a real code round-trip and returns it. */
-  signIn: (contact: string, method?: 'phone' | 'email') => Promise<Client>
+  /** Returns a fresh signed-in client: registers the number, or logs in when it already has an account. */
+  signIn: (phone: string, password?: string) => Promise<Client>
+  /** Moves the clock used for sign-in lockouts forward. */
+  advance: (ms: number) => void
   demo: (as: 'asha' | 'neema' | 'clinician') => Promise<Client>
   close: () => Promise<void>
 }
 
 /** `deps` swaps object storage or the language model for a fake. Left out, each is absent, as on a server without its variables. */
+/** The password `signIn` uses unless told otherwise. */
+export const PASSWORD = 'mango-tree-42'
+
 export async function start(overrides: Partial<Config> = {}, deps: Pick<AppDeps, 'store' | 'ai'> = {}): Promise<Harness> {
   const tdb = await createTestDb()
   await migrate(tdb.pool)
   await seed(tdb.pool)
-  const base0 = loadConfig({ NODE_ENV: 'test', AUTH_SECRET: 'test-secret-'.padEnd(40, 'x'), DEMO_MODE: 'true' })
-  // Every test request comes from 127.0.0.1, so the per-IP limits are lifted here; the per-contact ones stay real.
+  const base0 = loadConfig({ NODE_ENV: 'test', DEMO_MODE: 'true' })
+  // Every test request comes from 127.0.0.1, so the per-IP limits are lifted here; the per-number ones stay real.
   const roomy = { max: 100_000, windowMs: 60_000 }
-  const config: Config = { ...base0, rate: { ...base0.rate, api: roomy, codeRequestPerIp: roomy, verifyPerIp: roomy, demoPerIp: roomy }, ...overrides }
-  const sent: CodeMessage[] = []
-  const notifier: Notifier = { delivers: true, async send(m) { sent.push(m) } }
-  const app = createApp({ db: tdb.pool, config, notifier, serveStatic: false, store: null, ai: null, ...deps })
+  const config: Config = { ...base0, rate: { ...base0.rate, api: roomy, loginPerIp: roomy, registerPerIp: roomy, demoPerIp: roomy }, ...overrides }
+  let offset = 0
+  const app = createApp({ db: tdb.pool, config, serveStatic: false, store: null, ai: null, now: () => Date.now() + offset, ...deps })
   const server: Server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
   const client = () => new Client(base)
   return {
-    db: tdb.pool, config, sent, client,
-    async signIn(contact, method = 'phone') {
+    db: tdb.pool, config, client,
+    advance(ms) { offset += ms },
+    async signIn(phone, password = PASSWORD) {
       const c = client()
-      const r = await c.post('/auth/request-code', { method, contact })
-      if (r.status !== 200) throw new Error(`request-code -> ${r.status} ${JSON.stringify(r.body)}`)
-      const v = await c.post('/auth/verify-code', { method, contact, code: sent[sent.length - 1].code })
-      if (v.status !== 200) throw new Error(`verify-code -> ${v.status} ${JSON.stringify(v.body)}`)
+      const r = await c.post('/auth/register', { phone, password })
+      if (r.status === 201) return c
+      if (r.status !== 409) throw new Error(`register -> ${r.status} ${JSON.stringify(r.body)}`)
+      const v = await c.post('/auth/login', { phone, password })
+      if (v.status !== 200) throw new Error(`login -> ${v.status} ${JSON.stringify(v.body)}`)
       return c
     },
     async demo(as) {

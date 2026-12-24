@@ -128,7 +128,7 @@ describe('members own their rows', () => {
   })
 
   it('stores and returns every slice of the client store', async () => {
-    const c = await t.signIn('store@example.org', 'email')
+    const c = await t.signIn('+255712111099')
     const ok = async (p: Promise<{ status: number; body: unknown }>) => { const r = await p; assert.ok(r.status < 300, JSON.stringify(r.body)) }
     await ok(c.patch('/profile', { lang: 'sw', displayName: 'Test Member' }))
     await ok(c.patch('/preferences', { reducedMotion: true, captions: false, lowData: true, guidance: 'illustrated' }))
@@ -161,7 +161,7 @@ describe('members own their rows', () => {
     assert.deepEqual(b.prefs, { reducedMotion: true, captions: false, lowData: true, guidance: 'illustrated' })
     assert.equal(b.notifications, 'granted')
     assert.deepEqual(b.quietHours, { from: '22:00', to: '05:30' })
-    assert.deepEqual(b.auth, { signedIn: true, onboarded: true, onboardingStep: 6, contact: 's•••@example.org' })
+    assert.deepEqual(b.auth, { signedIn: true, onboarded: true, onboardingStep: 6, contact: '+255 ••• ••• •99' })
     assert.deepEqual(b.onboarding, { goal: 'move', days: ['Mon'], place: 'Home' })
     assert.deepEqual(b.consent, { research: true, reminders: true, clinicSharing: false })
     assert.deepEqual(b.sharing, { recipient: 'Demo clinic', fields: ['Review requests'], reviewDate: '2027-01-10', active: true })
@@ -199,7 +199,7 @@ describe('members own their rows', () => {
     assert.equal((await c.del('/chat')).status, 204)
     assert.equal((await c.get<Record<string, unknown>>('/bootstrap')).body.chat, undefined)
     // Consent changes leave a dated trail.
-    assert.equal(await count(t.db, `consent_events e join account_contacts k on k.account_id = e.account_id where k.contact = 'store@example.org'`), 3)
+    assert.equal(await count(t.db, `consent_events e join account_contacts k on k.account_id = e.account_id where k.contact = '+255712111099'`), 3)
   })
 
   it('replace-all writes are transactional: a failure half-way keeps the old list', async () => {
@@ -282,8 +282,10 @@ describe('members own their rows', () => {
     assert.equal((await c.post('/account/delete', { confirm: 'yes' })).status, 400)
     assert.equal(await count(t.db, 'accounts where id = $1', [id]), 1)
 
-    const exported = await c.get<{ contact: { contact: string }; reviews: unknown[] }>('/account/export')
-    assert.equal(exported.body.contact.contact, '+255712111004')
+    const exported = await c.get<{ contact: Record<string, unknown>; reviews: unknown[] }>('/account/export')
+    assert.equal(exported.body.contact.phone, '+255712111004')
+    assert.equal(exported.body.contact.has_password, true)
+    assert.ok(!JSON.stringify(exported.body).includes('scrypt$'), 'the password hash is never exported')
     assert.equal(exported.body.reviews.length, 1)
 
     const r = await c.post('/account/delete', { confirm: 'DELETE' })

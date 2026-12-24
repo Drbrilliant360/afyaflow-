@@ -293,7 +293,7 @@ function Unlinked({ title }: { title: string }) {
       </Card>
 
       <Dialog open={connect} onClose={() => setConnect(false)} title={t('Connect a clinic', 'Unganisha kliniki')} footer={<Button variant="secondary" onClick={() => setConnect(false)}>{t('Close', 'Funga')}</Button>}>
-        <p className="font-body text-body-reading">{t('A clinic connects to you, not the other way round. Ask your physiotherapy clinic to send an AfyaFlow invitation to the phone number or email on this account.', 'Kliniki ndiyo inayokuunganisha, si wewe. Iombe kliniki yako ya fiziotherapia itume mwaliko wa AfyaFlow kwenye namba ya simu au barua pepe ya akaunti hii.')}</p>
+        <p className="font-body text-body-reading">{t('A clinic connects to you, not the other way round. Ask your physiotherapy clinic to send an AfyaFlow invitation to the phone number on this account.', 'Kliniki ndiyo inayokuunganisha, si wewe. Iombe kliniki yako ya fiziotherapia itume mwaliko wa AfyaFlow kwenye namba ya simu ya akaunti hii.')}</p>
         <p className="font-body text-body-reading text-on-surface-variant">{t('When an invitation arrives you will see who sent it and what they ask to see before you accept.', 'Mwaliko ukifika utaona nani ameutuma na wanaomba kuona nini kabla ya kukubali.')}</p>
         <Notice icon={Unlink} role="status">{t('No invitation has been received for this account.', 'Hakuna mwaliko uliopokelewa kwa akaunti hii.')}</Notice>
       </Dialog>

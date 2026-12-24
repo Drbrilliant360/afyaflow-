@@ -1,8 +1,8 @@
 /**
- * Sign-in primitives: contact normalisation, one-time codes, session tokens
- * and the cookie that carries them. No route logic here.
+ * Sign-in primitives: phone normalisation, session tokens and the cookie that
+ * carries them. Password hashing is in password.ts. No route logic here.
  */
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import type { Request, Response } from 'express'
 import type { Config } from '../config.ts'
 import { one, type Queryable } from '../db/pool.ts'
@@ -18,42 +18,30 @@ export interface SessionUser {
   sessionId: string
 }
 
-export interface Contact { kind: 'phone' | 'email'; value: string }
-
 /**
- * Phone: Tanzanian mobile numbers in any common spelling become +255XXXXXXXXX;
- * other countries need the full +country form. Email: trimmed, lower-cased.
+ * Tanzanian mobile numbers in any common spelling become +255XXXXXXXXX;
+ * other countries need the full +country form. Returns E.164.
  */
-export function normaliseContact(method: 'phone' | 'email', raw: string): Contact {
-  if (method === 'email') {
-    const email = raw.trim().toLowerCase()
-    if (email.length > 254 || !/^[^\s@<>()",;:\\[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email)) throw badRequest('Enter a valid email address.', 'invalid_contact')
-    return { kind: 'email', value: email }
-  }
+export function normalisePhone(raw: string): string {
+  const invalid = () => badRequest('Enter a valid mobile number.', 'invalid_phone')
   const compact = raw.trim().replace(/[\s().-]/g, '')
-  if (!/^\+?\d{7,15}$/.test(compact)) throw badRequest('Enter a valid mobile number.', 'invalid_contact')
+  if (!/^\+?\d{7,15}$/.test(compact)) throw invalid()
   let e164: string
   if (compact.startsWith('+')) e164 = compact
   else if (compact.startsWith('255') && compact.length === 12) e164 = `+${compact}`
   else if (compact.startsWith('0') && compact.length === 10) e164 = `+255${compact.slice(1)}`
   else if (compact.length === 9) e164 = `+255${compact}`
-  else throw badRequest('Enter a valid mobile number.', 'invalid_contact')
+  else throw invalid()
   const ok = e164.startsWith('+255') ? /^\+255[67]\d{8}$/.test(e164) : /^\+[1-9]\d{7,14}$/.test(e164)
-  if (!ok) throw badRequest('Enter a valid mobile number.', 'invalid_contact')
-  return { kind: 'phone', value: e164 }
+  if (!ok) throw invalid()
+  return e164
 }
 
-const hmac = (secret: string, text: string) => createHmac('sha256', secret).update(text).digest('hex')
+/** Shows enough of a number to recognise it, never all of it. */
+export const maskPhone = (e164: string) => `${e164.slice(0, 4)} ••• ••• •${e164.slice(-2)}`
 
-export const contactHash = (config: Config, contact: Contact) => hmac(config.authSecret, `contact:${contact.value}`)
-/** Bound to the contact, so a code for one contact never verifies another. */
-export const codeHash = (config: Config, contactHashed: string, code: string) => hmac(config.authSecret, `code:${contactHashed}:${code}`)
-export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
-
-export function sameHash(a: string, b: string): boolean {
-  const x = Buffer.from(a, 'hex'), y = Buffer.from(b, 'hex')
-  return x.length === y.length && timingSafeEqual(x, y)
-}
+/** Rate-limit key for a number, so the limiter's memory holds no phone numbers. */
+export const phoneKey = (e164: string) => createHash('sha256').update(`phone:${e164}`).digest('hex')
 
 /** 256 random bits. Only the SHA-256 is stored, so a database leak yields no usable token. */
 export const newSessionToken = () => randomBytes(32).toString('base64url')

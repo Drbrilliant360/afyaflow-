@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-The web app is on http://localhost:5173 and the API on http://localhost:8787. Without a database the API answers 503 and the app runs entirely from local data (saved in the browser), so the whole prototype works offline. The sign-in screen then says it is in offline demo mode and accepts the on-device demo code.
+The web app is on http://localhost:5173 and the API on http://localhost:8787. Without a database the API answers 503 and the app runs entirely from local data (saved in the browser), so the whole prototype works offline. The sign-in screen then says it is in offline demo mode: any number and password open the prototype on that device, and nothing is checked or kept.
 
 ## Connect a database
 
@@ -36,12 +36,8 @@ Migrations are the ordered SQL files in `server/db/migrations/`. Each runs once,
 | --- | --- | --- |
 | `DATABASE_URL` | none | Postgres connection string. Unset: the API answers 503 and the app stays on local data. |
 | `PORT` | `8787` | API port. |
-| `NODE_ENV` | development | `production` turns on Secure cookies and HSTS, requires `AUTH_SECRET`, ignores `AUTH_DEV_CODES`. |
-| `AUTH_SECRET` | temporary in dev | Key for hashing one-time codes. At least 32 characters; required in production. |
-| `AUTH_DEV_CODES` | `false` | `true` returns the code in the `request-code` response and prints it in the server console. Local use only; ignored in production. |
-| `DEMO_MODE` | `false` | `true` enables `POST /api/auth/demo` (sign in as a fictional seed account with no code). |
-| `NOTIFY_PROVIDER` | `console` | `console` sends nothing; `webhook` posts each code to `NOTIFY_WEBHOOK_URL`. |
-| `NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_TOKEN` | none | Your SMS/email gateway and its bearer token. |
+| `NODE_ENV` | development | `production` turns on Secure cookies and HSTS. |
+| `DEMO_MODE` | `false` | `true` enables `POST /api/auth/demo` (sign in as a fictional seed account with no password). |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the API, so rate limits use the real client IP. |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to make state-changing requests. |
 | `TEST_DATABASE_URL` | `DATABASE_URL` | Server on which `npm test` creates and drops scratch databases. |
@@ -56,15 +52,61 @@ The storage variables come from the Neon branch: `neon.ts` declares the private 
 
 ## Sign-in and sessions
 
-Passwordless, by phone (+255 by default, any `+country` number accepted) or email.
+A mobile number and a password. There is no email sign-in and no one-time code.
 
-1. `POST /api/auth/request-code` creates a random six-digit code. Only an HMAC of the code (keyed with `AUTH_SECRET` and bound to the contact) is stored; the code row holds a hash of the contact, not the contact. Codes last 10 minutes, allow 5 wrong attempts, work once, and a new request retires the earlier code. Requests are limited to 3 per contact and 10 per IP in 10 minutes.
-2. `POST /api/auth/verify-code` checks it. Errors are distinct: `code_incorrect` (401), `code_expired` (410), `too_many_attempts` (429). On success the contact's account is opened, or a new **member** account is created, and a session starts.
-3. The session is a random 256-bit token in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production). The database stores only its SHA-256. Members' sessions last 30 days, clinicians' 12 hours. Signing in again revokes the session the browser held; `POST /api/auth/logout` revokes the current one.
+- **Numbers.** +255 by default: `0712 345 678`, `712345678` and `+255 712 345 678` are the same number, stored as E.164 (`+255712345678`). Tanzanian numbers must be mobile (`6…` or `7…`); any other country needs its full `+country` form. One account per number.
+- **`POST /api/auth/register`** `{ phone, password, name?, lang? }` creates a **member** account and starts a session (201). A number that already has an account answers `409 phone_taken` and the existing account is left untouched, whether or not it has a password.
+- **`POST /api/auth/login`** `{ phone, password }` starts a session. A wrong password, an unknown number and an account without a password all get the same `401 invalid_credentials`, and each costs one scrypt computation, so the answer does not show which it was.
+- **`POST /api/auth/change-password`** `{ currentPassword, newPassword }` needs a session and the current password (`403 wrong_password` otherwise), and revokes the account's other sessions; the one that made the change stays. The demo accounts have no password to change (`403 no_password`).
+- **`POST /api/auth/logout`** revokes the current session.
+
+**Passwords.** 8 to 128 characters, counted as people count them. No composition rules. Refused with `400 weak_password`: the phone number itself, and a list of about thirty very common passwords (`server/src/services/password.ts`). Passwords are not trimmed and are normalised to Unicode NFKC before hashing. They are hashed with scrypt from Node's `crypto` (N = 2^15, r = 8, p = 1, 16-byte random salt per password, 64-byte key; about 60 ms and 32 MB per hash) and stored as `scrypt$N$r$p$salt$hash`, so the cost can be raised in one place: a hash made with lower settings still verifies and is replaced the next time its owner signs in. Comparison is constant-time. Passwords and full phone numbers are never logged, and the hash never leaves the database (it is not in `GET /account/export`).
+
+**Abuse limits.**
+
+| What | Limit | Answer |
+| --- | --- | --- |
+| Wrong passwords in a row for one number | 5, then sign-in for that number is locked for 15 minutes, even with the right password. Kept in the database (`account_contacts.failed_attempts`, `locked_until`), so it survives restarts and holds across instances. A successful sign-in resets the count. | `429 too_many_attempts` with `Retry-After` |
+| Sign-in attempts | 10 per number and 30 per IP in 10 minutes | `429 rate_limited` |
+| Registrations | 5 per number and 10 per IP in an hour | `429 rate_limited` |
+| Password changes | 10 per account in 15 minutes | `429 rate_limited` |
+
+The per-number and per-IP limits are in memory, per process (see below). Set `TRUST_PROXY` so they see the real client address.
+
+**Sessions.** A random 256-bit token in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production). The database stores only its SHA-256. Members' sessions last 30 days, clinicians' 12 hours. Signing in again revokes the session the browser held.
+
+### What is weaker than one-time codes
+
+- **Nothing proves that a person owns the number they register.** Anyone can create an account under any free number, including someone else's. The number is an identifier chosen by the person, not a verified contact: do not send anything sensitive to it, and do not treat it as proof of identity. `account_contacts.verified_at` is set only for numbers that were confirmed by a code before this change, and stays empty for every number registered with a password.
+- **Whether a number has an account can be found out**, because registration has to say `phone_taken`. A wrong password does not show it, but the five-failure lock does (a number with no account never locks). Registration is rate-limited per IP; that slows bulk checking and does not stop a single lookup.
+- **There is no self-service password recovery.** With no SMS or email there is no channel that could confirm who is asking, so there is no "forgot password" flow, and deliberately no security questions or reset-by-phone-number. A forgotten password needs an operator (below) until an SMS provider is connected. The sign-in screen says so.
+- **The lockout can be used against someone**: five wrong guesses lock that number's sign-in for 15 minutes, for its owner too.
+
+### Resetting a password (operator)
+
+After confirming the person's identity by whatever means you trust, set a temporary password and tell them to change it in Settings → Account. The temporary password ends up in your shell history, which is one more reason it must be changed:
+
+```bash
+npx tsx -e "import('./server/src/services/password.ts').then(async (m) => console.log(await m.hashPassword(process.argv[1])))" 'a-temporary-password'
+```
+
+```sql
+update account_contacts set password_hash = '<the printed scrypt$... string>', password_changed_at = now(), failed_attempts = 0, locked_until = null
+where contact = '+2557XXXXXXXX';
+delete from sessions where account_id = (select account_id from account_contacts where contact = '+2557XXXXXXXX');  -- sign every device out
+```
+
+To lift a lockout only: `update account_contacts set failed_attempts = 0, locked_until = null where contact = '+2557XXXXXXXX';`
+
+### Accounts from before passwords
+
+Migration `007_password_auth.sql` moved an existing database over. Accounts that signed in with a one-time code to a **phone** keep their number and have no password: they cannot sign in until one is set. A session that is still open can set it without a current password (Settings → Account → Set a password); otherwise an operator sets one as above. Nobody can claim such a number by registering it again. **Email** addresses were deleted from `account_contacts`, and that cannot be undone. Those accounts and their records remain, but the address was the only thing that tied them to a person: they have no way in, and an operator can restore one only for someone who can name the account id (`insert into account_contacts (account_id, contact) values ('<account id>', '+2557XXXXXXXX')`, then set a password). To see what is left without a way in: `select a.id, a.created_at from accounts a where not a.is_demo and not exists (select 1 from account_contacts k where k.account_id = a.id)`. If a database still to be migrated holds email accounts that matter, export `select account_id, contact from account_contacts where kind = 'email'` before running the migration. The `auth_codes` table was dropped.
+
+### Accounts, roles and clinic access
 
 Every route takes the account from the session. Nothing in a request can name another account, and a row is addressed as (account, id), so another member's activities, reminders or review requests cannot be reached at all.
 
-**Roles.** `member` and `clinician`. Sign-in only ever creates members. A clinician is made by an administrator in the database:
+**Roles.** `member` and `clinician`. Registration only ever creates members. A clinician is made by an administrator in the database:
 
 ```sql
 update accounts set role = 'clinician', display_name = 'Name shown to patients' where id = '<account id>';
@@ -75,28 +117,16 @@ insert into clinic_members (clinic_id, account_id) values ('<clinic id>', '<acco
 
 **Recovery plans.** One per patient. Members can only read their own (`GET /api/recovery`). Only clinicians write them: approving (`PUT /api/clinic/patients/:id/plan`) inserts a new `recovery_plan_versions` row with its `recovery_plan_exercises`, retires the previous version (kept, never overwritten) and closes the patient's open requests. Send `baseVersion` to get `409 plan_conflict` if someone else approved first.
 
-**Demo accounts.** Asha M., Neema K. and the Demo clinic physiotherapist are seeded with no contact details, so they cannot be reached by code. `/demo` opens them through `POST /api/auth/demo`, which exists only when `DEMO_MODE=true`. They cannot be deleted through the API.
-
-### Sending real codes
-
-No SMS or email provider is bundled. `server/src/services/notify.ts` defines the interface:
-
-```ts
-interface Notifier { readonly delivers: boolean; send(message: CodeMessage): Promise<void> }
-```
-
-- `NOTIFY_PROVIDER=console` (default) sends nothing. In development it prints the code; in production the API refuses to issue codes (`503 delivery_not_configured`) rather than pretend.
-- `NOTIFY_PROVIDER=webhook` POSTs `{ channel: "sms" | "email", to, text, code, lang }` as JSON to `NOTIFY_WEBHOOK_URL` with `Authorization: Bearer NOTIFY_WEBHOOK_TOKEN`. Point it at a small function in front of your provider (Africa's Talking, Beem, Twilio, SES, ...). Any non-2xx answer is reported to the user as "could not send".
-- To call a provider directly, add a function returning a `Notifier` in `server/src/services/notify.ts` and select it in `createNotifier`. `send` must throw if the message was not accepted. Codes and full contacts must not be logged.
+**Demo accounts.** Asha M., Neema K. and the Demo clinic physiotherapist are seeded with no phone number and no password, so they cannot sign in the usual way. `/demo` opens them through `POST /api/auth/demo`, which exists only when `DEMO_MODE=true`. They cannot be deleted through the API.
 
 ## API
 
-All paths are under `/api`. JSON in and out. Errors are always `{ "error": "...", "code": "..." }`. State-changing requests must send `Content-Type: application/json` and come from the app's own origin. Everything except `/health` and `/auth/*` needs a session.
+All paths are under `/api`. JSON in and out. Errors are always `{ "error": "...", "code": "..." }`. State-changing requests must send `Content-Type: application/json` and come from the app's own origin. Everything except `/health`, `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/demo` and `/auth/config` needs a session.
 
 | Area | Endpoints |
 | --- | --- |
 | Health | `GET /health` |
-| Auth | `POST /auth/request-code` · `POST /auth/verify-code` · `POST /auth/logout` · `POST /auth/demo` (demo mode) · `GET /auth/config` · `GET /me` |
+| Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/logout` · `POST /auth/change-password` (needs a session) · `POST /auth/demo` (demo mode) · `GET /auth/config` (`{ demoMode, signIn: "phone_password", passwordMin, passwordMax }`) · `GET /me` (`{ user, contact, hasPassword }`; `contact` is the masked number) |
 | Record | `GET /bootstrap` (everything for the signed-in account, shaped like the client store) |
 | Profile | `PATCH /profile` · `PATCH /preferences` (motion, captions, low data, guidance, notification state, quiet hours) · `PATCH /onboarding` (step, answers) |
 | Consent | `PATCH /consents` · `PUT /sharing` (recipient, fields, review date, active) · `GET /access-log` |
@@ -109,7 +139,7 @@ All paths are under `/api`. JSON in and out. Errors are always `{ "error": "..."
 | Data rights | `GET /data-requests` · `POST /data-requests` (copy, correction, deletion) · `GET /account/export` · `POST /account/delete` with `{ "confirm": "DELETE" }` |
 | Clinic | `GET /clinic/patients` · `GET /clinic/patients/:id` · `GET`, `PUT /clinic/patients/:id/plan` · `GET /clinic/reviews` · `PATCH /clinic/patients/:id/reviews/:reviewId` · `GET`, `POST /clinic/appointments` · `PATCH /clinic/appointments/:id` · `GET`, `POST /clinic/messages` · `PATCH`, `DELETE /clinic/messages/:id` · `POST /clinic/messages/:id/send` (send or retry) |
 
-`PUT` list endpoints replace the whole list in one transaction. On `PATCH /reminders/:id`, `snoozedUntil` set to a time snoozes, `null` cancels the snooze, and leaving it out keeps what is stored; `PUT` without it clears it. `POST /account/delete` erases the account in one transaction: contact details, activity, care records, sessions, requests and the access-log entries about the person. Only a row in `deletion_log` (role and time) remains.
+`PUT` list endpoints replace the whole list in one transaction. On `PATCH /reminders/:id`, `snoozedUntil` set to a time snoozes, `null` cancels the snooze, and leaving it out keeps what is stored; `PUT` without it clears it. `POST /account/delete` erases the account in one transaction: the phone number and password hash, activity, care records, sessions, requests and the access-log entries about the person. Only a row in `deletion_log` (role and time) remains.
 
 Clinic messages are delivered in the app (`GET /care`); `urgent` marks an escalation and is listed apart from routine messages. A draft never reaches the patient.
 
@@ -168,7 +198,7 @@ The app is local-first. State lives in the browser (`client/src/store`) and each
 
 ## Not production-ready yet
 
-- **No message provider is connected or tested.** The webhook sender has not been exercised against a real gateway. Until one is configured, production cannot issue codes.
+- **Phone numbers are not verified and passwords cannot be recovered without an operator.** See "What is weaker than one-time codes". Connecting an SMS provider would allow both; `server/src/services/notify.ts` is the unused sender left from one-time codes and can be the starting point, or be deleted.
 - **Mirroring is best-effort.** Writes from one device reach the server in order, and a write the server does not answer waits in memory: a bar says so, and it is sent again on reconnect or with "Try again". The waiting writes are lost if the page is closed. Review requests keep their own queued or failed state, and there is no conflict handling between devices. `bootstrap` leaves out slices with nothing stored, so a list emptied on one device can linger on another.
 - **The client still starts from fictional local data** (Asha's calendar, reminders, pantry) for a new account, as the prototype did. On first sign-in the calendar and reminders shown on the device are saved to the new account so screen and server agree; a real launch needs an empty starting state instead.
 - **The clinic screens show one patient.** The API handles any number of sharing patients (`GET /clinic/patients`, `?patient=` on bootstrap), but the client store holds a single recovery plan, and the demo clinician works on Neema K.
@@ -179,12 +209,16 @@ The app is local-first. State lives in the browser (`client/src/store`) and each
 - **Ask's AI answers are a prototype on Gemini's free tier**: fictional data only, no clinical review of the prompt or the keyword rules, no evaluation set, no moderation of photos, and the daily allowance is per process. Voice recording was checked with Chromium's fake microphone, not on phones; the microphone needs HTTPS (or localhost).
 - **Rate limits are in memory**, per process. Several instances need a shared store or an edge limiter.
 - **Contacts are stored in clear** in `account_contacts` (they are needed to send codes). Rely on database encryption at rest, or add column encryption.
+- **Rate limits are in memory**, per process. Several instances need a shared store or an edge limiter. The five-failure sign-in lockout is the exception: it is in the database. The per-IP limits on sign-in and registration are tight for mobile networks that put many customers behind one address; loosen them, or move them to an edge that sees more than the address, before real traffic.
+- **A sign-in holds one database connection while the password is checked** (about 60 ms), and the pool has five. Enough for a prototype; size the pool or move the check out of the transaction before real traffic.
+- **No check against breached-password lists**, no second factor, and no notice to the account when its password changes or a sign-in fails.
+- **Phone numbers are stored in clear** in `account_contacts` (sign-in looks accounts up by number). Rely on database encryption at rest, or add column encryption.
 - **Clinicians are provisioned by SQL.** There is no admin interface, no second factor for clinic staff, no session list or idle timeout.
 - **Correction requests and price reports have no reviewer workflow**; they are recorded with a status and wait.
 - **Erasure does not reach backups** (Neon point-in-time history). Decide the retention window. Whether access-log entries about a deleted person should be erased or retained is a policy decision; today they are erased.
 - **The Content-Security-Policy** served with the built app allows images and media from any https origin and inline styles; tighten it once the asset hosts are final.
 - No error monitoring, no request logging beyond server errors, no load testing.
-- The sign-in and demo screens were type-checked and built, not exercised in a browser against a live API.
+- Sign-in, account creation, the password change, the lockout, the demo entry and the offline fallback were exercised in headless Chromium against a local API and Postgres. They were not tried on real phones, with a password manager, with a screen reader, or against Neon.
 
 ## Production
 
@@ -194,7 +228,7 @@ NODE_ENV=production npm run db:migrate
 npm start
 ```
 
-`npm start` serves `dist/` and the API from one process, so the session cookie is same-origin. Set `AUTH_SECRET`, a notifier, `TRUST_PROXY`, and leave `AUTH_DEV_CODES` and `DEMO_MODE` off. On SIGTERM the server finishes open requests and closes the pool.
+`npm start` serves `dist/` and the API from one process, so the session cookie is same-origin. Set `TRUST_PROXY` and leave `DEMO_MODE` off. `AUTH_SECRET`, `AUTH_DEV_CODES` and the `NOTIFY_*` variables are no longer read and can be removed from the environment. On SIGTERM the server finishes open requests and closes the pool.
 
 ### Vercel
 
@@ -222,6 +256,8 @@ npm start
 | `server/src/index.ts`, `app.ts`, `config.ts` | Process start and graceful shutdown; app wiring; environment |
 | `server/src/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic`, `uploads`, `ask` |
 | `server/src/services/` | `auth` (sessions and codes), `access` (clinic authorisation and access log), `notify` (code delivery), `record` (reading records), `storage` (object storage), `ai` (language model for Ask) |
+| `server/src/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic`, `uploads` |
+| `server/src/services/` | `auth` (phone numbers, sessions, cookie), `password` (scrypt hashing and the password rules), `access` (clinic authorisation and access log), `record` (reading records), `storage` (object storage), `notify` (unused: the one-time-code sender, kept only as a starting point for SMS) |
 | `server/src/lib/` | `http` (headers, CSRF, errors), `errors`, `validate`, `rateLimit` |
 | `server/src/db/` | `pool` (connection and query helpers), `migrate` (migration and seed command) |
 | `server/db/migrations/`, `server/db/seed.sql` | Ordered SQL migrations; fictional demo records |

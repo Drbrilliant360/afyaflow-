@@ -5,6 +5,7 @@ import { useStore } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { LanguageSwitch, usePerson } from '../../shell/shells'
 import { Button, Card, Meta, Mono, Notice, PageTitle, RowTitle, Switch, TextLink } from '../../ui'
+import { ChangePassword } from './ChangePassword'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -68,9 +69,10 @@ export default function Settings() {
           <div className="min-w-0">
             <p className="font-label text-label-control text-on-surface">{person.name}</p>
             <Meta>{person.place}</Meta>
-            {contact && <Mono className="break-all">{contact}</Mono>}
+            {contact && <Mono>{contact}</Mono>}
           </div>
         </div>
+        <ChangePassword />
       </Section>
 
       <Section title={t('Goals and schedule', 'Malengo na ratiba')}>

@@ -1,5 +1,5 @@
 -- Fictional prototype records only. Asha M. and Neema K. are separate and never merged.
--- Demo accounts have no contact details, so they cannot be reached by code sign-in:
+-- Demo accounts have no phone number and no password, so they cannot sign in the usual way:
 -- they are opened only through POST /api/auth/demo when DEMO_MODE=true. Safe to re-run.
 insert into accounts (id, display_name, lang, role, region, is_demo) values
   ('asha',        'Asha M.',              'en', 'member',    'Dar es Salaam', true),

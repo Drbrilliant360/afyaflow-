@@ -45,7 +45,7 @@ function wav(seconds: number, claim?: number): string {
 /** The harness's own limits with the Ask ones replaced, so a suite can ask as often as it needs. */
 const roomy = (ask: Partial<Config['rate']> = {}): Config['rate'] => {
   const wide = { max: 100_000, windowMs: 60_000 }
-  return { ...loadConfig({ NODE_ENV: 'test', AUTH_SECRET: 'x'.repeat(40) }).rate, api: wide, codeRequestPerIp: wide, verifyPerIp: wide, demoPerIp: wide, askPerAccount: wide, askPerAccountDaily: wide, ...ask }
+  return { ...loadConfig({ NODE_ENV: 'test', AUTH_SECRET: 'x'.repeat(40) }).rate, api: wide, loginPerIp: wide, registerPerIp: wide, demoPerIp: wide, askPerAccount: wide, askPerAccountDaily: wide, ...ask }
 }
 
 interface Reply { kind: string; text: string; lang: string; by: string; transcript?: string; code?: string; error?: string }

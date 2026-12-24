@@ -7,7 +7,6 @@ import type { Db } from './db/pool.ts'
 import { ApiError, notFound } from './lib/errors.ts'
 import { findSession, readCookie, user, type SessionUser } from './services/auth.ts'
 import { csrfGuard, errorHandler, h, rateLimitAll, securityHeaders } from './lib/http.ts'
-import type { Notifier } from './services/notify.ts'
 import { authRoutes, meRoute } from './routes/auth.ts'
 import { memberRoutes } from './routes/member.ts'
 import { foodRoutes } from './routes/food.ts'
@@ -21,14 +20,16 @@ import { askRoutes } from './routes/ask.ts'
 import { createGeminiClient, type AiClient } from './services/ai.ts'
 
 export interface AppDeps {
-  db: Db | null; config: Config; notifier: Notifier; serveStatic?: boolean
+  db: Db | null; config: Config; serveStatic?: boolean
+  /** The clock used for sign-in lockouts. Tests move it forward instead of waiting. */
+  now?: () => number
   /** Defaults to Neon Object Storage from `config.storage`. Null: the upload routes answer 503. Tests pass a fake. */
   store?: ObjectStore | null
   /** Defaults to Gemini from `config.ai`. Null: POST /ask answers 503 once the rules have had their say. Tests pass a fake. */
   ai?: AiClient | null
 }
 
-export function createApp({ db, config, notifier, serveStatic = true, ...deps }: AppDeps): Express {
+export function createApp({ db, config, serveStatic = true, now = Date.now, ...deps }: AppDeps): Express {
   const store = deps.store === undefined ? createObjectStore(config.storage) : deps.store
   const ai = deps.ai === undefined ? createGeminiClient(config.ai) : deps.ai
   const app = express()
@@ -59,7 +60,7 @@ export function createApp({ db, config, notifier, serveStatic = true, ...deps }:
     api.use((_req, _res, next) => { next(new ApiError(503, 'database_not_configured', 'Database not configured.')) })
   } else {
     api.get('/health', h(async (_req, res) => { await db.query('select 1'); res.json({ ok: true }) }))
-    api.use('/auth', authRoutes(db, config, notifier))
+    api.use('/auth', authRoutes(db, config, now))
 
     // Everything below needs a session.
     api.use(authenticate)

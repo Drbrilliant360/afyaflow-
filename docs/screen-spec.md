@@ -42,7 +42,7 @@ Below the fold, show alternating demonstrations, each with a real preview of the
 Three sequential sections connected by the day line: “Tell us what fits”, “Review your week”, “Adjust as life changes”. Each links to its in-page example. Public Movement, Food and Recovery links open W01’s matching sections. Give Recovery a clear explanation of clinician assignment. End with “Build my plan”.
 
 **W03 · Account access · /sign-in**
-Two tabs “Sign in” and “Create account”. Choose “Phone” or “Email”. Phone defaults to Tanzania +255. Use “Mobile number”, “Continue”, “Enter your code”, “Verify”, “Send a new code”, “Change number”. Include incorrect-code and expired-code states. Never display a real number. Allow pasting the entire code. Returning users land on Today. New users resume the last onboarding step. Add “Explore without an account” for public education only.
+Two tabs “Sign in” and “Create account”. One way in: “Mobile number” (Tanzania +255 by default, numeric keypad) and “Password” with a show/hide button. “Create account” adds “Confirm password” and a quiet “8 or more characters” rule that ticks as it is met; errors appear only after a submit. States: sending, wrong number or password (one message for both), sign-in paused after too many wrong attempts (with the wait), number already registered (offer “Sign in instead”), server unreachable (labelled offline demo). No code step, no email. Under the form: “Forgot your password? Contact AfyaFlow support to reset it.” as plain text, since there is no self-service reset. Never display a real number. Returning users land on Today. New users start onboarding and resume its last step. Add “Explore without an account” for public education only.
 
 ## Batch 03 — personalisation and consent
 

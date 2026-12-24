@@ -1,6 +1,6 @@
 /** Reads one account's stored record in the shape of the client store. */
 import { one, q, type Queryable } from '../db/pool.ts'
-import { maskContact } from './notify.ts'
+import { maskPhone } from './auth.ts'
 
 export interface PlanDto {
   status: string
@@ -85,7 +85,7 @@ export async function memberRecord(db: Queryable, accountId: string): Promise<Re
   ])
   const out: Record<string, unknown> = {}
   if (acct) { out.lang = acct.lang; out.profile = { displayName: acct.display_name, region: acct.region ?? '' } }
-  out.auth = { signedIn: true, onboarded: ob?.onboarded ?? false, onboardingStep: ob?.step ?? 1, contact: contact ? maskContact(contact.contact) : '' }
+  out.auth = { signedIn: true, onboarded: ob?.onboarded ?? false, onboardingStep: ob?.step ?? 1, contact: contact ? maskPhone(contact.contact) : '' }
   if (ob && Object.keys(ob.answers).length) out.onboarding = ob.answers
   if (prefs) {
     out.prefs = { reducedMotion: prefs.reduced_motion, captions: prefs.captions, lowData: prefs.low_data, guidance: prefs.guidance }

@@ -43,7 +43,8 @@ export function privacyRoutes(db: Db, config: Config, store: ObjectStore | null 
       q(db, 'select choice, granted, created_at from consent_events where account_id = $1 order by created_at', [u.id]),
       q(db, 'select action, resource, outcome, created_at from access_log where subject = $1 order by created_at', [u.id]),
       q(db, 'select kind, detail, status, created_at, completed_at from data_requests where account_id = $1 order by created_at', [u.id]),
-      q(db, 'select kind, contact, verified_at from account_contacts where account_id = $1', [u.id]),
+      // The phone number and when the password last changed. The password hash and lockout counters are never exported.
+      q(db, 'select contact as phone, verified_at, password_hash is not null as has_password, password_changed_at from account_contacts where account_id = $1', [u.id]),
       // Stored photos are listed here; the images themselves are fetched from GET /uploads/receipts.
       q(db, `select id::text, purpose, content_type, size, created_at from uploads where account_id = $1 and status = 'ready' order by created_at`, [u.id]),
     ])
@@ -63,7 +64,7 @@ export function privacyRoutes(db: Db, config: Config, store: ObjectStore | null 
   /**
    * Erases the account. Every table that holds the member's rows references
    * accounts with ON DELETE CASCADE, so one delete in one transaction removes
-   * contact details, activity, care records, sessions and requests together.
+   * the phone number and password hash, activity, care records, sessions and requests together.
    * Uploaded photos live in object storage, outside that transaction: their keys
    * are read first and the objects removed straight after the commit. That step
    * is best effort and logged, so a storage outage cannot block an erasure.

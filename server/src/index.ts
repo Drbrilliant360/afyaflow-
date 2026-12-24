@@ -5,10 +5,9 @@
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
 import { pool } from './db/pool.ts'
-import { createNotifier } from './services/notify.ts'
 
 const config = loadConfig()
-const app = createApp({ db: pool, config, notifier: createNotifier(config) })
+const app = createApp({ db: pool, config })
 
 const server = app.listen(config.port, () => {
   console.log(`AfyaFlow API on http://localhost:${config.port}${pool ? '' : ' (no DATABASE_URL: answering 503, web app uses local data)'}`)
