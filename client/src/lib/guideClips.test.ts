@@ -233,7 +233,8 @@ describe('exercise guide pace at normal tempo', () => {
 
   it('names the parts of each movement for the scrubber, in order, in both languages', () => {
     for (const clip of Object.values(CLIPS)) {
-      if (!clip.phases) { assert.equal(clip.id, 'walk', `${clip.id} should name its parts`); continue }
+      // The walk is one continuous cycle, and the cheer is shown without a scrubber.
+      if (!clip.phases) { assert.ok(clip.id === 'walk' || clip.id === 'cheer', `${clip.id} should name its parts`); continue }
       assert.equal(clip.phases[0].at, 0, `${clip.id}: the first part starts with the loop`)
       clip.phases.forEach((p, i) => {
         if (i) assert.ok(p.at > clip.phases![i - 1].at, `${clip.id}: part ${i} starts after the one before`)

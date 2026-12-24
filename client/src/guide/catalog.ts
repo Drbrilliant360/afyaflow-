@@ -7,6 +7,8 @@ import type { Bi } from '../lib/i18n'
 export const CLIP_IDS = [
   'shoulder-roll', 'side-reach', 'hip-circles', 'breathe', 'knee-extension', 'heel-raise', 'walk', 'sit-to-stand', 'wall-pushup',
   'ankle-circles', 'squat', 'squat-dumbbell', 'bridge', 'calf-stretch', 'neck-stretch', 'overhead-reach', 'knee-to-chest', 'stand',
+  // Not exercises: a greeting when a session preview opens, and a cheer when a session is saved.
+  'wave', 'cheer',
 ] as const
 export type ClipId = (typeof CLIP_IDS)[number]
 
@@ -34,6 +36,8 @@ export const CLIP_INFO: Record<ClipId, { name: Bi; shows: Bi }> = {
   'overhead-reach': { name: { en: 'Overhead reach', sw: 'Kunyoosha mikono juu' }, shows: { en: 'A standing figure raises both arms forward and overhead, holds, and lowers them.', sw: 'Umbo lililosimama linainua mikono yote mbele hadi juu ya kichwa, linashikilia, kisha linaishusha.' } },
   'knee-to-chest': { name: { en: 'Knee to chest', sw: 'Goti kifuani' }, shows: { en: 'A figure lying on the back draws one knee toward the chest with both hands, holds, and changes legs.', sw: 'Umbo lililolala chali linavuta goti moja kuelekea kifuani kwa mikono yote, linashikilia, kisha linabadili mguu.' } },
   stand: { name: { en: 'Stand and breathe', sw: 'Simama na upumue' }, shows: { en: 'A figure stands tall and breathes slowly.', sw: 'Umbo limesimama wima na linapumua polepole.' } },
+  wave: { name: { en: 'Hello', sw: 'Karibu' }, shows: { en: 'A standing figure lifts one hand and waves hello.', sw: 'Umbo lililosimama linainua mkono mmoja na kupunga kusalimia.' } },
+  cheer: { name: { en: 'Well done', sw: 'Hongera' }, shows: { en: 'A standing figure lifts both arms overhead to celebrate, then lowers them.', sw: 'Umbo lililosimama linainua mikono yote juu kushangilia, kisha linaishusha.' } },
 }
 
 // Matched in order against the exercise name a clinician or routine uses.

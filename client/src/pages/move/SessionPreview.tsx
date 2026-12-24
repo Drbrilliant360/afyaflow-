@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Bookmark, BookmarkCheck, Box, CircleAlert, Dumbbell, EyeOff, Image, Minus, Play, Plus, ShieldAlert, type LucideIcon } from 'lucide-react'
 import { useStore } from '../../store'
@@ -9,6 +9,9 @@ import { ExerciseGuide } from '../../guide/ExerciseGuide'
 import { webglAvailable } from '../../guide/catalog'
 import { Button, ButtonLink, cn, IconButton, Meta, Mono, Notice, OptionCard, PageTitle, Photo, Pill, RowTitle, SectionTitle, Segmented, Switch, TextLink } from '../../ui'
 import { SharedPhoto } from '../../ui/motion'
+
+/** The figure waves hello the first time a session preview is opened, once in a visit to the app. */
+let greeted = false
 
 export default function SessionPreview() {
   const t = useT(), l = useL(), nav = useNavigate()
@@ -21,6 +24,8 @@ export default function SessionPreview() {
   const showToast = useStore((s) => s.showToast)
   // Which move the guide is showing. Choosing a row below changes it.
   const [pickedMove, setShown] = useState(0)
+  const [greet] = useState(() => !greeted)
+  useEffect(() => { greeted = true }, [])
 
   const routine = routineById(id)
   const isToday = routine.id === today.routineId
@@ -117,7 +122,7 @@ export default function SessionPreview() {
           <SectionTitle id="chapters" right={<Mono as="span">{mmss(minutes * 60)}</Mono>}>{t('In this session', 'Ndani ya mazoezi haya')}</SectionTitle>
           {webglAvailable() ? (
             <>
-              <ExerciseGuide clip={chapters[shown].clip} className="w-full aspect-[4/3] md:aspect-video" fallback={null}>
+              <ExerciseGuide clip={chapters[shown].clip} intro={greet ? 'wave' : undefined} className="w-full aspect-[4/3] md:aspect-video" fallback={null}>
                 <span className="flex items-center gap-step-2 min-w-0">
                   <Pill icon={Box}>{t('3D guide', 'Mwongozo wa 3D')}</Pill>
                   <span className="min-w-0 truncate font-label text-label-meta text-on-surface">{pick(lang, chapters[shown].title)}</span>

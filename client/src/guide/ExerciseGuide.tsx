@@ -18,6 +18,12 @@ export interface GuideProps {
   replay?: boolean
   /** Told the speed of the movement: 1 is normal. */
   onTempo?: (tempo: number) => void
+  /** A clip played once before `clip`: a greeting. Left out with reduced motion. */
+  intro?: ClipId
+  /** The picture alone, with no scrubber or controls and nothing to handle: a figure to be seen, not studied. */
+  bare?: boolean
+  /** Play the movement through once, then stand at rest. */
+  once?: boolean
   /** Size of the picture, e.g. an aspect ratio. */
   className?: string
   /** Shown in a strip under the picture, e.g. status pills. */
@@ -57,7 +63,7 @@ export function ExerciseGuide({ fallback, onUnavailable, ...p }: GuideProps & { 
   if (failed || !webglAvailable()) return <>{fallback}</>
   return (
     <Catch onError={fail}>
-      <Suspense fallback={(
+      <Suspense fallback={p.bare ? <div className={p.className} /> : (
         <div role="status" className="flex flex-col gap-step-2 min-w-0 [container-type:inline-size]">
           <div className="overflow-hidden rounded-media border border-outline-variant">
             <div className={cn('skeleton', p.className)} />

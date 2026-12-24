@@ -414,8 +414,44 @@ const stand: Clip = {
   phases: [{ at: 0, name: PART.breatheIn }, { at: 3.25, name: PART.breatheOut }],
 }
 
+// ---- not exercises: a greeting and a cheer ----------------------------------
+// The right hand comes up beside the head and waves from the elbow, twice each way, and goes back to the side.
+const ELBOW: V3 = [-0.4, 1.34, 0.07], SIDE_R: Target = { p: [-0.25, 0.866, 0.035], pole: [-0.5, -0.3, -1], fingers: [0, -1, 0.06], palm: [1, 0, 0] }
+const waving = (lean: number): Target => ({
+  p: [ELBOW[0] + DIM.fore * sin(lean), ELBOW[1] + DIM.fore * cos(lean), ELBOW[2] + 0.03], pole: [-1, -0.9, 0.1], fingers: [sin(lean), cos(lean), 0.05], palm: [0, 0.05, 1],
+})
+// Half way up the hand is level with the elbow, fingers out to the side: without this the fingers would flip over as they pass through.
+const lifting: Target = { p: [-0.46, 1.16, 0.1], pole: [-1, -0.5, -0.2], fingers: [-1, 0.25, 0.1], palm: [0.25, -0.3, 0.9] }
+const greeting = (lean: number): Pose => ({ head: [0, 0, 4], neck: [0, 0, 2], chest: [0, 0, 1.5], ik: { handR: waving(lean) } })
+const WAVE = 20
+const wave: Clip = {
+  id: 'wave', duration: 3.6, azimuth: 14, poster: 1.5,
+  base: { ...REST, ik: { ...STANCE, handR: SIDE_R } },
+  keys: [
+    { t: 0, pose: {} }, { t: 0.15, pose: {} },
+    { t: 0.55, pose: { head: [0, 0, 2], ik: { handR: lifting } }, ease: 'in' }, { t: 0.95, pose: greeting(-WAVE), ease: 'out' },
+    ...sample(0.95, 2.55, 20, (u) => greeting(-WAVE * cos(720 * u))).slice(1), { t: 2.55, pose: greeting(-WAVE), ease: 'linear' },
+    { t: 2.95, pose: { head: [0, 0, 2], ik: { handR: lifting } }, ease: 'in' }, { t: 3.4, pose: {}, ease: 'out' },
+  ],
+  phases: [{ at: 0, name: PART.lift }, { at: 0.95, name: { en: 'Wave', sw: 'Punga' } }, { at: 2.55, name: PART.lower }],
+}
+
+// Both arms sweep out and up into a wide V, the heels lift twice, and the arms come down again.
+const cheering = (heels: number): Pose => ({
+  ...rise(heels), ...both('arm', [0, 0, 148]), ...both('fore', [-16, 0, 0]), ...both('sh', [0, 0, 9]), spine: [-2, 0, 0], chest: [-4, 0, 0], head: [-7, 0, 0], breath: 1,
+})
+const cheer: Clip = {
+  id: 'cheer', duration: 4.6, azimuth: 16, poster: 1.9,
+  base: { ...REST, ...rise(0), breath: 0 },
+  keys: [
+    { t: 0, pose: {} }, { t: 0.2, pose: {} }, { t: 1.55, pose: cheering(11) },
+    { t: 1.9, pose: cheering(2) }, { t: 2.25, pose: cheering(11) }, { t: 2.6, pose: cheering(2) }, { t: 2.95, pose: cheering(9) },
+    { t: 4.3, pose: {} },
+  ],
+}
+
 export const CLIPS: Record<ClipId, Clip> = {
   'shoulder-roll': shoulderRoll, 'side-reach': sideReach, 'hip-circles': hipCircles, breathe, 'knee-extension': kneeExtension, 'heel-raise': heelRaise, walk,
   'sit-to-stand': sitToStand, 'wall-pushup': wallPushup, 'ankle-circles': ankleCircles, squat, 'squat-dumbbell': squatDumbbell, bridge,
-  'calf-stretch': calfStretch, 'neck-stretch': neckStretch, 'overhead-reach': overheadReach, 'knee-to-chest': kneeToChest, stand,
+  'calf-stretch': calfStretch, 'neck-stretch': neckStretch, 'overhead-reach': overheadReach, 'knee-to-chest': kneeToChest, stand, wave, cheer,
 }

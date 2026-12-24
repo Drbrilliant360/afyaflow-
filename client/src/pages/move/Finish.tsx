@@ -5,6 +5,7 @@ import { useL, useT } from '../../lib/i18n'
 import { handoff, RATE, speaker, spokenLanguage, useVoices } from '../../lib/speech'
 import { sessionTitle } from '../../lib/session'
 import { FocusShell } from '../../shell/shells'
+import { ExerciseGuide } from '../../guide/ExerciseGuide'
 import { ButtonLink, EmptyState, Meta, Mono, Notice, OptionCard, PageTitle, SectionTitle, TextLink } from '../../ui'
 
 type Feedback = NonNullable<TodaySession['feedback']>
@@ -18,6 +19,9 @@ export default function Finish() {
   const voices = useVoices()
   const partial = today.status === 'partial'
   const title = sessionTitle(today, lang)
+  // A whole session ends with the figure from the guide lifting its arms, once. Only where the 3D guide is what the
+  // session used, so nothing extra is downloaded for it; with reduced motion it is a still pose.
+  const cheer = today.status === 'done' && (prefs.guidance === 'video' || prefs.lowData)
 
   // Arriving straight from the player, the heading is also spoken, once the finishing chime has rung.
   const speakIn = spokenLanguage(lang, prefs, voices).lang
@@ -52,10 +56,13 @@ export default function Finish() {
   return (
     <FocusShell backTo="/today" backLabel={l('today')} center={<Mono as="span">{title}</Mono>}>
       <div className="flex flex-col gap-step-3">
-        <svg className="tick-badge w-14 h-14" viewBox="0 0 56 56" fill="none" aria-hidden>
-          <circle cx="28" cy="28" r="28" className="fill-primary" />
-          <path className="tick-path" pathLength={1} d="M17.5 29L25 36.5L39 21" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <div className="flex items-end justify-between md:justify-start gap-step-4 md:gap-step-8">
+          <svg className="tick-badge w-14 h-14 shrink-0" viewBox="0 0 56 56" fill="none" aria-hidden>
+            <circle cx="28" cy="28" r="28" className="fill-primary" />
+            <path className="tick-path" pathLength={1} d="M17.5 29L25 36.5L39 21" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {cheer && <ExerciseGuide clip="cheer" bare once className="w-[112px] h-[140px] md:w-[136px] md:h-[170px] shrink-0" fallback={null} />}
+        </div>
         <PageTitle>{t('Session saved', 'Mazoezi yamehifadhiwa')}</PageTitle>
         <p className="flex items-baseline gap-step-2">
           <span className="font-mono tnum text-mono-timer-mobile md:text-mono-timer text-on-surface">{today.minutesDone}</span>

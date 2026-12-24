@@ -4,7 +4,7 @@ import { CaretsToAxisDashedVertical as MirrorIcon, Hand, Pause, Play, Rotate3d, 
 import { useStore } from '../store'
 import { pick, useT } from '../lib/i18n'
 import { Button, cn, IconButton, Pill } from '../ui'
-import { CLIP_INFO, GUIDE_TEMPO, type GuideSpeed } from './catalog'
+import { CLIP_INFO, GUIDE_TEMPO, type ClipId, type GuideSpeed } from './catalog'
 import { CLIPS, type Phase } from './clips'
 import { CAPTION, HINT, STRIP, type GuideProps } from './ExerciseGuide'
 import { attachHands } from './hands'
@@ -27,7 +27,7 @@ const partAt = (phases: Phase[] | undefined, seconds: number) => {
 /** The keys that move a slider. */
 const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
 
-export default function Guide3D({ clip, playing, restart = 0, replay = true, onTempo, onFail, className, children }: GuideProps & { onFail: () => void }) {
+export default function Guide3D({ clip, intro, bare = false, once = false, playing, restart = 0, replay = true, onTempo, onFail, className, children }: GuideProps & { onFail: () => void }) {
   const t = useT()
   const lang = useStore((s) => s.lang)
   const reduced = useStore((s) => s.prefs.reducedMotion) || osReduced()
@@ -45,13 +45,16 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
   const [put, setPut] = useState<number | null>(null)
   // The hint is for someone who has never handled the figure. `gone` keeps its line, so nothing below jumps when it goes.
   const [hint, setHint] = useState<'show' | 'gone' | 'never'>(() => (useStore.getState().prefs.guideHintSeen ? 'never' : 'show'))
-  const info = CLIP_INFO[clip], phases = CLIPS[clip].phases, duration = CLIPS[clip].duration
+  // A greeting plays once in place of the movement, then gives way to it. Not with reduced motion, and not once another movement is asked for.
+  const [greeting, setGreeting] = useState(() => !!intro && !reduced)
+  const showing: ClipId = greeting && intro && !reduced ? intro : clip
+  const info = CLIP_INFO[showing], phases = CLIPS[showing].phases, duration = CLIPS[showing].duration
   /** The guide runs its own playback, with its own Pause. In a session, the session's Pause governs. */
   const own = playing === undefined
   const moving = (playing ?? self) && (!reduced || allowed)
   const canToggle = own && (!reduced || allowed)
-  const live = useRef({ clip, moving, reduced, mirror, canToggle })
-  live.current = { clip, moving, reduced, mirror, canToggle }
+  const live = useRef({ clip: showing, moving, reduced, mirror, canToggle, greeting, once })
+  live.current = { clip: showing, moving, reduced, mirror, canToggle, greeting, once }
   const scrub = useRef<{ was: boolean } | null>(null)
   const shownPart = useRef(0)
   const letGo = useRef<(() => void) | null>(null)
@@ -64,9 +67,9 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
     const host = box.current!
     const canvas = document.createElement('canvas')
     // Up and down still scrolls the page; across turns the figure. The focus ring is drawn inside the frame, which clips anything outside it.
-    canvas.className = 'block w-full h-full touch-pan-y select-none [-webkit-touch-callout:none] cursor-grab active:cursor-grabbing focus-visible:outline-offset-[-3px]'
+    canvas.className = bare ? 'block w-full h-full' : 'block w-full h-full touch-pan-y select-none [-webkit-touch-callout:none] cursor-grab active:cursor-grabbing focus-visible:outline-offset-[-3px]'
     canvas.setAttribute('role', 'img')
-    canvas.tabIndex = 0
+    if (!bare) canvas.tabIndex = 0
     host.prepend(canvas)
     let s: GuideStage
     try { s = new GuideStage(canvas, live.current.clip, () => live.current.reduced) } catch { canvas.remove(); onFail(); return }
@@ -80,9 +83,12 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
       if (i !== shownPart.current) { shownPart.current = i; setPart(i) }
     }
     s.onRest = () => report(s)
+    // At the end of its one time through, a greeting gives way to the movement, and a movement asked for once stands at rest.
+    s.onLoop = () => { if (live.current.greeting) setGreeting(false); else if (live.current.once) { s.pause(); s.setTime(0); setSelf(false) } }
     if (live.current.moving) s.play(); else s.setTime(s.poster)
     report(s)
-    const detach = attachHands(canvas, s, {
+    // A bare picture is only looked at: nothing to drag, tap or focus.
+    const detach = bare ? () => {} : attachHands(canvas, s, {
       mirrored: () => live.current.mirror,
       tap: () => { if (!live.current.canToggle) return false; setSelf((on) => !on); return true },
       // The first time the picture is handled, on any screen, the hint has done its job and is not shown again.
@@ -95,8 +101,8 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
   useEffect(() => {
     const canvas = box.current?.querySelector('canvas')
     canvas?.setAttribute('aria-label', `${t('Animated guide', 'Mwongozo wa michoro hai')}: ${pick(lang, info.name)}. ${pick(lang, info.shows)}`)
-    canvas?.setAttribute('aria-describedby', helpId)
-  }, [info, lang, t, helpId])
+    if (!bare) canvas?.setAttribute('aria-describedby', helpId)
+  }, [info, lang, t, helpId, bare])
   // As in a mirror: the whole picture is turned over, so the figure's left is drawn on the left.
   useEffect(() => { box.current?.querySelector('canvas')?.classList.toggle('-scale-x-100', mirror) }, [mirror])
   // A new step or a replay starts the movement again from the top.
@@ -105,12 +111,15 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
     const s = stage.current
     if (!s) return
     if (first.current) { first.current = false; return }
-    s.setClip(clip)
+    s.setClip(showing)
     s.setTime(live.current.moving ? 0 : s.poster)
     report(s)
     // The line a dismissed hint was keeping is given up now, while the picture is changing anyway.
     setHint((h) => (h === 'gone' ? 'never' : h))
-  }, [clip, restart]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showing, restart]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Choosing another movement ends a greeting that was still playing.
+  const asked = useRef(clip)
+  useEffect(() => { if (asked.current !== clip) { asked.current = clip; setGreeting(false) } }, [clip])
   // When the movement runs again, a moment that was held on screen gives way to the clock.
   useEffect(() => { const s = stage.current; if (!s) return; if (moving) { s.peek(null); s.play() } else s.pause() }, [moving])
   // With reduced motion, a movement that was stopped goes back to its key pose.
@@ -177,6 +186,7 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
   // Reset and Mirror are named in words where there is room for a row of their own, and shrink to their icon beside the others.
   const iconOnly = '[@container_(min-width:284px)]:grow-0 [@container_(min-width:284px)]:w-[44px] [@container_(min-width:284px)]:!px-0'
 
+  if (bare) return <div ref={box} className={className} />
   return (
     <div className="flex flex-col gap-step-2 min-w-0">
       <div className="overflow-hidden rounded-media border border-outline-variant bg-white">
