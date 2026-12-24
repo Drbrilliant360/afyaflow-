@@ -13,7 +13,8 @@
     "start": "NODE_ENV=production tsx server/src/index.ts",
     "db:migrate": "tsx server/src/db/migrate.ts",
     "db:seed": "tsx server/src/db/migrate.ts --seed",
-    "test": "tsx --test --test-concurrency=1 server/test/*.test.ts"
+    "test": "tsx --test --test-concurrency=1 server/test/*.test.ts",
+    "test:unit": "tsx --test client/src/lib/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",

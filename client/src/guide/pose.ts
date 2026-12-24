@@ -103,9 +103,10 @@ function solve(rig: Rig, limb: Limb, target: Vector3, toward: Vector3, pitch: nu
     // With the heel up, the foot bends at the ball and the toes stay flat on the floor.
     rig.joints[c.toe].quaternion.setFromAxisAngle(X, -MathUtils.degToRad(MathUtils.clamp(pitch, 0, 70)))
   } else if (grip) {
-    // The hand hangs down its own -y, flat across its own x.
+    // The hand hangs down its own -y, flat across its own x. Hanging at the side, each palm faces the body.
     y.copy(fingers).normalize().negate()
     x.copy(palm).addScaledVector(y, -palm.dot(y)).normalize()
+    if (limb === 'handL') x.negate()
     z.crossVectors(x, y)
     world.setFromRotationMatrix(m.makeBasis(x, y, z))
     end.quaternion.copy(lowerWorld.invert()).multiply(world)

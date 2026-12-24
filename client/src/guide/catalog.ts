@@ -38,7 +38,7 @@ const BY_NAME: [RegExp, ClipId][] = [
   [/shoulder roll/, 'shoulder-roll'], [/wall (press|push)/, 'wall-pushup'], [/ankle circle/, 'ankle-circles'], [/side reach|side bend/, 'side-reach'],
   [/hip circle/, 'hip-circles'], [/dumbbell squat|squat with dumbbell/, 'squat-dumbbell'], [/squat/, 'squat'], [/bridge/, 'bridge'],
   [/calf stretch/, 'calf-stretch'], [/neck/, 'neck-stretch'], [/overhead reach|desk stretch/, 'overhead-reach'], [/knee to chest/, 'knee-to-chest'],
-  [/walk|march/, 'walk'], [/breath/, 'breathe'],
+  [/walk|march/, 'walk'], [/breath/, 'breathe'], [/stand tall|posture/, 'stand'],
 ]
 /** The clip for a named exercise, or null when there is no animation for it. */
 export const clipForExercise = (name: string): ClipId | null => {

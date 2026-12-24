@@ -88,13 +88,13 @@ const STANCE = feet(0.11, 0, 6)
 // Seated on the chair: the thighs rest on the seat and slope a little, so both feet are flat on the floor.
 const SIT_Y = SEAT + 0.084 + DIM.hipDrop - DIM.pelvisY, SIT_HIP = 90 - deg(Math.asin((SEAT + 0.084 - DIM.ankle - DIM.shin) / DIM.thigh))
 // Palms down on the thighs.
-const ON_THIGHS = hands({ p: [0.122, 0.612, 0.17], pole: [1, -0.2, -1], fingers: [-0.06, -0.19, 0.98], palm: [0, 1, 0] })
+const ON_THIGHS = hands({ p: [0.122, 0.612, 0.17], pole: [1, -0.2, -1], fingers: [-0.06, -0.19, 0.98], palm: [0, -1, 0] })
 const SEATED: Pose = { pos: [0, SIT_Y, 0], ...both('leg', [-SIT_HIP, 0, 4]), ...both('shin', [SIT_HIP, 0, 0]), ik: ON_THIGHS }
 
 // Lying on the back on the mat, head toward -z. `LIE` is the height of the line through hips and shoulders.
 const LIE = MAT + RIBS[2], TORSO = DIM.spine + DIM.chest + DIM.shoulderY
 // Palms down on the mat beside the hips.
-const ON_MAT = hands({ p: [0.265, MAT + 0.034, 0.05], pole: [1, 0.3, 0], fingers: [0.05, -0.13, 0.99], palm: [0, 1, 0] })
+const ON_MAT = hands({ p: [0.265, MAT + 0.034, 0.05], pole: [1, 0.3, 0], fingers: [0.05, -0.13, 0.99], palm: [0, -1, 0] })
 
 // ---- clips -----------------------------------------------------------------
 // Forward, up toward the ears, back, and down. The arms hang from the shoulders and do not swing.
@@ -124,9 +124,9 @@ const sideReach: Clip = {
 }
 
 // The hands rest on the hip bones and ride with them.
-const ON_HIPS = hands({ p: [0.187, 0.066, 0.002], space: 'pelvis', pole: [1, 0.1, -0.7], fingers: [-0.5, -0.35, 0.8], palm: [0.71, 0.4, 0.58] })
+const ON_HIPS = hands({ p: [0.187, 0.066, 0.002], space: 'pelvis', pole: [1, 0.1, -0.7], fingers: [-0.5, -0.35, 0.8], palm: [-0.71, -0.4, -0.58] })
 const hipPose = (a: number): Pose => ({
-  pos: [0.08 * cos(a), -0.022, 0.065 * sin(a)],
+  pos: [0.08 * cos(a), -0.015, 0.065 * sin(a)],
   pelvis: [-3.5 * sin(a), 0, 4.5 * cos(a)], spine: [-5 * sin(a), 0, 6 * cos(a)], chest: [-1.5 * sin(a), 0, 1.5 * cos(a)],
 })
 const hipCircles: Clip = {
@@ -155,6 +155,17 @@ const kneeExtension: Clip = {
 const onToes = (pitch: number, x: number, z = 0): Target => ({
   p: [x, DIM.toe + (DIM.ankle - DIM.toe) * cos(pitch) + DIM.ball * sin(pitch), z + DIM.ball * (1 - cos(pitch)) + (DIM.ankle - DIM.toe) * sin(pitch)], pitch,
 })
+/**
+ * A foot taking one step from `z0` to `z1` as `s` runs from 0 to 1. The heel peels off first, the foot
+ * lifts before it travels, and the toes come down first, `land` degrees ahead of the heel.
+ */
+const PEEL = 28
+const stepping = (s: number, x: number, z0: number, z1: number, lift: number, land: number): Target => {
+  if (s < 0.2) return onToes(PEEL * smooth(s / 0.2), x, z0)
+  if (s > 0.85) return onToes(land, x, z1)
+  const u = (s - 0.2) / 0.65, up = Math.sin(Math.PI * u), t = onToes(PEEL + (land - PEEL) * u - 8 * up, x, z0 + (z1 - z0) * smooth(u))
+  return { ...t, p: [t.p[0], t.p[1] + lift * up ** 0.6, t.p[2]] }
+}
 // Both heels up together. The body rises with the ankles and stays over the balls of the feet.
 const rise = (pitch: number): Pose => {
   const foot = onToes(pitch, 0.1)
@@ -164,23 +175,18 @@ const HEELS_UP = 30
 const heelRaise: Clip = {
   id: 'heel-raise', duration: 7.2, azimuth: 72, poster: 2.6, props: [{ kind: 'chair', z: 0.48 }],
   // Both hands rest on top of the chair back and stay there.
-  base: { ...rise(0), ik: { ...rise(0).ik, ...hands({ p: [0.15, CHAIR_BACK + 0.043, 0.207], pole: [1, -0.6, -1], fingers: [0, -0.25, 0.97], palm: [0, 1, 0] }) } },
+  base: { ...rise(0), ik: { ...rise(0).ik, ...hands({ p: [0.15, CHAIR_BACK + 0.043, 0.207], pole: [1, -0.6, -1], fingers: [0, -0.25, 0.97], palm: [0, -1, 0] }) } },
   keys: [
     { t: 0, pose: {} }, ...sample(0.5, 2.1, 10, (u) => rise(HEELS_UP * smooth(u))),
     { t: 2.1, pose: rise(HEELS_UP), ease: 'linear' }, ...sample(3.3, 6.5, 16, (u) => rise(HEELS_UP * (1 - smooth(u)))), { t: 6.5, pose: {}, ease: 'linear' },
   ],
 }
 
-// Walking on the spot. Each foot peels off heel first, lifts, and comes back down toes first on the same place.
+// Walking on the spot: each foot steps up and comes back down on the same place, and the heel follows the toes.
 const step = (phase: number, x: number): Target => {
   const f = phase - Math.floor(phase)
-  if (f < 0.12) return onToes(26 * smooth(f / 0.12), x)
-  if (f < 0.5) {
-    const s = (f - 0.12) / 0.38, lift = sin(180 * s), t = onToes(26 - 12 * s, x)
-    return { p: [x, t.p[1] + 0.085 * lift, t.p[2] + 0.02 * lift], pitch: 26 - 12 * s + 8 * lift }
-  }
-  if (f < 0.62) return onToes(14 * (1 - smooth((f - 0.5) / 0.12)), x)
-  return onToes(0, x)
+  if (f < 0.5) return stepping(f / 0.5, x, 0, 0, 0.085, 14)
+  return onToes(14 * (1 - smooth(Math.min(1, (f - 0.5) / 0.12))), x)
 }
 const walk: Clip = {
   id: 'walk', duration: 2.4, azimuth: 58, poster: 0.72,
@@ -199,12 +205,12 @@ const walk: Clip = {
 
 // The feet stay planted a little behind the knees, ready to take the weight.
 const FOOT_Z = 0.4, sitFeet = feet(0.125, FOOT_Z, 5, [0.1, 0.4, 1])
-const atSides = (z: number): NonNullable<Pose['ik']> => hands({ p: [0.25, 0.862, z + 0.035], pole: [0.5, -0.3, -1], fingers: [0, -1, 0.06], palm: [1, 0, 0] })
-const onKnees = hands({ p: [0.128, 0.598, 0.275], pole: [1, -0.2, -1], fingers: [-0.06, -0.2, 0.98], palm: [0, 1, 0] })
-const hover: Pose = { pos: [0, SIT_Y + 0.11, 0.17], pelvis: [40, 0, 0], spine: [8, 0, 0], neck: [-24, 0, 0], ik: hands({ p: [0.19, 0.66, 0.5], pole: [0.45, -0.5, -1], fingers: [0, -0.75, 0.66], palm: [1, 0, 0] }) }
+const atSides = (z: number): NonNullable<Pose['ik']> => hands({ p: [0.25, 0.866, z + 0.035], pole: [0.5, -0.3, -1], fingers: [0, -1, 0.06], palm: [-1, 0, 0] })
+const onKnees = hands({ p: [0.128, 0.598, 0.275], pole: [1, -0.2, -1], fingers: [-0.06, -0.2, 0.98], palm: [0, -1, 0] })
+const hover: Pose = { pos: [0, SIT_Y + 0.11, 0.17], pelvis: [40, 0, 0], spine: [8, 0, 0], neck: [-24, 0, 0], ik: hands({ p: [0.19, 0.66, 0.5], pole: [0.45, -0.5, -1], fingers: [0, -0.75, 0.66], palm: [-1, 0, 0] }) }
 const upright: Pose = { pos: [0, -0.001, FOOT_Z - 0.01], ik: atSides(FOOT_Z - 0.01) }
 const sitToStand: Clip = {
-  id: 'sit-to-stand', duration: 10, azimuth: 60, poster: 4.4, props: [{ kind: 'chair' }],
+  id: 'sit-to-stand', duration: 10, azimuth: 60, poster: 3, props: [{ kind: 'chair' }],
   base: { pos: [0, SIT_Y, 0], ik: { ...sitFeet, ...ON_THIGHS } },
   keys: [
     { t: 0, pose: {} }, { t: 0.6, pose: {} },
@@ -278,24 +284,30 @@ const bridge: Clip = {
 }
 
 // One leg steps back and takes the stretch: knee straight, heel down, hips pressing toward the wall.
-const NEAR = 0.2, BACK = -0.36
+const NEAR = 0.2, BACK = -0.365
 const braced = onWall(1.28, 0.2)
 const mixed = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]
-// The back foot lands on its toes; the heel comes down as the hips settle back and then press in.
+// The right foot steps back and lands on its toes, while the weight rides on the left leg.
+const stepBack = (s: number): Pose => {
+  const u = smooth(s), over = 0.02 * Math.sin(Math.PI * s)
+  return {
+    pos: mixed([over, -0.004, NEAR - 0.01], [over, -0.04, 0.05], u), pelvis: [3 + 7 * u, 0, 0], neck: [-5 * u, 0, 0],
+    ik: { footR: mirrorTarget(stepping(s, 0.1, NEAR, BACK, 0.05, 32)) },
+  }
+}
+// Then the heel comes down as the hips settle back and press in.
 const settle = (u: number): Pose => ({
-  pos: mixed([0, -0.045, 0.06], [0, -0.081, 0.008], u), pelvis: [10 + 6 * u, 0, 0], neck: [-5 - 4 * u, 0, 0],
+  pos: mixed([0, -0.04, 0.05], [0, -0.069, -0.024], u), pelvis: [10 + 7 * u, 0, 0], neck: [-5 - 5 * u, 0, 0],
   ik: { footR: mirrorTarget(onToes(32 * (1 - u), 0.1, BACK)) },
 })
-const midStep: Pose = { pos: [0.02, -0.02, NEAR - 0.05], pelvis: [6, 0, 0], neck: [-3, 0, 0], ik: { footR: { p: [-0.1, DIM.ankle + 0.07, -0.06], pitch: 18 } } }
 const calfStretch: Clip = {
-  id: 'calf-stretch', duration: 15, azimuth: 104, poster: 4, props: [{ kind: 'wall', z: WALL_Z }],
+  id: 'calf-stretch', duration: 17.6, azimuth: 104, poster: 4.4, props: [{ kind: 'wall', z: WALL_Z }],
   base: { pos: [0, -0.004, NEAR - 0.01], pelvis: [3, 0, 0], ik: { ...feet(0.1, NEAR), ...braced } },
   keys: alternate([
-    { t: 0, pose: {} }, { t: 0.4, pose: {} }, { t: 1.1, pose: midStep, ease: 'in' },
-    { t: 1.8, pose: settle(0), ease: 'out' }, ...sample(1.8, 2.9, 6, (u) => settle(smooth(u))).slice(1),
-    { t: 2.9, pose: settle(1), ease: 'linear' }, ...sample(5.5, 6.4, 5, (u) => settle(1 - smooth(u))),
-    { t: 6.4, pose: settle(0), ease: 'linear' }, { t: 6.9, pose: midStep, ease: 'in' }, { t: 7.4, pose: {}, ease: 'out' },
-  ], 7.5),
+    { t: 0, pose: {} }, ...sample(0.4, 2.2, 18, stepBack), ...sample(2.2, 3.4, 6, (u) => settle(smooth(u))),
+    { t: 3.4, pose: settle(1), ease: 'linear' }, ...sample(6, 7, 5, (u) => settle(1 - smooth(u))),
+    ...sample(7, 8.6, 16, (s) => stepBack(1 - s)), { t: 8.6, pose: {}, ease: 'linear' },
+  ], 8.8),
 }
 
 const tilt: Pose = { neck: [0, 0, -15], head: [0, 0, -17], shR: [0, 0, 4] }
@@ -316,24 +328,24 @@ const overheadReach: Clip = {
 const hug: Pose = {
   pos: [0, LIE - DIM.pelvisY + 0.006, 0], pelvis: [-94, 0, 0], spine: [4, 0, 0], legR: [6.2, 0, -2], legL: [-125, 0, -5], shinL: [128, 0, 0], footL: [6, 0, 0], ...both('sh', [0, -20, 0]),
   ik: {
-    handL: { p: [0.124, 0.534, -0.233], pole: [1, -0.2, 0.4], fingers: [-0.2, -0.12, 0.97], palm: [0.6, 0.8, 0] },
-    handR: { p: [0, 0.534, -0.233], pole: [-1, -0.2, 0.4], fingers: [0.2, -0.12, 0.97], palm: [-0.6, 0.8, 0] },
+    handL: { p: [0.124, 0.534, -0.233], pole: [1, -0.2, 0.4], fingers: [-0.2, -0.12, 0.97], palm: [-0.6, -0.8, 0] },
+    handR: { p: [0, 0.534, -0.233], pole: [-1, -0.2, 0.4], fingers: [0.2, -0.12, 0.97], palm: [0.6, -0.8, 0] },
   },
 }
 // The knee arrives first; then the hands close on the shin from either side.
 const apart: Pose = {
   ...hug,
   ik: {
-    handL: { p: [0.2, 0.576, -0.215], pole: [1, -0.2, 0.4], fingers: [-0.2, -0.12, 0.97], palm: [0.6, 0.8, 0] },
-    handR: { p: [-0.085, 0.576, -0.215], pole: [-1, -0.2, 0.4], fingers: [0.2, -0.12, 0.97], palm: [-0.6, 0.8, 0] },
+    handL: { p: [0.2, 0.576, -0.215], pole: [1, -0.2, 0.4], fingers: [-0.2, -0.12, 0.97], palm: [-0.6, -0.8, 0] },
+    handR: { p: [-0.085, 0.576, -0.215], pole: [-1, -0.2, 0.4], fingers: [0.2, -0.12, 0.97], palm: [0.6, -0.8, 0] },
   },
 }
 // On the way, the hands lift clear of the hips.
 const reaching: Pose = {
   pos: [0, LIE - DIM.pelvisY + 0.003, 0], pelvis: [-92, 0, 0], spine: [2, 0, 0], legR: [4.2, 0, -2], legL: [-66, 0, -2], shinL: [98, 0, 0], footL: [10, 0, 0], ...both('sh', [0, -10, 0]),
   ik: {
-    handL: { p: [0.29, 0.36, -0.1], pole: [1, 0, 0.4], fingers: [-0.2, 0.1, 0.97], palm: [0.3, 0.95, 0] },
-    handR: { p: [-0.24, 0.38, -0.1], pole: [-1, 0, 0.4], fingers: [0.2, 0.1, 0.97], palm: [-0.3, 0.95, 0] },
+    handL: { p: [0.29, 0.36, -0.1], pole: [1, 0, 0.4], fingers: [-0.2, 0.1, 0.97], palm: [-0.3, -0.95, 0] },
+    handR: { p: [-0.24, 0.38, -0.1], pole: [-1, 0, 0.4], fingers: [0.2, 0.1, 0.97], palm: [0.3, -0.95, 0] },
   },
 }
 const kneeToChest: Clip = {

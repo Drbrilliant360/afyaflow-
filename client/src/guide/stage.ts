@@ -199,7 +199,7 @@ export class GuideStage {
     // clears to a pane of glass, and its edge darkens so that it still reads as the wall being pressed.
     if (this.wall) {
       const through = MathUtils.clamp((this.camera.position.z - this.wall.at.position.z) / 0.9, 0, 1)
-      this.wall.pane.opacity = 1 - 0.8 * through
+      this.wall.pane.opacity = 1 - 0.88 * through
       this.wall.pane.depthWrite = through === 0
       this.wall.edge.color.set(WALL_COLOR).lerp(edgeColor, through)
     }
@@ -315,8 +315,8 @@ export class GuideStage {
       const pane = this.material(WALL_COLOR), edge = this.material(WALL_COLOR), { width: w, height: h, depth: d } = WALL
       pane.transparent = true
       // A wall that receives shadows would also cast one with this shadow type; it should do neither.
-      this.part(g, new RoundedBoxGeometry(w, h, d, 2, 0.01), pane, 0, h / 2, d / 2, false).receiveShadow = false
-      // A narrow rim, a little proud of the face, that stays solid when the pane clears.
+      this.part(g, new RoundedBoxGeometry(w - 0.006, h - 0.003, d, 2, 0.01), pane, 0, (h - 0.003) / 2, d / 2, false).receiveShadow = false
+      // A narrow rim, a little proud of the pane all round, that stays solid when the pane clears.
       const rim = 0.028, upright = new BoxGeometry(rim, h, d + 0.006), rail = new BoxGeometry(w - rim * 2, rim, d + 0.006)
       for (const x of [-1, 1]) this.part(g, upright, edge, (x * (w - rim)) / 2, h / 2, d / 2, false).receiveShadow = false
       for (const y of [rim / 2, h - rim / 2]) this.part(g, rail, edge, 0, y, d / 2, false).receiveShadow = false
