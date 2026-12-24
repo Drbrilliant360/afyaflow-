@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Ban, Check, Info, SearchX } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Ban, Check, Info, Replace, SearchX } from 'lucide-react'
 import { purchaseTotal, useStore } from '../../store'
 import { pick, tzs, useT } from '../../lib/i18n'
 import { recipeById, SWAPS } from '../../data/demo'
@@ -118,7 +118,7 @@ export default function Swap() {
 
       <div className="flex flex-col-reverse sm:flex-row gap-step-2 sm:gap-step-3">
         <ButtonLink to={back} variant="secondary">{t('Keep original', 'Bakiza cha awali')}</ButtonLink>
-        <Button onClick={use} disabled={!sel}>{t('Use replacement', 'Tumia mbadala')}</Button>
+        <Button icon={Replace} onClick={use} disabled={!sel}>{t('Use replacement', 'Tumia mbadala')}</Button>
       </div>
       {!sel && <Meta>{t('Choose an alternative to see the cost before and after.', 'Chagua mbadala ili kuona gharama kabla na baada.')}</Meta>}
     </div>

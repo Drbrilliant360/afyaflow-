@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LockKeyhole } from 'lucide-react'
+import { Bell, BellOff, CalendarDays, Clock, LockKeyhole, Pencil, Target, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../../../store'
 import { pick, tzs, useL, useT } from '../../../lib/i18n'
 import { PLACE_LABEL } from '../../../data/demo'
@@ -19,12 +19,12 @@ export function StepReview({ a }: { a: Answers }) {
   const period = { 'Per meal': t('per meal', 'kwa mlo'), 'Per day': t('per day', 'kwa siku'), 'Per week': t('per week', 'kwa wiki') }[a.period]
   const skipped = t('Not part of your goals', 'Si sehemu ya malengo yako')
 
-  const rows: { label: string; value: string; step: number; mono?: boolean }[] = [
-    { label: t('Goals', 'Malengo'), value: a.goals.map((g) => pick(lang, goalLabel(g))).join(', ') || t('None chosen', 'Hakuna lililochaguliwa'), step: 2 },
-    { label: t('Available days', 'Siku unazopatikana'), value: move ? dayList : skipped, step: 5 },
-    { label: t('Preferred time', 'Muda unaopendelea'), value: move ? `${a.start} · ${a.minutes} ${unit}` : skipped, step: 5, mono: move },
-    { label: t('Food budget', 'Bajeti ya chakula'), value: food ? `${tzs(a.amount)} ${period} · ${a.household}` : skipped, step: 6, mono: food },
-    { label: t('Reminder settings', 'Mipangilio ya vikumbusho'), value: reminders ? t('On', 'Vimewashwa') : t('Off. You did not turn reminders on.', 'Vimezimwa. Hukuwasha vikumbusho.'), step: 1 },
+  const rows: { icon: LucideIcon; label: string; value: string; step: number; mono?: boolean }[] = [
+    { icon: Target, label: t('Goals', 'Malengo'), value: a.goals.map((g) => pick(lang, goalLabel(g))).join(', ') || t('None chosen', 'Hakuna lililochaguliwa'), step: 2 },
+    { icon: CalendarDays, label: t('Available days', 'Siku unazopatikana'), value: move ? dayList : skipped, step: 5 },
+    { icon: Clock, label: t('Preferred time', 'Muda unaopendelea'), value: move ? `${a.start} · ${a.minutes} ${unit}` : skipped, step: 5, mono: move },
+    { icon: Wallet, label: t('Food budget', 'Bajeti ya chakula'), value: food ? `${tzs(a.amount)} ${period} · ${a.household}` : skipped, step: 6, mono: food },
+    { icon: reminders ? Bell : BellOff, label: t('Reminder settings', 'Mipangilio ya vikumbusho'), value: reminders ? t('On', 'Vimewashwa') : t('Off. You did not turn reminders on.', 'Vimezimwa. Hukuwasha vikumbusho.'), step: 1 },
   ]
   const used = [
     a.priority && `${t('Priority', 'Kipaumbele')}: ${pick(lang, goalLabel(a.priority))}`,
@@ -90,12 +90,13 @@ export function StepReview({ a }: { a: Answers }) {
         <RowTitle as="h2"><span id="answers-h">{t('Your answers', 'Majibu yako')}</span></RowTitle>
         <dl className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant">
           {rows.map((r) => (
-            <div key={r.label} className="py-step-2 flex items-center justify-between gap-step-4">
-              <div className="min-w-0 flex flex-col">
+            <div key={r.label} className="py-step-2 flex items-center justify-between gap-step-3">
+              <r.icon className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden />
+              <div className="flex-1 min-w-0 flex flex-col">
                 <dt className="font-label text-label-meta text-on-surface-variant">{r.label}</dt>
                 <dd className={r.mono ? 'font-mono text-mono-data tnum text-on-surface' : 'font-body text-body-reading text-on-surface'}>{r.value}</dd>
               </div>
-              <TextLink to={`/setup/${r.step}`} aria-label={`${t('Edit', 'Hariri')}: ${r.label}`} className="shrink-0">{t('Edit', 'Hariri')}</TextLink>
+              <TextLink to={`/setup/${r.step}`} aria-label={`${t('Edit', 'Hariri')}: ${r.label}`} icon={Pencil} className="shrink-0">{t('Edit', 'Hariri')}</TextLink>
             </div>
           ))}
         </dl>
@@ -109,7 +110,7 @@ export function StepReview({ a }: { a: Answers }) {
           </ul>
         )}
       </div>
-      {!reminders && <Notice>{t('Permissions you declined stay off. You can turn them on later in Settings.', 'Ruhusa ulizokataa zinabaki zimezimwa. Unaweza kuziwasha baadaye kwenye Mipangilio.')}</Notice>}
+      {!reminders && <Notice icon={BellOff}>{t('Permissions you declined stay off. You can turn them on later in Settings.', 'Ruhusa ulizokataa zinabaki zimezimwa. Unaweza kuziwasha baadaye kwenye Mipangilio.')}</Notice>}
     </Group>
   )
 }

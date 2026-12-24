@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bookmark, BookmarkCheck, BookOpen, ClipboardList, Search, WifiOff } from 'lucide-react'
+import { Bookmark, BookmarkCheck, BookOpen, ChevronRight, ClipboardList, LockKeyhole, Search, SearchX, WifiOff } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, useL, useT, type Bi } from '../../lib/i18n'
 import { RECIPES, ROUTINES } from '../../data/demo'
@@ -51,7 +51,7 @@ export default function Saved() {
       {!online && <Notice icon={WifiOff}>{t('You are offline. Items marked "Available offline" still open.', 'Huna mtandao. Vilivyowekwa "Inapatikana bila mtandao" bado vinafunguka.')}</Notice>}
 
       {count === 0 && (q
-        ? <EmptyState icon={Search} title={t('No saved items match your search.', 'Hakuna kilichohifadhiwa kinacholingana na utafutaji wako.')}><Button variant="secondary" size="sm" onClick={() => setQuery('')}>{t('Clear search', 'Futa utafutaji')}</Button></EmptyState>
+        ? <EmptyState icon={SearchX} title={t('No saved items match your search.', 'Hakuna kilichohifadhiwa kinacholingana na utafutaji wako.')}><Button variant="secondary" size="sm" onClick={() => setQuery('')}>{t('Clear search', 'Futa utafutaji')}</Button></EmptyState>
         : <EmptyState icon={Bookmark} title={t('Bookmark a routine or meal to find it here.', 'Hifadhi zoezi au mlo ili uvipate hapa.')}>
             <ButtonLink to="/move" variant="secondary" size="sm">{t('Browse routines', 'Angalia mazoezi')}</ButtonLink>
             <ButtonLink to="/eat" variant="secondary" size="sm">{t('Explore meals', 'Gundua milo')}</ButtonLink>
@@ -64,13 +64,13 @@ export default function Saved() {
               <ClipboardList className="w-6 h-6 shrink-0 text-primary mt-[2px]" strokeWidth={1.75} aria-hidden />
               <div className="flex-1 min-w-0 flex flex-col gap-step-1">
                 <RowTitle>{pick(lang, care)}</RowTitle>
-                <div><Pill tone="teal">{t('Active prescription · saved copy', 'Maelekezo ya mtaalamu · nakala iliyohifadhiwa')}</Pill></div>
+                <div><Pill tone="teal" icon={LockKeyhole}>{t('Active prescription · saved copy', 'Maelekezo ya mtaalamu · nakala iliyohifadhiwa')}</Pill></div>
                 <Mono>0.3 MB · {t('assigned by your physiotherapist', 'umepangiwa na mtaalamu wako wa fiziotherapia')}</Mono>
               </div>
             </div>
             <p className="font-body text-label-meta text-on-surface-variant">{t('This copy is for reading. Expired care instructions cannot start offline, so the current plan is checked online first.', 'Nakala hii ni ya kusoma. Maelekezo ya huduma yaliyoisha muda hayawezi kuanzishwa bila mtandao, kwa hiyo mpango wa sasa huhakikiwa mtandaoni kwanza.')}</p>
             {online
-              ? <ButtonLink to="/recovery" variant="secondary" size="sm" className="self-start">{t('Open current plan', 'Fungua mpango wa sasa')}</ButtonLink>
+              ? <ButtonLink to="/recovery" variant="secondary" size="sm" iconRight={ChevronRight} className="self-start">{t('Open current plan', 'Fungua mpango wa sasa')}</ButtonLink>
               : <div className="flex flex-col gap-step-2"><Button variant="secondary" size="sm" className="self-start" disabled>{t('Start', 'Anza')}</Button><Meta>{t('Expired care instructions cannot start offline', 'Maelekezo ya huduma yaliyoisha muda hayawezi kuanzishwa bila mtandao')}</Meta></div>}
           </Card>
         )}
@@ -90,7 +90,7 @@ export default function Saved() {
               </div>
               <div className="border-t border-outline-variant pt-step-2 flex flex-col gap-step-2">
                 {offline(r.id)}
-                {usable ? <ButtonLink to={`/move/${r.id}`} variant="secondary" size="sm" className="self-start">{t('Open routine', 'Fungua zoezi')}</ButtonLink>
+                {usable ? <ButtonLink to={`/move/${r.id}`} variant="secondary" size="sm" iconRight={ChevronRight} className="self-start">{t('Open routine', 'Fungua zoezi')}</ButtonLink>
                   : <div className="flex flex-col gap-step-2"><Button variant="secondary" size="sm" className="self-start" disabled>{t('Open routine', 'Fungua zoezi')}</Button><Meta>{t('Not downloaded. Reconnect to open it.', 'Halijapakuliwa. Unganisha mtandao ili kulifungua.')}</Meta></div>}
               </div>
             </Card>
@@ -109,7 +109,7 @@ export default function Saved() {
             </div>
             <div className="border-t border-outline-variant pt-step-2 flex flex-col gap-step-2">
               {offline(r.id)}
-              <ButtonLink to={`/eat/${r.id}`} variant="secondary" size="sm" className="self-start">{t('Open recipe', 'Fungua mapishi')}</ButtonLink>
+              <ButtonLink to={`/eat/${r.id}`} variant="secondary" size="sm" iconRight={ChevronRight} className="self-start">{t('Open recipe', 'Fungua mapishi')}</ButtonLink>
             </div>
           </Card>
         ))}
@@ -127,7 +127,7 @@ export default function Saved() {
             {reading === g.id && <p id={`${g.id}-body`} className="enter font-body text-body-reading text-on-surface max-w-[65ch]">{pick(lang, g.body)}</p>}
             <div className="border-t border-outline-variant pt-step-2 flex flex-col gap-step-2">
               {offline(g.id)}
-              <Button variant="secondary" size="sm" className="self-start" aria-expanded={reading === g.id} aria-controls={`${g.id}-body`} onClick={() => setReading(reading === g.id ? null : g.id)}>{reading === g.id ? t('Close guide', 'Funga mwongozo') : t('Read guide', 'Soma mwongozo')}</Button>
+              <Button variant="secondary" size="sm" icon={BookOpen} className="self-start" aria-expanded={reading === g.id} aria-controls={`${g.id}-body`} onClick={() => setReading(reading === g.id ? null : g.id)}>{reading === g.id ? t('Close guide', 'Funga mwongozo') : t('Read guide', 'Soma mwongozo')}</Button>
             </div>
           </Card>
         ))}

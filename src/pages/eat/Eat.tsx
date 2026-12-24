@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PackageOpen, Pencil, Plus, Wallet } from 'lucide-react'
+import { Clock, MapPin, PackageOpen, Pencil, Plus, Search, SearchX, Wallet } from 'lucide-react'
 import { purchaseTotal, totalVerified, useStore } from '../../store'
 import { L, pick, tzs, useL, useT } from '../../lib/i18n'
 import { RECIPES, type Recipe } from '../../data/demo'
@@ -73,18 +73,18 @@ export default function Eat({ tab = 'meals' }: { tab?: Tab | string }) {
             </div>
             <div className="grid grid-cols-2 rail:flex gap-step-2 rail:gap-step-3 shrink-0">
               <Button variant="secondary" icon={PackageOpen} aria-pressed={useHave} onClick={() => setUseHave(!useHave)} className={cn(useHave && '!bg-primary-container !border-primary !text-on-primary-container')}>{t('Use what I have', 'Tumia nilichonacho')}</Button>
-              <Button onClick={() => document.getElementById('meal-results')?.scrollIntoView({ block: 'start' })}>{t('Find meals', 'Tafuta milo')}</Button>
+              <Button icon={Search} onClick={() => document.getElementById('meal-results')?.scrollIntoView({ block: 'start' })}>{t('Find meals', 'Tafuta milo')}</Button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-step-2 pt-step-3 border-t border-outline-variant">
-            <Chip selected={quick} onClick={() => setQuick(!quick)}>{t('Ready in 25 min', 'Tayari kwa dak 25')}</Chip>
-            <Chip selected={nearby} onClick={() => setNearby(!nearby)}>{t('Prices available nearby', 'Bei zinajulikana karibu')}</Chip>
+            <Chip icon={Clock} selected={quick} onClick={() => setQuick(!quick)}>{t('Ready in 25 min', 'Tayari kwa dak 25')}</Chip>
+            <Chip icon={MapPin} selected={nearby} onClick={() => setNearby(!nearby)}>{t('Prices available nearby', 'Bei zinajulikana karibu')}</Chip>
           </div>
         </Card>
 
         <section aria-labelledby="meal-results" className="flex flex-col gap-step-4 scroll-mt-[88px]" id="meal-results-wrap">
           <SectionTitle id="meal-results">{t('Ideas for tonight', 'Mawazo ya leo usiku')}</SectionTitle>
-          {recipes.length === 0 && <Notice>{t('No meal matches every filter. Remove one to see more.', 'Hakuna mlo unaolingana na vichujio vyote. Ondoa kimoja uone zaidi.')}</Notice>}
+          {recipes.length === 0 && <Notice icon={SearchX}>{t('No meal matches every filter. Remove one to see more.', 'Hakuna mlo unaolingana na vichujio vyote. Ondoa kimoja uone zaidi.')}</Notice>}
           <ul className="flex flex-col gap-step-3 rail:gap-step-4">
             {recipes.map((r, i) => {
               const planned = r.id === food.recipeId

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BellOff, BellRing, Plus, ShieldAlert } from 'lucide-react'
+import { Activity, AlarmClock, AlarmClockOff, BellOff, BellRing, Building2, CalendarDays, Check, CookingPot, Minus, MoonStar, Pencil, Plus, ShieldAlert, Trash2, type LucideIcon } from 'lucide-react'
 import { useStore, type Reminder } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { DEMO_NOW } from '../../data/demo'
@@ -10,6 +10,7 @@ type Tab = 'upcoming' | 'history'
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const DAYS_SW: Record<string, string> = { Mon: 'Jtt', Tue: 'Jnn', Wed: 'Jtn', Thu: 'Alh', Fri: 'Iju', Sat: 'Jms', Sun: 'Jpl' }
 const KINDS: Reminder['kind'][] = ['workout', 'meal', 'clinic', 'planning']
+const KIND_ICON: Record<Reminder['kind'], LucideIcon> = { workout: Activity, meal: CookingPot, clinic: Building2, planning: CalendarDays }
 const HISTORY = [
   { id: 'h1', when: 'Wed 23 Dec · 06:20', label: 'Morning mobility', sw: 'Mazoezi mepesi ya asubuhi', opened: true },
   { id: 'h2', when: 'Mon 21 Dec · 06:20', label: 'Morning mobility', sw: 'Mazoezi mepesi ya asubuhi', opened: true },
@@ -59,29 +60,33 @@ export default function Reminders() {
 
         {tab === 'upcoming' && !urgent && (reminders.length === 0 ? (
           <EmptyState icon={BellOff} title={t('No reminders yet.', 'Hakuna vikumbusho bado.')}>
-            <Button variant="secondary" size="sm" onClick={() => setEditing('new')}>{t('Add reminder', 'Ongeza kikumbusho')}</Button>
+            <Button variant="secondary" size="sm" icon={Plus} onClick={() => setEditing('new')}>{t('Add reminder', 'Ongeza kikumbusho')}</Button>
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-step-3">
             {reminders.map((r) => {
               const held = r.on && isQuiet(r.time, quiet.from, quiet.to)
+              const Kind = KIND_ICON[r.kind]
               return (
                 <Card as="article" key={r.id} className="flex flex-col gap-step-2 !py-step-3">
-                  <Switch checked={r.on} onChange={(on) => updateReminder(r.id, { on, snoozedUntil: undefined })} label={r.label} description={kindLabel[r.kind]} />
+                  <div className="flex items-center gap-step-3">
+                    <Kind className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden />
+                    <div className="flex-1 min-w-0"><Switch checked={r.on} onChange={(on) => updateReminder(r.id, { on, snoozedUntil: undefined })} label={r.label} description={kindLabel[r.kind]} /></div>
+                  </div>
                   <div className="flex flex-wrap items-center gap-x-step-3 gap-y-step-1">
                     <Mono as="span" className="!text-on-surface">{r.time} · {r.days.map(day).join(', ')}</Mono>
-                    {r.on && r.snoozedUntil && <Pill tone="teal">{t('Snoozed until', 'Kimeahirishwa hadi')} <span className="font-mono tnum">{r.snoozedUntil}</span></Pill>}
-                    {!r.on && <Pill>{t('Off', 'Kimezimwa')}</Pill>}
-                    {held && <Pill>{t('In quiet hours · held until', 'Saa za utulivu · kitasubiri hadi')} <span className="font-mono tnum">{quiet.to}</span></Pill>}
+                    {r.on && r.snoozedUntil && <Pill tone="teal" icon={AlarmClock}>{t('Snoozed until', 'Kimeahirishwa hadi')} <span className="font-mono tnum">{r.snoozedUntil}</span></Pill>}
+                    {!r.on && <Pill icon={BellOff}>{t('Off', 'Kimezimwa')}</Pill>}
+                    {held && <Pill icon={MoonStar}>{t('In quiet hours · held until', 'Saa za utulivu · kitasubiri hadi')} <span className="font-mono tnum">{quiet.to}</span></Pill>}
                   </div>
                   <div className="flex flex-wrap gap-step-2 border-t border-outline-variant pt-step-3">
                     {r.on && (r.snoozedUntil
-                      ? <Button variant="secondary" size="sm" onClick={() => updateReminder(r.id, { snoozedUntil: undefined })}>{t('Cancel snooze', 'Ondoa kuahirisha')}</Button>
-                      : <Button variant="secondary" size="sm" onClick={() => updateReminder(r.id, { snoozedUntil: plus10(r.time > DEMO_NOW.time ? r.time : DEMO_NOW.time) })}>{t('Snooze 10 min', 'Ahirisha dak 10')}</Button>)}
-                    <Button variant="secondary" size="sm" onClick={() => setEditing(r)}>{t('Reschedule', 'Panga upya')}</Button>
+                      ? <Button variant="secondary" size="sm" icon={AlarmClockOff} onClick={() => updateReminder(r.id, { snoozedUntil: undefined })}>{t('Cancel snooze', 'Ondoa kuahirisha')}</Button>
+                      : <Button variant="secondary" size="sm" icon={AlarmClock} onClick={() => updateReminder(r.id, { snoozedUntil: plus10(r.time > DEMO_NOW.time ? r.time : DEMO_NOW.time) })}>{t('Snooze 10 min', 'Ahirisha dak 10')}</Button>)}
+                    <Button variant="secondary" size="sm" icon={Pencil} onClick={() => setEditing(r)}>{t('Reschedule', 'Panga upya')}</Button>
                     {r.on
-                      ? <Button variant="ghost" size="sm" onClick={() => updateReminder(r.id, { on: false, snoozedUntil: undefined })}>{t('Turn off', 'Zima')}</Button>
-                      : <Button variant="ghost" size="sm" onClick={() => { removeReminder(r.id); showToast(t('Reminder removed', 'Kikumbusho kimeondolewa')) }}>{t('Remove', 'Ondoa')}</Button>}
+                      ? <Button variant="ghost" size="sm" icon={BellOff} onClick={() => updateReminder(r.id, { on: false, snoozedUntil: undefined })}>{t('Turn off', 'Zima')}</Button>
+                      : <Button variant="ghost" size="sm" icon={Trash2} onClick={() => { removeReminder(r.id); showToast(t('Reminder removed', 'Kikumbusho kimeondolewa')) }}>{t('Remove', 'Ondoa')}</Button>}
                   </div>
                 </Card>
               )
@@ -98,7 +103,7 @@ export default function Reminders() {
                     <RowTitle as="p">{lang === 'sw' ? h.sw : h.label}</RowTitle>
                     <Mono>{h.when}</Mono>
                   </div>
-                  <Meta>{h.opened ? t('Shown in app · opened', 'Kilionyeshwa ndani ya programu · kilifunguliwa') : t('Shown in app · not opened', 'Kilionyeshwa ndani ya programu · hakikufunguliwa')}</Meta>
+                  <Meta className="inline-flex items-center gap-step-1">{h.opened ? <Check className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden /> : <Minus className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />}{h.opened ? t('Shown in app · opened', 'Kilionyeshwa ndani ya programu · kilifunguliwa') : t('Shown in app · not opened', 'Kilionyeshwa ndani ya programu · hakikufunguliwa')}</Meta>
                 </li>
               ))}
             </ul>

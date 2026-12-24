@@ -1,4 +1,4 @@
-import { CheckCheck, CircleAlert, CircleDashed, CircleCheck, CirclePause, Clock3, Hourglass, Send, type LucideIcon } from 'lucide-react'
+import { CheckCheck, CircleAlert, CircleDashed, CircleCheck, CirclePause, Clock3, ClockAlert, Hourglass, Send, type LucideIcon } from 'lucide-react'
 import type { DeliveryStatus, RecoveryStatus } from '../../store'
 import type { Bi, Lang } from '../../lib/i18n'
 import { pick } from '../../lib/i18n'
@@ -22,7 +22,7 @@ export const PLAN_STATUS: Record<RecoveryStatus, { label: Bi; detail: Bi; icon: 
   awaiting: { label: { en: 'Awaiting review', sw: 'Inasubiri mapitio' }, detail: { en: 'You asked for a review. Follow your current instructions unless your clinician says otherwise.', sw: 'Umeomba mapitio. Fuata maelekezo ya sasa isipokuwa mtaalamu wako akisema vinginevyo.' }, icon: Clock3, tone: 'warn' },
   ready: { label: { en: 'Ready', sw: 'Tayari' }, detail: { en: 'Your assigned plan is current.', sw: 'Mpango uliopangiwa ni wa sasa.' }, icon: CircleCheck, tone: 'teal' },
   paused: { label: { en: 'Paused', sw: 'Imesitishwa' }, detail: { en: 'Your plan is paused until your clinician reviews it.', sw: 'Mpango wako umesitishwa hadi mtaalamu wako aupitie.' }, icon: CirclePause, tone: 'neutral' },
-  overdue: { label: { en: 'Review overdue', sw: 'Mapitio yamechelewa' }, detail: { en: 'The review date has passed. Contact your clinic during opening hours.', sw: 'Tarehe ya mapitio imepita. Wasiliana na kliniki yako saa za kazi.' }, icon: CircleAlert, tone: 'warn' },
+  overdue: { label: { en: 'Review overdue', sw: 'Mapitio yamechelewa' }, detail: { en: 'The review date has passed. Contact your clinic during opening hours.', sw: 'Tarehe ya mapitio imepita. Wasiliana na kliniki yako saa za kazi.' }, icon: ClockAlert, tone: 'warn' },
 }
 
 const MONTHS: Record<Lang, string[]> = {

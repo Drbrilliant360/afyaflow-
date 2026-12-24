@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Frown, Gauge, Smile, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CircleAlert, CircleCheck, Frown, Gauge, Smile, type LucideIcon } from 'lucide-react'
 import { useStore, type TodaySession } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { sessionTitle } from '../../lib/session'
@@ -19,7 +19,7 @@ export default function Finish() {
     return (
       <FocusShell backTo="/today" backLabel={l('today')}>
         <EmptyState icon={CircleCheck} title={t('No session has been saved yet today.', 'Hakuna mazoezi yaliyohifadhiwa leo bado.')}>
-          <ButtonLink to="/today">{t('Back to today', 'Rudi kwenye leo')}</ButtonLink>
+          <ButtonLink to="/today" icon={ArrowLeft}>{t('Back to today', 'Rudi kwenye leo')}</ButtonLink>
         </EmptyState>
       </FocusShell>
     )
@@ -65,7 +65,7 @@ export default function Finish() {
       </section>
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-step-2 sm:gap-step-5">
-        <ButtonLink to="/today">{t('Back to today', 'Rudi kwenye leo')}</ButtonLink>
+        <ButtonLink to="/today" icon={ArrowLeft}>{t('Back to today', 'Rudi kwenye leo')}</ButtonLink>
         {!today.feedback && <TextLink to="/today">{t('Skip feedback', 'Ruka maoni')}</TextLink>}
       </div>
     </FocusShell>

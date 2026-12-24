@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, LockKeyhole, ShieldCheck, Users } from 'lucide-react'
+import { ArrowLeft, Check, Eye, FlaskConical, LockKeyhole, LogOut, ShieldCheck, Users } from 'lucide-react'
 import { sessionsDone, useStore } from '../../store'
 import { pick, useT } from '../../lib/i18n'
 import { usePerson } from '../../shell/shells'
@@ -78,7 +78,7 @@ export default function Recap() {
       </div>
 
       <section aria-labelledby="concept-heading" className="flex flex-col gap-step-4 border-t border-outline-variant pt-step-6">
-        <SectionTitle id="concept-heading" right={<Pill tone="warn">{t('Future concept', 'Wazo la baadaye')}</Pill>}>{t('Friend challenge (future concept)', 'Changamoto ya marafiki (wazo la baadaye)')}</SectionTitle>
+        <SectionTitle id="concept-heading" right={<Pill tone="warn" icon={FlaskConical}>{t('Future concept', 'Wazo la baadaye')}</Pill>}>{t('Friend challenge (future concept)', 'Changamoto ya marafiki (wazo la baadaye)')}</SectionTitle>
         <p className="font-body text-body-reading text-on-surface-variant max-w-[65ch]">{t('A separate idea being explored, not part of AfyaFlow today. Invitations would be private, between people who already know each other. There are no public leaderboards and no rankings.', 'Wazo tofauti linalochunguzwa, si sehemu ya AfyaFlow kwa sasa. Mialiko ingekuwa ya faragha, kati ya watu wanaofahamiana. Hakuna orodha za ushindani za umma wala kupangwa kwa nafasi.')}</p>
         <Card className="flex flex-col gap-step-3 max-w-[560px]" aria-live="polite">
           <div className="flex items-start gap-step-3">
@@ -93,9 +93,9 @@ export default function Recap() {
             <p className="enter font-body text-label-meta text-on-surface-variant p-step-3 rounded-control bg-surface-container">{t('If you accept, your friend sees only whether each of you reached three sessions. Minutes, routines, meals, location and health details stay private.', 'Ukikubali, rafiki yako ataona tu kama kila mmoja wenu amefikisha mazoezi matatu. Dakika, mazoezi, milo, mahali na taarifa za afya vinabaki faragha.')}</p>
           )}
           <div className="flex flex-wrap gap-step-2">
-            {invite !== 'joined' && <Button variant="secondary" size="sm" aria-pressed={invite === 'previewing'} onClick={() => setInvite(invite === 'previewing' ? 'invited' : 'previewing')}>{t('Preview', 'Angalia kwanza')}</Button>}
-            {invite !== 'joined' && <Button variant="secondary" size="sm" onClick={() => setInvite('joined')}>{t('Accept', 'Kubali')}</Button>}
-            {invite === 'joined' && <Button variant="secondary" size="sm" onClick={() => setInvite('left')}>{t('Leave', 'Ondoka')}</Button>}
+            {invite !== 'joined' && <Button variant="secondary" size="sm" icon={Eye} aria-pressed={invite === 'previewing'} onClick={() => setInvite(invite === 'previewing' ? 'invited' : 'previewing')}>{t('Preview', 'Angalia kwanza')}</Button>}
+            {invite !== 'joined' && <Button variant="secondary" size="sm" icon={Check} onClick={() => setInvite('joined')}>{t('Accept', 'Kubali')}</Button>}
+            {invite === 'joined' && <Button variant="secondary" size="sm" icon={LogOut} onClick={() => setInvite('left')}>{t('Leave', 'Ondoka')}</Button>}
           </div>
         </Card>
       </section>

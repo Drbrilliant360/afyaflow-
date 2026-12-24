@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, LockKeyhole, Plus, TriangleAlert } from 'lucide-react'
+import { Activity as ActivityIcon, Building2, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardCheck, CookingPot, LockKeyhole, MessageSquareWarning, Moon, Plus, SkipForward, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react'
 import { useStore, type Activity } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { DEMO_NOW } from '../../data/demo'
@@ -9,6 +9,7 @@ type Slot = Activity['slot']
 type Scope = 'one' | 'future'
 const SLOTS: Slot[] = ['Morning', 'Afternoon', 'Evening']
 const KINDS: Activity['kind'][] = ['move', 'meal', 'checkin', 'rest', 'clinic']
+const KIND_ICON: Record<Activity['kind'], LucideIcon> = { move: ActivityIcon, meal: CookingPot, checkin: ClipboardCheck, rest: Moon, clinic: Building2 }
 const RECUR: Activity['recurrence'][] = ['Once', 'Selected days', 'Every week', 'Every month']
 const DAY = { en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], sw: ['Jtt', 'Jnn', 'Jtn', 'Alh', 'Iju', 'Jms', 'Jpl'] }
 const MONTH = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], sw: ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des'] }
@@ -57,16 +58,16 @@ export default function Calendar() {
     if (!a || a.locked || (a.date === date && a.slot === slot)) return
     setTarget({ date, slot }); setOpenId(a.id)
   }
-  const chip = (a: Activity, compact?: boolean) => (
+  const chip = (a: Activity, compact?: boolean) => { const Kind = KIND_ICON[a.kind]; return (
     <button key={a.id} type="button" draggable={!a.locked && !compact} onDragStart={(e) => e.dataTransfer.setData('text/plain', a.id)} onClick={() => { setTarget(null); setOpenId(a.id) }}
       className={cn('pressable w-full text-left rounded-control border bg-surface hover:bg-surface-container flex gap-step-2', compact ? 'items-center min-h-[56px] px-step-3 py-step-2' : 'flex-col p-step-2 min-h-[44px]', a.date === TODAY && a.status === 'planned' ? 'border-primary' : 'border-outline-variant')}>
-      <span className="flex items-center gap-step-1 shrink-0"><Marker state={stateOf(a)} />{a.locked && <LockKeyhole className="w-4 h-4 text-on-surface-variant" strokeWidth={1.75} aria-hidden />}</span>
+      <span className="flex items-center gap-step-1 shrink-0"><Marker state={stateOf(a)} /><Kind className="w-4 h-4 text-on-surface-variant" strokeWidth={1.75} aria-hidden />{a.locked && <LockKeyhole className="w-4 h-4 text-on-surface-variant" strokeWidth={1.75} aria-hidden />}</span>
       <span className="flex-1 min-w-0 flex flex-col">
         <span className={cn('font-label text-label-meta text-on-surface break-words', compact && 'text-label-control')}>{title(a)}</span>
         <span className="font-mono text-mono-data tnum text-on-surface-variant">{[compact ? slotLabel[a.slot] : '', a.time, a.status === 'done' ? l('done') : a.status === 'skipped' ? t('Skipped', 'Imerukwa') : ''].filter(Boolean).join(' · ')}</span>
       </span>
     </button>
-  )
+  ) }
 
   return (
     <div className="flex flex-col gap-step-5">
@@ -84,7 +85,7 @@ export default function Calendar() {
 
       {view === 'week' && weekItems.length === 0 && (
         <EmptyState icon={CalendarDays} title={t('Nothing is planned for this week yet.', 'Hakuna kilichopangwa wiki hii bado.')}>
-          <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>{t('Add activity', 'Ongeza shughuli')}</Button>
+          <Button variant="secondary" size="sm" icon={Plus} onClick={() => setAdding(true)}>{t('Add activity', 'Ongeza shughuli')}</Button>
           <Button variant="ghost" size="sm" onClick={() => setCursor(TODAY)}>{t('Back to this week', 'Rudi wiki hii')}</Button>
         </EmptyState>
       )}
@@ -178,6 +179,7 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
   const [confirmed, setConfirmed] = useState(false)
   if (!item) return null
 
+  const Kind = KIND_ICON[item.kind]
   const recurring = item.recurrence !== 'Once'
   const conflicts = items.filter((a) => a.id !== item.id && a.date === date && a.slot === slot)
   const changed = date !== item.date || slot !== item.slot || time !== item.time
@@ -204,9 +206,9 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
     <Dialog open onClose={onClose} title={moving ? t('Move to date', 'Hamishia tarehe') : title(item)}
       footer={moving
         ? <><Button variant="secondary" onClick={() => (target ? onClose() : setMoving(false))}>{l('cancel')}</Button><Button onClick={saveMove} disabled={!canSave}>{t('Save move', 'Hifadhi uhamisho')}</Button></>
-        : item.locked ? <><Button variant="secondary" onClick={onClose}>{t('Close', 'Funga')}</Button><ButtonLink to="/recovery/review">{t('Request a change', 'Omba mabadiliko')}</ButtonLink></>
-        : item.status === 'planned' ? <><Button variant="secondary" onClick={() => setStatus('skipped')}>{t('Skip', 'Ruka')}</Button><Button onClick={() => setStatus('done')}>{t('Mark as done', 'Weka imekamilika')}</Button></>
-        : <Button variant="secondary" onClick={() => setStatus('planned')}>{t('Put back on plan', 'Rudisha kwenye ratiba')}</Button>}>
+        : item.locked ? <><Button variant="secondary" onClick={onClose}>{t('Close', 'Funga')}</Button><ButtonLink to="/recovery/review" icon={MessageSquareWarning}>{t('Request a change', 'Omba mabadiliko')}</ButtonLink></>
+        : item.status === 'planned' ? <><Button variant="secondary" icon={SkipForward} onClick={() => setStatus('skipped')}>{t('Skip', 'Ruka')}</Button><Button icon={Check} onClick={() => setStatus('done')}>{t('Mark as done', 'Weka imekamilika')}</Button></>
+        : <Button variant="secondary" icon={Undo2} onClick={() => setStatus('planned')}>{t('Put back on plan', 'Rudisha kwenye ratiba')}</Button>}>
       {moving ? (
         <>
           <Mono>{title(item)} · {short(item.date)} · {slotLabel[item.slot]}{item.time ? ` · ${item.time}` : ''}</Mono>
@@ -236,7 +238,7 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-step-4 gap-y-step-2 font-label text-label-meta">
             <dt className="text-on-surface-variant">{t('When', 'Lini')}</dt><dd className="font-mono tnum text-on-surface">{short(item.date)} · {slotLabel[item.slot]}{item.time ? ` · ${item.time}` : ''}</dd>
-            <dt className="text-on-surface-variant">{t('Type', 'Aina')}</dt><dd className="text-on-surface">{labels.kind[item.kind]}</dd>
+            <dt className="text-on-surface-variant">{t('Type', 'Aina')}</dt><dd className="text-on-surface flex items-center gap-step-2"><Kind className="w-4 h-4 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden />{labels.kind[item.kind]}</dd>
             <dt className="text-on-surface-variant">{t('Repeats', 'Hujirudia')}</dt><dd className="text-on-surface">{labels.recur[item.recurrence]}</dd>
             <dt className="text-on-surface-variant">{t('Status', 'Hali')}</dt><dd className="text-on-surface flex items-center gap-step-1"><Marker state={stateOf(item)} />{item.status === 'done' ? l('done') : item.status === 'skipped' ? t('Skipped', 'Imerukwa') : t('Planned', 'Imepangwa')}</dd>
           </dl>
@@ -244,7 +246,7 @@ function ItemDialog({ item, items, target, onClose, title, slotLabel, short }: {
             <Notice icon={LockKeyhole}>{t('Your clinician set this activity. To move or change it, send a review request.', 'Shughuli hii imewekwa na mtaalamu wako. Ili kuihamisha au kuibadili, tuma ombi la mapitio.')}</Notice>
           ) : (
             <div className="flex flex-wrap gap-step-2">
-              {DETAILS[item.kind] && <ButtonLink to={DETAILS[item.kind]!} variant="secondary" size="sm">{t('View details', 'Angalia maelezo')}</ButtonLink>}
+              {DETAILS[item.kind] && <ButtonLink to={DETAILS[item.kind]!} variant="secondary" size="sm" iconRight={ChevronRight}>{t('View details', 'Angalia maelezo')}</ButtonLink>}
               <Button variant="secondary" size="sm" icon={CalendarDays} onClick={() => setMoving(true)}>{t('Move to date', 'Hamishia tarehe')}</Button>
             </div>
           )}
@@ -275,7 +277,7 @@ function AddDialog({ open, onClose, items, defaultDate, slotLabel }: { open: boo
   }
   return (
     <Dialog open={open} onClose={onClose} title={t('Add activity', 'Ongeza shughuli')}
-      footer={<><Button variant="secondary" onClick={onClose}>{l('cancel')}</Button><Button onClick={save}>{t('Add to calendar', 'Ongeza kwenye ratiba')}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>{l('cancel')}</Button><Button icon={Plus} onClick={save}>{t('Add to calendar', 'Ongeza kwenye ratiba')}</Button></>}>
       <Field label={t('Title', 'Jina')} htmlFor="add-title" error={tried && !title.trim() ? t('Give the activity a short name.', 'Ipe shughuli jina fupi.') : undefined}>
         <Input id="add-title" value={title} maxLength={60} invalid={tried && !title.trim()} onChange={(e) => setTitle(e.target.value)} />
       </Field>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarClock, CircleAlert, FilePen, Flag, Inbox, MoonStar, RotateCw, Send } from 'lucide-react'
+import { CalendarClock, CalendarPlus, CheckCheck, ChevronRight, CircleAlert, CircleCheck, ClipboardList, Clock, FilePen, Flag, Inbox, MessageSquare, MoonStar, Phone, RotateCw, Send, UserRound, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useStore, type ReviewRequest } from '../../store'
 import { CLINIC, DEMO_NOW } from '../../data/demo'
 import { Button, ButtonLink, Card, Dialog, EmptyState, Field, Input, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Select, Tabs, Textarea } from '../../ui'
@@ -82,13 +82,13 @@ export default function Reviews() {
                     <div><dt className="text-on-surface-variant">Time received</dt><dd className="font-mono tnum">{fmtDate(r.createdAt, 'en', true)} EAT{outOfHours ? ' · out of hours' : ''}</dd></div>
                     <div><dt className="text-on-surface-variant">Owner</dt><dd>{r.owner ?? 'Unassigned'}</dd></div>
                   </dl>
-                  {done && r.decision && <Notice tone="teal">Closing note: {r.decision}</Notice>}
+                  {done && r.decision && <Notice icon={ClipboardList} tone="teal">Closing note: {r.decision}</Notice>}
                   <div className="flex flex-wrap gap-step-2">
-                    <Button variant="secondary" size="sm" disabled={done || !!r.owner} onClick={() => updateReview(r.id, { owner: REVIEWER })}>{r.owner ? 'Reviewer assigned' : 'Assign reviewer'}</Button>
-                    {canOpen ? <ButtonLink to="/clinic/patients/neema" variant="secondary" size="sm">Open patient</ButtonLink> : <Button variant="secondary" size="sm" disabled>Open patient</Button>}
-                    <Button variant="secondary" size="sm" disabled={done} onClick={() => setProposing(NAMES[r.patient])}>Propose follow-up</Button>
-                    <Button variant="secondary" size="sm" onClick={() => { setTo(NAMES[r.patient]); setTab('messages') }}>Send message</Button>
-                    <Button variant="secondary" size="sm" disabled={done} onClick={() => setClosing(r)}>Close with note</Button>
+                    <Button variant="secondary" size="sm" icon={r.owner ? UserRoundCheck : UserRoundPlus} disabled={done || !!r.owner} onClick={() => updateReview(r.id, { owner: REVIEWER })}>{r.owner ? 'Reviewer assigned' : 'Assign reviewer'}</Button>
+                    {canOpen ? <ButtonLink to="/clinic/patients/neema" variant="secondary" size="sm" iconRight={ChevronRight}>Open patient</ButtonLink> : <Button variant="secondary" size="sm" iconRight={ChevronRight} disabled>Open patient</Button>}
+                    <Button variant="secondary" size="sm" icon={CalendarPlus} disabled={done} onClick={() => setProposing(NAMES[r.patient])}>Propose follow-up</Button>
+                    <Button variant="secondary" size="sm" icon={MessageSquare} onClick={() => { setTo(NAMES[r.patient]); setTab('messages') }}>Send message</Button>
+                    <Button variant="secondary" size="sm" icon={CheckCheck} disabled={done} onClick={() => setClosing(r)}>Close with note</Button>
                   </div>
                   {!canOpen && <Meta>{r.patient === 'neema' ? 'Open patient is unavailable: the patient revoked access.' : 'Open patient is unavailable: this person shares no record with the clinic.'}</Meta>}
                 </Card>
@@ -104,13 +104,13 @@ export default function Reviews() {
             {appointments.map((a) => (
               <li key={a.id} className="py-step-3 grid grid-cols-1 md:grid-cols-4 gap-step-2 md:items-center">
                 <div><RowTitle>{a.patient}</RowTitle><Mono>{fmtDate(a.date)} · {a.time} EAT</Mono></div>
-                <Meta>{a.format}</Meta>
-                <Meta>{a.availability}</Meta>
-                <span><Pill tone={a.confirmation.startsWith('Confirmed') ? 'teal' : 'warn'} icon={CalendarClock}>{a.confirmation}</Pill></span>
+                <Meta className="inline-flex items-center gap-step-2">{a.format === 'Phone call' ? <Phone className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden /> : <UserRound className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />}{a.format}</Meta>
+                <Meta className="inline-flex items-center gap-step-2"><Clock className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />{a.availability}</Meta>
+                <span><Pill tone={a.confirmation.startsWith('Confirmed') ? 'teal' : 'warn'} icon={a.confirmation.startsWith('Confirmed') ? CircleCheck : CalendarClock}>{a.confirmation}</Pill></span>
               </li>
             ))}
           </ul>
-          <Button variant="secondary" className="self-start" onClick={() => setProposing('Neema K.')}>Propose follow-up</Button>
+          <Button variant="secondary" icon={CalendarPlus} className="self-start" onClick={() => setProposing('Neema K.')}>Propose follow-up</Button>
           <Meta>Times are local (East Africa Time). A proposed time is not an appointment until the patient confirms.</Meta>
         </div>
       )}
@@ -130,7 +130,7 @@ export default function Reviews() {
               <Field label="Message" htmlFor="msg-body" hint={outOfHours ? `Sent now, it is marked as sent out of hours (${DEMO_NOW.time}).` : undefined}><Textarea id="msg-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} /></Field>
               <div className="flex flex-col sm:flex-row gap-step-2">
                 <Button disabled={!body.trim()} icon={Send} onClick={() => addMessage('sent')}>Send message</Button>
-                <Button variant="secondary" disabled={!body.trim()} onClick={() => addMessage('draft')}>Save draft</Button>
+                <Button variant="secondary" icon={FilePen} disabled={!body.trim()} onClick={() => addMessage('draft')}>Save draft</Button>
               </div>
             </Card>
             <ul className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant" aria-live="polite">

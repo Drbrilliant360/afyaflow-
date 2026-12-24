@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Baby, Building2, ClipboardList, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, Unlink } from 'lucide-react'
+import { Baby, Building2, CalendarClock, ClipboardList, Clock, Eye, History, Link2, LockKeyhole, MessageSquareWarning, RotateCw, ShieldAlert, ShieldCheck, Stethoscope, Unlink, type LucideIcon } from 'lucide-react'
 import { useStore, type PlanExercise } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
@@ -56,9 +56,9 @@ function Linked({ paused }: { paused: boolean }) {
             </div>
             {linked && (
               <dl className="grid grid-cols-1 md:grid-cols-3 gap-step-3 border-t border-outline-variant pt-step-4">
-                <Fact label={t('Last update', 'Sasisho la mwisho')} value={fmtDate(recovery.updated, lang)} />
-                <Fact label={t('Next review', 'Mapitio yajayo')} value={fmtDate(recovery.nextReview, lang)} />
-                <Fact label={t('Contact hours', 'Saa za mawasiliano')} value={pick(lang, CLINIC.hours)} />
+                <Fact icon={History} label={t('Last update', 'Sasisho la mwisho')} value={fmtDate(recovery.updated, lang)} />
+                <Fact icon={CalendarClock} label={t('Next review', 'Mapitio yajayo')} value={fmtDate(recovery.nextReview, lang)} />
+                <Fact icon={Clock} label={t('Contact hours', 'Saa za mawasiliano')} value={pick(lang, CLINIC.hours)} />
               </dl>
             )}
             <div className="flex flex-col sm:flex-row gap-step-2">
@@ -98,7 +98,7 @@ function Linked({ paused }: { paused: boolean }) {
           <Meta>{t('A message receipt is never medical clearance.', 'Uthibitisho wa kupokelewa kwa ujumbe si ruhusa ya kitabibu.')}</Meta>
           {reviews.length === 0 ? (
             <EmptyState icon={ClipboardList} title={t('No review requests yet', 'Bado hakuna maombi ya mapitio')}>
-              <ButtonLink to="/recovery/review" variant="secondary" size="sm">{t('Report difficulty', 'Ripoti ugumu')}</ButtonLink>
+              <ButtonLink to="/recovery/review" variant="secondary" size="sm" icon={MessageSquareWarning}>{t('Report difficulty', 'Ripoti ugumu')}</ButtonLink>
             </EmptyState>
           ) : (
             <ul className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant" aria-live="polite">
@@ -124,15 +124,15 @@ function Linked({ paused }: { paused: boolean }) {
         <Card className="flex flex-col gap-step-4">
           <div className="flex items-center gap-step-3"><Building2 className="w-6 h-6 text-primary shrink-0" strokeWidth={1.75} aria-hidden /><RowTitle as="h2">{CLINIC.name}</RowTitle></div>
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-step-3">
-            <Fact label={t('Your physiotherapist', 'Mtaalamu wako wa fiziotherapia')} value={CLINIC.physio} />
-            <Fact label={t('Contact hours', 'Saa za mawasiliano')} value={pick(lang, CLINIC.hours)} />
-            <Fact label={t('Sharing', 'Kushiriki taarifa')} value={sharing.active ? t(`On · review by ${fmtDate(sharing.reviewDate, lang)}`, `Imewashwa · pitia kabla ya ${fmtDate(sharing.reviewDate, lang)}`) : t('Off', 'Imezimwa')} />
-            <Fact label={t('What the clinic can see', 'Kliniki inaweza kuona nini')} value={sharing.active ? sharing.fields.join(', ') : t('Nothing', 'Hakuna')} />
+            <Fact icon={Stethoscope} label={t('Your physiotherapist', 'Mtaalamu wako wa fiziotherapia')} value={CLINIC.physio} />
+            <Fact icon={Clock} label={t('Contact hours', 'Saa za mawasiliano')} value={pick(lang, CLINIC.hours)} />
+            <Fact icon={sharing.active ? Link2 : Unlink} label={t('Sharing', 'Kushiriki taarifa')} value={sharing.active ? t(`On · review by ${fmtDate(sharing.reviewDate, lang)}`, `Imewashwa · pitia kabla ya ${fmtDate(sharing.reviewDate, lang)}`) : t('Off', 'Imezimwa')} />
+            <Fact icon={Eye} label={t('What the clinic can see', 'Kliniki inaweza kuona nini')} value={sharing.active ? sharing.fields.join(', ') : t('Nothing', 'Hakuna')} />
           </dl>
           <Notice icon={ShieldAlert}>{t('This inbox is not monitored for emergencies.', 'Kikasha hiki hakifuatiliwi kwa ajili ya dharura.')}</Notice>
           <div className="flex flex-wrap gap-x-step-5">
-            <TextLink to="/settings/privacy">{t('Manage sharing', 'Simamia kushiriki taarifa')}</TextLink>
-            <TextLink to="/recovery/help?urgent=1">{t('View emergency options', 'Angalia msaada wa dharura')}</TextLink>
+            <TextLink to="/settings/privacy" icon={ShieldCheck}>{t('Manage sharing', 'Simamia kushiriki taarifa')}</TextLink>
+            <TextLink to="/recovery/help?urgent=1" icon={ShieldAlert}>{t('View emergency options', 'Angalia msaada wa dharura')}</TextLink>
           </div>
         </Card>
       )}
@@ -143,7 +143,7 @@ function Linked({ paused }: { paused: boolean }) {
             <Dose e={open} />
             <div className="flex flex-col gap-step-1"><Meta>{t('Instructions from your clinician', 'Maelekezo kutoka kwa mtaalamu wako')}</Meta><p className="font-body text-body-reading">{open.instructions}</p></div>
             <Notice icon={ShieldAlert} tone="warn">{open.stop}</Notice>
-            <TextLink to="/recovery/review">{t('Something changed? Report difficulty', 'Kuna kilichobadilika? Ripoti ugumu')}</TextLink>
+            <TextLink to="/recovery/review" icon={MessageSquareWarning}>{t('Something changed? Report difficulty', 'Kuna kilichobadilika? Ripoti ugumu')}</TextLink>
           </>
         )}
       </Dialog>
@@ -151,8 +151,8 @@ function Linked({ paused }: { paused: boolean }) {
   )
 }
 
-const Fact = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex flex-col gap-step-1 min-w-0"><dt className="font-label text-label-meta text-on-surface-variant">{label}</dt><dd className="font-label text-label-control text-on-surface break-words">{value}</dd></div>
+const Fact = ({ icon: I, label, value }: { icon: LucideIcon; label: string; value: string }) => (
+  <div className="flex flex-col gap-step-1 min-w-0"><dt className="flex items-center gap-step-1 font-label text-label-meta text-on-surface-variant"><I className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />{label}</dt><dd className="font-label text-label-control text-on-surface break-words">{value}</dd></div>
 )
 
 /** Clinician-entered dose, shown only when supplied and always marked as locked. */

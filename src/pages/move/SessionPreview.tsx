@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, BookmarkCheck, Box, EyeOff, ListOrdered, Play, RotateCcw, RotateCw, ShieldAlert, Video } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Box, CircleAlert, Dumbbell, EyeOff, ListOrdered, Minus, Play, Plus, Rotate3d, RotateCcw, ShieldAlert, Video, type LucideIcon } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, useL, useT, type Bi } from '../../lib/i18n'
 import { PLACE_LABEL, routineById } from '../../data/demo'
@@ -117,12 +117,12 @@ export default function SessionPreview() {
         </section>
 
         <div className="rail:col-span-5 flex flex-col gap-step-3">
-          <Disclosure title={t('What you’ll need', 'Utakachohitaji')}>
+          <Disclosure icon={Dumbbell} title={t('What you’ll need', 'Utakachohitaji')}>
             <li>{t('Enough clear floor to stretch both arms out.', 'Nafasi ya kutosha sakafuni kunyoosha mikono yote.')}</li>
             <li>{pick(lang, routine.equipment)}{routine.equipment.en === 'No equipment' ? t('. A chair nearby helps if you want support.', '. Kiti kilicho karibu husaidia ukihitaji kujishikiza.') : ''}</li>
             <li>{t('Comfortable clothes and water within reach.', 'Nguo zinazokupa uhuru na maji karibu nawe.')}</li>
           </Disclosure>
-          <Disclosure title={t('When to stop', 'Wakati wa kuacha')}>
+          <Disclosure icon={CircleAlert} title={t('When to stop', 'Wakati wa kuacha')}>
             <li>{t('Stop if you feel new or sharp pain, dizziness or chest discomfort.', 'Acha ukihisi maumivu mapya au makali, kizunguzungu au usumbufu kifuani.')}</li>
             <li>{t('Rest whenever you need to. You can pause at any point.', 'Pumzika wakati wowote. Unaweza kusitisha muda wowote.')}</li>
             <li>{t('This routine is general movement guidance, not a medical assessment.', 'Mazoezi haya ni mwongozo wa jumla, si tathmini ya kitabibu.')}</li>
@@ -135,13 +135,13 @@ export default function SessionPreview() {
   )
 }
 
-function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+function Disclosure({ icon: I, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
     <details className="group rounded-panel border border-outline-variant bg-surface px-step-4">
       <summary className="min-h-[56px] flex items-center justify-between gap-step-3 cursor-pointer list-none font-title text-title-row-mobile rounded-control [&::-webkit-details-marker]:hidden">
-        {title}
-        <span aria-hidden className="font-mono text-on-surface-variant group-open:hidden">+</span>
-        <span aria-hidden className="font-mono text-on-surface-variant hidden group-open:inline">−</span>
+        <span className="flex items-center gap-step-3 min-w-0"><I className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden />{title}</span>
+        <Plus className="w-4 h-4 shrink-0 text-on-surface-variant group-open:hidden" strokeWidth={1.75} aria-hidden />
+        <Minus className="w-4 h-4 shrink-0 text-on-surface-variant hidden group-open:block" strokeWidth={1.75} aria-hidden />
       </summary>
       <ul className="pb-step-4 pl-step-5 list-disc flex flex-col gap-step-2 font-body text-body-reading text-on-surface-variant">{children}</ul>
     </details>
@@ -172,10 +172,10 @@ function GuideConcept() {
         </div>
         <p className="font-body text-body-reading text-on-surface-variant">{t('A concept for turning a model to see a movement from another angle. It is not part of this session and it does not see or assess you.', 'Wazo la kuzungusha umbo ili kuona zoezi kutoka upande mwingine. Si sehemu ya mazoezi haya, wala halikuoni au kukutathmini.')}</p>
         <div className="flex flex-wrap gap-step-2">
-          {btn('left', t('Rotate left', 'Zungusha kushoto'), RotateCcw)}
+          {btn('left', t('Rotate left', 'Zungusha kushoto'), Rotate3d)}
           {btn('front', t('Front', 'Mbele'))}
           {btn('side', t('Side', 'Pembeni'))}
-          <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => { setView('front'); setReplays(replays + 1) }}>{t('Replay', 'Rudia')}</Button>
+          <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => { setView('front'); setReplays(replays + 1) }}>{t('Replay', 'Rudia')}</Button>
         </div>
         <Mono className="!text-on-surface" >
           <span aria-live="polite">{t('View', 'Mwonekano')}: {pick(lang, VIEW_LABEL[view])}{replays > 0 ? ` · ${t('Replayed', 'Imerudiwa')} ${replays}×` : ''}</span>

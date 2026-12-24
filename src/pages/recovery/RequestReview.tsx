@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Building2, RotateCw, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, Building2, ClipboardList, RotateCw, Send, ShieldAlert, WifiOff } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
@@ -73,7 +73,7 @@ export default function RequestReview() {
               <Mono>{sent.activity} · {fmtDate(sent.createdAt, lang, true)} EAT</Mono>
             </div>
           </div>
-          {sent.status === 'reviewed' && sent.decision && <Notice tone="teal">{t('Clinician note:', 'Maelezo ya mtaalamu:')} {sent.decision}</Notice>}
+          {sent.status === 'reviewed' && sent.decision && <Notice icon={ClipboardList} tone="teal">{t('Clinician note:', 'Maelezo ya mtaalamu:')} {sent.decision}</Notice>}
           {sent.status === 'failed' && <Button variant="secondary" icon={RotateCw} className="self-start" onClick={() => updateReview(sent.id, { status: online ? 'delivered' : 'queued' })}>{t('Retry', 'Jaribu tena')}</Button>}
           <div className="flex flex-col gap-step-1 border-t border-outline-variant pt-step-3">
             <Meta>{CLINIC.name} · {t('replies', 'hujibu')} {pick(lang, CLINIC.hours)}</Meta>
@@ -81,7 +81,7 @@ export default function RequestReview() {
           </div>
           <Notice icon={ShieldAlert}>{emergency}</Notice>
           <div className="flex flex-col sm:flex-row gap-step-2">
-            <ButtonLink to="/recovery">{t('Back to Recovery', 'Rudi Urejeshaji wa afya')}</ButtonLink>
+            <ButtonLink to="/recovery" icon={ArrowLeft}>{t('Back to Recovery', 'Rudi Urejeshaji wa afya')}</ButtonLink>
             <Button variant="secondary" onClick={() => { setSentId(null); setChanged(''); setNoticed(''); setNote(''); setConsent(false); setTried(false) }}>{t('Send another request', 'Tuma ombi jingine')}</Button>
           </div>
         </Card>
@@ -137,12 +137,12 @@ export default function RequestReview() {
             <div><dt className="font-label text-label-meta text-on-surface-variant">{t('Response hours', 'Saa za kujibu')}</dt><dd className="font-label text-label-control">{pick(lang, CLINIC.hours)}</dd></div>
           </dl>
         </div>
-        {!online && <Notice tone="warn" role="status">{t('You are offline. The request will be queued on this device and shown as not sent until you reconnect.', 'Huna mtandao. Ombi litasubiri kwenye kifaa hiki na litaonyeshwa kuwa halijatumwa hadi urudi mtandaoni.')}</Notice>}
+        {!online && <Notice icon={WifiOff} tone="warn" role="status">{t('You are offline. The request will be queued on this device and shown as not sent until you reconnect.', 'Huna mtandao. Ombi litasubiri kwenye kifaa hiki na litaonyeshwa kuwa halijatumwa hadi urudi mtandaoni.')}</Notice>}
         <Checkbox checked={consent} onChange={setConsent}>{t(`I agree to send these answers to ${CLINIC.name}.`, `Nakubali kutuma majibu haya kwa ${CLINIC.name}.`)}</Checkbox>
         {tried && !consent && <p role="alert" className="font-label text-label-meta text-danger">{t('Your consent is needed before anything is sent.', 'Ridhaa yako inahitajika kabla ya chochote kutumwa.')}</p>}
         <Meta>{receipt}</Meta>
         <div className="flex flex-col sm:flex-row gap-step-2">
-          <Button type="submit">{t('Send to clinic', 'Tuma kwa kliniki')}</Button>
+          <Button type="submit" icon={Send}>{t('Send to clinic', 'Tuma kwa kliniki')}</Button>
           <ButtonLink to="/recovery" variant="secondary">{t('Cancel', 'Ghairi')}</ButtonLink>
         </div>
       </Card>

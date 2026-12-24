@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, BookmarkCheck, Info, Minus, Plus, Replace, ShoppingBasket } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Clock, Flame, House, Info, Minus, Plus, Replace, ShoppingBasket, TriangleAlert, Users, WheatOff, type LucideIcon } from 'lucide-react'
 import { purchaseTotal, totalVerified, useStore } from '../../store'
 import { pick, tzs, useL, useT } from '../../lib/i18n'
 import { recipeById, type Ingredient } from '../../data/demo'
@@ -61,16 +61,16 @@ export default function RecipeCost() {
 
           <dl className="grid grid-cols-2 md:grid-cols-4 gap-step-4 border-y border-outline-variant py-step-4">
             <div className="col-span-2 md:col-span-1 flex flex-col gap-step-1">
-              <dt className="font-label text-label-meta text-on-surface-variant">{t('Portions', 'Idadi ya walaji')}</dt>
+              <dt className="flex items-center gap-step-1 font-label text-label-meta text-on-surface-variant"><Users className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />{t('Portions', 'Idadi ya walaji')}</dt>
               <dd className="flex items-center gap-step-2">
                 <IconButton icon={Minus} label={t('Fewer people', 'Punguza watu')} disabled={people <= 1} className="disabled:opacity-45" onClick={() => setBudget({ people: people - 1 })} />
                 <span aria-live="polite" className="font-mono tnum text-mono-data text-on-surface min-w-[72px] text-center">{people} {people === 1 ? t('person', 'mtu') : t('people', 'watu')}</span>
                 <IconButton icon={Plus} label={t('More people', 'Ongeza watu')} disabled={people >= 6} className="disabled:opacity-45" onClick={() => setBudget({ people: people + 1 })} />
               </dd>
             </div>
-            <Fact label={t('Time', 'Muda')} value={`${recipe.minutes} ${l('min')}`} mono />
-            <Fact label={t('Cooking method', 'Njia ya kupika')} value={pick(lang, recipe.method)} />
-            <div className="col-span-2 md:col-span-1"><Fact label={t('Allergy status', 'Hali ya vizio')} value={pick(lang, recipe.allergens)} /></div>
+            <Fact icon={Clock} label={t('Time', 'Muda')} value={`${recipe.minutes} ${l('min')}`} mono />
+            <Fact icon={Flame} label={t('Cooking method', 'Njia ya kupika')} value={pick(lang, recipe.method)} />
+            <div className="col-span-2 md:col-span-1"><Fact icon={WheatOff} label={t('Allergy status', 'Hali ya vizio')} value={pick(lang, recipe.allergens)} /></div>
           </dl>
           {listed.length > 0 && <Meta>{t('Restrictions you listed', 'Vikwazo ulivyoorodhesha')}: {listed.join(', ')}. {t('Compare them with the ingredients yourself; nothing is swapped automatically.', 'Vilinganishe na viungo wewe mwenyewe; hakuna kinachobadilishwa kiotomatiki.')}</Meta>}
 
@@ -86,7 +86,7 @@ export default function RecipeCost() {
                         <RowTitle as="p">{pick(lang, i.name)}</RowTitle>
                         <Meta>{i.qty}{people > 1 ? ` × ${people}` : ''}{i.swappedFrom ? ` · ${t('Replaces', 'Badala ya')} ${i.swappedFrom}` : ''}</Meta>
                       </div>
-                      {i.atHome ? <Meta className="shrink-0">{t('Already at home', 'Kipo nyumbani')}</Meta>
+                      {i.atHome ? <Meta className="shrink-0 inline-flex items-center gap-step-1"><House className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />{t('Already at home', 'Kipo nyumbani')}</Meta>
                         : i.price !== null ? <Mono className="shrink-0 !text-on-surface">{tzs(i.price * people)}</Mono>
                         : <Meta className="shrink-0">{t('Price unknown', 'Bei haijulikani')}</Meta>}
                     </div>
@@ -120,7 +120,7 @@ export default function RecipeCost() {
             </> : <Line label={t('Estimated purchases', 'Makadirio ya manunuzi')} value={t('Total unverified', 'Jumla haijathibitishwa')} strong />}
           </dl>
           {!verified && <Meta>{t('Enter local price for the items marked unknown to see a total.', 'Weka bei ya eneo lako kwa viungo visivyo na bei ili kuona jumla.')}</Meta>}
-          {verified && remaining < 0 && <p className="font-label text-label-meta text-danger">{t('This meal costs more than your limit. Change an ingredient or adjust portions.', 'Mlo huu unagharimu zaidi ya kikomo chako. Badilisha kiungo au punguza idadi ya walaji.')}</p>}
+          {verified && remaining < 0 && <p className="flex items-start gap-step-2 font-label text-label-meta text-danger"><TriangleAlert className="w-4 h-4 shrink-0 mt-[2px]" strokeWidth={1.75} aria-hidden />{t('This meal costs more than your limit. Change an ingredient or adjust portions.', 'Mlo huu unagharimu zaidi ya kikomo chako. Badilisha kiungo au punguza idadi ya walaji.')}</p>}
           <Meta>{t('Illustrative prototype prices', 'Bei za mfano wa majaribio')} · {people} {people === 1 ? t('person', 'mtu') : t('people', 'watu')}</Meta>
           <Button full icon={ShoppingBasket} onClick={addToList}>{t('Add to shopping list', 'Ongeza kwenye orodha ya manunuzi')}</Button>
           <Meta>{t('Only the items you do not have at home are added.', 'Ni viungo usivyo navyo nyumbani pekee vinavyoongezwa.')}</Meta>
@@ -130,10 +130,10 @@ export default function RecipeCost() {
   )
 }
 
-function Fact({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function Fact({ icon: I, label, value, mono }: { icon: LucideIcon; label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex flex-col gap-step-1 min-w-0">
-      <dt className="font-label text-label-meta text-on-surface-variant">{label}</dt>
+      <dt className="flex items-center gap-step-1 font-label text-label-meta text-on-surface-variant"><I className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />{label}</dt>
       <dd className={mono ? 'font-mono tnum text-mono-data text-on-surface' : 'font-label text-label-meta text-on-surface'}>{value}</dd>
     </div>
   )

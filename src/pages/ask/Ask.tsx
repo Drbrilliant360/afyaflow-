@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CircleHelp, Flag, History, LockKeyhole, MessagesSquare, PanelRightClose, PanelRightOpen, Plus, SendHorizontal, ShieldAlert, Trash2, WifiOff, type LucideIcon } from 'lucide-react'
+import { CircleHelp, ClipboardList, Clock, CookingPot, Flag, History, LockKeyhole, MessagesSquare, PanelRightClose, PanelRightOpen, Plus, Send, ShieldAlert, Trash2, WifiOff, type LucideIcon } from 'lucide-react'
 import { useStore, type ChatMessage } from '../../store'
 import { useT } from '../../lib/i18n'
 import { Button, ButtonLink, Card, Chip, cn, Dialog, IconButton, Input, Meta, Notice, PageTitle, Pill, RowTitle, TextButton } from '../../ui'
@@ -58,10 +58,10 @@ export default function Ask() {
   const act = (to: string) => (to.startsWith(ASK_PREFIX) ? ask(to.slice(ASK_PREFIX.length)) : nav(to))
   const startNew = () => { history.archive(chat); clearChat(); setPicked(null); setHistoryOpen(false) }
   const open = (c: Conversation) => { history.archive(chat); hydrate({ chat: c.messages }); setPicked(null); setHistoryOpen(false) }
-  const suggestions = [
-    t('I only have ten minutes', 'Nina dakika kumi tu'),
-    t('What can I cook with rice?', 'Naweza kupika nini kwa wali?'),
-    t('Show my assigned exercises', 'Onyesha mazoezi niliyopangiwa'),
+  const suggestions: { text: string; icon: LucideIcon }[] = [
+    { text: t('I only have ten minutes', 'Nina dakika kumi tu'), icon: Clock },
+    { text: t('What can I cook with rice?', 'Naweza kupika nini kwa wali?'), icon: CookingPot },
+    { text: t('Show my assigned exercises', 'Onyesha mazoezi niliyopangiwa'), icon: ClipboardList },
   ]
 
   const historyList = (
@@ -129,7 +129,7 @@ export default function Ask() {
               <div className="flex flex-col gap-step-3">
                 <div className="flex flex-col gap-step-2" role="group" aria-label={t('Suggestions', 'Mapendekezo')}>
                   {suggestions.map((s) => (
-                    <button key={s} type="button" onClick={() => ask(s)} className="pressable w-full min-h-[56px] px-step-4 rounded-control border border-outline-variant bg-surface text-left font-title text-title-row-mobile text-on-surface hover:bg-surface-container">{s}</button>
+                    <button key={s.text} type="button" onClick={() => ask(s.text)} className="pressable w-full min-h-[56px] px-step-4 rounded-control border border-outline-variant bg-surface text-left font-title text-title-row-mobile text-on-surface hover:bg-surface-container flex items-center gap-step-3"><s.icon className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden /><span className="min-w-0">{s.text}</span></button>
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-step-3">
@@ -142,11 +142,11 @@ export default function Ask() {
               <div className="flex items-center gap-step-2">
                 <label htmlFor="ask-input" className="sr-only">{t('Your question', 'Swali lako')}</label>
                 <Input id="ask-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Ask in English or Kiswahili', 'Uliza kwa Kiingereza au Kiswahili')} autoComplete="off" maxLength={400} className="flex-1 min-w-0" />
-                <Button type="submit" icon={SendHorizontal} disabled={!text.trim()} className="shrink-0 !px-step-4">{t('Send', 'Tuma')}</Button>
+                <Button type="submit" icon={Send} disabled={!text.trim()} className="shrink-0 !px-step-4">{t('Send', 'Tuma')}</Button>
               </div>
               <div className="flex items-center justify-between gap-step-3">
                 <Meta>{t('Answers come from fixed, reviewed rules.', 'Majibu yanatokana na kanuni zilizopitiwa.')}</Meta>
-                {chat.length > 0 && <TextButton onClick={() => { clearChat(); setPicked(null) }} className="shrink-0">{t('Clear conversation', 'Futa mazungumzo')}</TextButton>}
+                {chat.length > 0 && <TextButton icon={Trash2} onClick={() => { clearChat(); setPicked(null) }} className="shrink-0">{t('Clear conversation', 'Futa mazungumzo')}</TextButton>}
               </div>
             </form>
           </>

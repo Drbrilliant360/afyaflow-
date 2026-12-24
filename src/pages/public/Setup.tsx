@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, tzs, useL, useT } from '../../lib/i18n'
 import { LanguageSwitch, Toast } from '../../shell/shells'
@@ -146,8 +146,8 @@ export default function Setup() {
               <div className="flex items-center justify-between gap-step-3">
                 <Button variant="secondary" icon={ArrowLeft} onClick={back}>{l('back')}</Button>
                 {step === TOTAL
-                  ? <Button onClick={usePlan} className="flex-1 sm:flex-none">{t('Use this plan', 'Tumia mpango huu')}</Button>
-                  : <Button onClick={next} aria-disabled={!!reason} className={cn('flex-1 sm:flex-none', reason && 'opacity-45')}>{l('continue')}</Button>}
+                  ? <Button icon={Check} onClick={usePlan} className="flex-1 sm:flex-none">{t('Use this plan', 'Tumia mpango huu')}</Button>
+                  : <Button iconRight={ArrowRight} onClick={next} aria-disabled={!!reason} className={cn('flex-1 sm:flex-none', reason && 'opacity-45')}>{l('continue')}</Button>}
               </div>
             </div>
           </div>

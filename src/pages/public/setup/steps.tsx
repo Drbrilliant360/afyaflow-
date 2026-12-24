@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Baby, CalendarCheck, Dumbbell, House, LockKeyhole, MapPinOff, Minus, Plus, ShieldCheck, Stethoscope, Wallet, type LucideIcon } from 'lucide-react'
+import { Baby, BookOpen, Briefcase, CalendarCheck, Dumbbell, Footprints, House, ListOrdered, LockKeyhole, MapPinOff, Minus, Plus, ShieldCheck, Stethoscope, Video, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../../../store'
 import { pick, useT } from '../../../lib/i18n'
 import { PLACE_LABEL, type Place } from '../../../data/demo'
@@ -186,8 +186,8 @@ export function StepSafety({ a, set }: StepProps) {
             <Notice icon={ShieldCheck} role="status">{t('Because of these answers, personalised movement suggestions are withheld for now. Your details are not shown in summaries.', 'Kutokana na majibu haya, mapendekezo binafsi ya mazoezi yamesitishwa kwa sasa. Taarifa zako hazionyeshwi kwenye muhtasari.')}</Notice>
             <Q title={t('How would you like to continue?', 'Ungependa kuendeleaje?')}>
               <div className="flex flex-col gap-step-2">
-                <OptionCard selected={a.safetyChoice === 'general'} title={t('Continue with general information', 'Endelea na taarifa za jumla')} description={t('Food planning and general education only.', 'Kupanga chakula na elimu ya jumla tu.')} onClick={() => set({ safetyChoice: 'general' })} className="!p-step-4" />
-                <OptionCard selected={a.safetyChoice === 'review'} title={t('Request professional review', 'Omba mapitio ya mtaalamu')} description={t('A clinician reviews your answers before any session is suggested.', 'Mtaalamu atapitia majibu yako kabla ya mazoezi yoyote kupendekezwa.')} onClick={() => set({ safetyChoice: 'review' })} className="!p-step-4" />
+                <OptionCard icon={BookOpen} selected={a.safetyChoice === 'general'} title={t('Continue with general information', 'Endelea na taarifa za jumla')} description={t('Food planning and general education only.', 'Kupanga chakula na elimu ya jumla tu.')} onClick={() => set({ safetyChoice: 'general' })} className="!p-step-4" />
+                <OptionCard icon={Stethoscope} selected={a.safetyChoice === 'review'} title={t('Request professional review', 'Omba mapitio ya mtaalamu')} description={t('A clinician reviews your answers before any session is suggested.', 'Mtaalamu atapitia majibu yako kabla ya mazoezi yoyote kupendekezwa.')} onClick={() => set({ safetyChoice: 'review' })} className="!p-step-4" />
               </div>
             </Q>
           </div>
@@ -199,6 +199,7 @@ export function StepSafety({ a, set }: StepProps) {
 
 const LENGTHS = [10, 15, 20, 30, 45]
 const PLACES: Place[] = ['Home', 'Gym', 'Outdoors', 'Office']
+const PLACE_ICON: Record<Place, LucideIcon> = { Home: House, Gym: Dumbbell, Outdoors: Footprints, Office: Briefcase }
 const EQUIPMENT = opts(['Dumbbells', 'Dumbbells'], ['Resistance band', 'Mpira wa mazoezi'], ['Mat', 'Mkeka'], ['Chair', 'Kiti'])
 
 export function WeekPreview({ days, start }: { days: number[]; start: string }) {
@@ -245,7 +246,7 @@ export function StepMovement({ a, set }: StepProps) {
       </Group>
       <Group i={1}>
         <Q title={t('Where will you train?', 'Utafanyia mazoezi wapi?')}>
-          <div className="flex flex-wrap gap-step-2">{PLACES.map((p) => <Chip key={p} selected={a.facility === p} onClick={() => set({ facility: p })}>{pick(lang, PLACE_LABEL[p])}</Chip>)}</div>
+          <div className="flex flex-wrap gap-step-2">{PLACES.map((p) => <Chip key={p} icon={PLACE_ICON[p]} selected={a.facility === p} onClick={() => set({ facility: p })}>{pick(lang, PLACE_LABEL[p])}</Chip>)}</div>
         </Q>
         <Q title={t('Equipment', 'Vifaa')} hint={none ? t('Only no-equipment sessions will be suggested.', 'Mazoezi yasiyohitaji vifaa tu ndiyo yatapendekezwa.') : undefined}>
           <Multi options={EQUIPMENT} value={a.equipment.filter((e) => e !== NO_EQUIPMENT)} onChange={(equipment) => set({ equipment })} />
@@ -258,8 +259,8 @@ export function StepMovement({ a, set }: StepProps) {
         </Q>
         <Q title={t('Guidance', 'Maelekezo')}>
           <div className="flex flex-col gap-step-2">
-            <OptionCard selected={a.guidance === 'video'} title={t('Video', 'Video')} description={t('Recorded demonstrations with captions.', 'Maonyesho yaliyorekodiwa yenye manukuu.')} onClick={() => set({ guidance: 'video' })} className="!p-step-4" />
-            <OptionCard selected={a.guidance === 'illustrated'} title={t('Illustrated, low data', 'Picha, data kidogo')} description={t('Step-by-step drawings that use far less data.', 'Michoro ya hatua kwa hatua inayotumia data kidogo zaidi.')} onClick={() => set({ guidance: 'illustrated' })} className="!p-step-4" />
+            <OptionCard icon={Video} selected={a.guidance === 'video'} title={t('Video', 'Video')} description={t('Recorded demonstrations with captions.', 'Maonyesho yaliyorekodiwa yenye manukuu.')} onClick={() => set({ guidance: 'video' })} className="!p-step-4" />
+            <OptionCard icon={ListOrdered} selected={a.guidance === 'illustrated'} title={t('Illustrated, low data', 'Picha, data kidogo')} description={t('Step-by-step drawings that use far less data.', 'Michoro ya hatua kwa hatua inayotumia data kidogo zaidi.')} onClick={() => set({ guidance: 'illustrated' })} className="!p-step-4" />
           </div>
         </Q>
       </Group>

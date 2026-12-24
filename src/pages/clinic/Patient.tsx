@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { FileLock2, GitCompareArrows, LockKeyhole, ShieldCheck, ShieldOff, UserRoundSearch } from 'lucide-react'
+import { Archive, ArrowLeft, CalendarPlus, CircleCheck, ClipboardList, FileCheck2, FileLock2, GitCompareArrows, Inbox, LockKeyhole, RotateCw, ShieldCheck, ShieldOff, UserRoundSearch } from 'lucide-react'
 import { useStore } from '../../store'
 import { CLINIC } from '../../data/demo'
 import { Button, ButtonLink, Card, Checkbox, Dialog, EmptyState, Field, Meta, Mono, Notice, PageTitle, Pill, RowTitle, Select, Tabs, Textarea } from '../../ui'
@@ -31,7 +31,7 @@ export default function Patient() {
       <div className="max-w-[640px] flex flex-col gap-step-5">
         <PageTitle>Patient record</PageTitle>
         <EmptyState icon={UserRoundSearch} title="No record is available at this address. Either it does not exist or you do not have access.">
-          <ButtonLink to="/clinic" variant="secondary" size="sm">Back to overview</ButtonLink>
+          <ButtonLink to="/clinic" variant="secondary" size="sm" icon={ArrowLeft}>Back to overview</ButtonLink>
         </EmptyState>
       </div>
     )
@@ -42,7 +42,7 @@ export default function Patient() {
         <PageTitle>Neema K.</PageTitle>
         <span><Pill icon={ShieldOff} tone="warn">Access revoked</Pill></span>
         <Notice icon={ShieldOff} role="status">The patient has stopped sharing with {CLINIC.name}. No part of the record is shown. Contact the patient through your clinic’s usual channel if care is ongoing.</Notice>
-        <ButtonLink to="/clinic" variant="secondary" className="self-start">Back to overview</ButtonLink>
+        <ButtonLink to="/clinic" variant="secondary" icon={ArrowLeft} className="self-start">Back to overview</ButtonLink>
       </div>
     )
   }
@@ -90,7 +90,7 @@ export default function Patient() {
             {mode === 'conflict' && (
               <Notice icon={GitCompareArrows} tone="warn" role="alert">
                 <p>This record changed in another session while you had it open. Nothing you entered has been saved over it.</p>
-                <Button variant="secondary" size="sm" className="mt-step-2" onClick={() => setMode('normal')}>Load latest version</Button>
+                <Button variant="secondary" size="sm" icon={RotateCw} className="mt-step-2" onClick={() => setMode('normal')}>Load latest version</Button>
               </Notice>
             )}
             <Tabs label="Patient record" tabs={TABS} value={tab} onChange={setTab} />
@@ -129,7 +129,7 @@ export default function Patient() {
                 <Meta>Restrictions: {recovery.restrictions || 'None entered'}</Meta>
               </Card>
             )}
-            {tab === 'checkins' && (reviews.length ? <Card>{reported}</Card> : <EmptyState icon={ShieldCheck} title="No patient-reported entries" />)}
+            {tab === 'checkins' && (reviews.length ? <Card>{reported}</Card> : <EmptyState icon={Inbox} title="No patient-reported entries" />)}
             {tab === 'messages' && (
               <div className="flex flex-col gap-step-4">
                 <Card className="flex flex-col gap-step-3"><RowTitle as="h2">From the patient</RowTitle>{reviews.length ? reported : <Meta>No messages from the patient.</Meta>}</Card>
@@ -146,7 +146,7 @@ export default function Patient() {
                 <ol className="flex flex-col divide-y divide-outline-variant">
                   {[...recovery.history].reverse().map((h) => (
                     <li key={h.version} className="py-step-3 flex flex-col gap-step-1">
-                      <div className="flex flex-wrap items-center gap-step-2"><RowTitle>Version {h.version}</RowTitle>{h.version === recovery.version ? <Pill tone="teal">Current</Pill> : <Pill>Retired</Pill>}</div>
+                      <div className="flex flex-wrap items-center gap-step-2"><RowTitle>Version {h.version}</RowTitle>{h.version === recovery.version ? <Pill tone="teal" icon={CircleCheck}>Current</Pill> : <Pill icon={Archive}>Retired</Pill>}</div>
                       <Mono>{fmtDate(h.date)} · {h.author}</Mono>
                       <p className="font-body text-body-reading text-on-surface-variant">{h.reason}</p>
                     </li>
@@ -163,9 +163,9 @@ export default function Patient() {
           <RowTitle as="h2">Next action</RowTitle>
           {!confirmed ? <Meta>Confirm the patient’s identity to continue.</Meta> : (
             <>
-              <ButtonLink to="/clinic/programmes" full>Review plan</ButtonLink>
-              <ButtonLink to="/clinic/reviews?tab=appointments" variant="secondary" full>Request follow-up</ButtonLink>
-              <Button variant="secondary" full disabled={locked || !open.length} onClick={() => setDialog(true)}>Record decision</Button>
+              <ButtonLink to="/clinic/programmes" icon={ClipboardList} full>Review plan</ButtonLink>
+              <ButtonLink to="/clinic/reviews?tab=appointments" variant="secondary" icon={CalendarPlus} full>Request follow-up</ButtonLink>
+              <Button variant="secondary" icon={FileCheck2} full disabled={locked || !open.length} onClick={() => setDialog(true)}>Record decision</Button>
               {(locked || !open.length) && <Meta>{why || 'No open request to decide on.'}</Meta>}
             </>
           )}

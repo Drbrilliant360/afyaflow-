@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BatteryLow, CircleAlert, Moon, Play, ShieldCheck, SunMedium } from 'lucide-react'
+import { BatteryLow, CalendarDays, CircleAlert, CirclePause, Moon, Play, ShieldCheck, SunMedium } from 'lucide-react'
 import { useStore, type CheckIn as Answer } from '../../store'
 import { L, pick, useT } from '../../lib/i18n'
 import { routineById } from '../../data/demo'
@@ -26,7 +26,7 @@ export default function CheckIn() {
       <FocusShell backTo="/today" backLabel={pick(lang, L.cancel)}>
         <PageTitle sub={t('Rest days count towards your week. Nothing is due today.', 'Siku za kupumzika zinahesabiwa kwenye wiki yako. Hakuna kinachohitajika leo.')}>{t('Rest is on your plan', 'Kupumzika kupo kwenye ratiba yako')}</PageTitle>
         <div className="flex flex-wrap gap-step-3">
-          <ButtonLink to="/calendar">{t('View tomorrow', 'Angalia kesho')}</ButtonLink>
+          <ButtonLink to="/calendar" icon={CalendarDays}>{t('View tomorrow', 'Angalia kesho')}</ButtonLink>
           <Button variant="secondary" onClick={() => updateToday({ status: 'upnext', checkIn: null })}>{t('I want to move today', 'Nataka kufanya mazoezi leo')}</Button>
         </div>
       </FocusShell>
@@ -63,11 +63,11 @@ export default function CheckIn() {
           <div className="flex flex-col sm:flex-row gap-step-2 shrink-0">
             {answer === 'ready' && <Button icon={Play} onClick={() => go(after, {})}>{after === '/session/active' ? t('Start session', 'Anza mazoezi') : t('Open session preview', 'Fungua muhtasari wa mazoezi')}</Button>}
             {answer === 'low' && <>
-              <Button variant="secondary" onClick={() => go('/today', { status: 'rest' })}>{t('Rest today', 'Pumzika leo')}</Button>
+              <Button variant="secondary" icon={Moon} onClick={() => go('/today', { status: 'rest' })}>{t('Rest today', 'Pumzika leo')}</Button>
               <Button onClick={() => go(after, { minutes: Math.min(today.minutes, 10) })} disabled={today.assigned}>{t('Use 10-minute routine', 'Tumia mazoezi ya dakika 10')}</Button>
             </>}
-            {answer === 'pain' && <Button onClick={() => go('/recovery/help', { status: 'paused' })}>{t('Pause and get support', 'Sitisha na upate msaada')}</Button>}
-            {answer === 'unwell' && <Button onClick={() => go('/today', { status: 'rest' })}>{t('Rest today', 'Pumzika leo')}</Button>}
+            {answer === 'pain' && <Button icon={CirclePause} onClick={() => go('/recovery/help', { status: 'paused' })}>{t('Pause and get support', 'Sitisha na upate msaada')}</Button>}
+            {answer === 'unwell' && <Button icon={Moon} onClick={() => go('/today', { status: 'rest' })}>{t('Rest today', 'Pumzika leo')}</Button>}
           </div>
         </Card>
       )}

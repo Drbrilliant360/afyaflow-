@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarDays, LockKeyhole, Pause, Play } from 'lucide-react'
+import { CalendarDays, ChartNoAxesColumn, List, LockKeyhole, Pause, Play } from 'lucide-react'
 import { sessionsDone, sessionsPlanned, useStore, type DayStatus } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { WEEK_DAYS } from '../../data/demo'
@@ -50,7 +50,7 @@ export default function Progress() {
       {tab === 'week' && (
         <>
           <Card className="flex flex-col gap-step-4">
-            <SectionTitle right={<TextButton aria-pressed={asList} onClick={() => setAsList(!asList)}>{asList ? t('View as chart', 'Onyesha kama chati') : t('View as list', 'Onyesha kama orodha')}</TextButton>}>
+            <SectionTitle right={<TextButton icon={asList ? ChartNoAxesColumn : List} aria-pressed={asList} onClick={() => setAsList(!asList)}>{asList ? t('View as chart', 'Onyesha kama chati') : t('View as list', 'Onyesha kama orodha')}</TextButton>}>
               <span aria-live="polite">{t(`${done} of ${sessionsPlanned} planned sessions completed`, `Mazoezi ${done} kati ya ${sessionsPlanned} yaliyopangwa yamekamilika`)}</span>
             </SectionTitle>
             <Mono>{THIS_WEEK_RANGE} 2026 · {t('minutes of movement per day', 'dakika za mazoezi kwa siku')}{example ? ` · ${t('example week', 'wiki ya mfano')}` : ''}</Mono>

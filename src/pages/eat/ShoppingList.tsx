@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarPlus, LockKeyhole, Plus, ShoppingBasket, Trash2, Wallet, WifiOff } from 'lucide-react'
+import { CalendarPlus, House, LockKeyhole, Plus, ShoppingBasket, Trash2, TriangleAlert, Wallet, WifiOff } from 'lucide-react'
 import { shoppingEstimate, useStore, type ShopItem } from '../../store'
 import { pick, tzs, useL, useT, type Bi } from '../../lib/i18n'
 import { recipeById } from '../../data/demo'
@@ -78,7 +78,7 @@ export default function ShoppingList() {
                             <Input id={`act-${i.id}`} mono type="number" inputMode="numeric" min={0} placeholder="TZS" disabled={i.haveIt} value={i.actual ?? ''} onChange={(e) => update(i.id, { actual: num(e.target.value) })} />
                           </Field>
                         </div>
-                        <Chip selected={i.haveIt} onClick={() => update(i.id, { haveIt: !i.haveIt, bought: false })}>{t('Already have this', 'Tayari ninayo')}</Chip>
+                        <Chip icon={House} selected={i.haveIt} onClick={() => update(i.id, { haveIt: !i.haveIt, bought: false })}>{t('Already have this', 'Tayari ninayo')}</Chip>
                         <IconButton icon={Trash2} label={t(`Remove ${i.name}`, `Ondoa ${name}`)} onClick={() => remove(i.id)} />
                       </div>
                     </li>
@@ -106,7 +106,7 @@ export default function ShoppingList() {
         {unpriced > 0 && <Meta>{t(`Total unverified: ${unpriced} item(s) have no price yet.`, `Jumla haijathibitishwa: bidhaa ${unpriced} hazina bei bado.`)}</Meta>}
         {over > 0 && (
           <div role="status" className="flex flex-col gap-step-1">
-            <p className="font-label text-label-meta text-danger">{t('Your list costs more than your budget.', 'Orodha yako inagharimu zaidi ya bajeti yako.')}</p>
+            <p className="flex items-start gap-step-2 font-label text-label-meta text-danger"><TriangleAlert className="w-4 h-4 shrink-0 mt-[2px]" strokeWidth={1.75} aria-hidden />{t('Your list costs more than your budget.', 'Orodha yako inagharimu zaidi ya bajeti yako.')}</p>
             <TextLink to={`/eat/${recipe.id}`} className="self-start">{t('Review costs', 'Pitia gharama')}</TextLink>
           </div>
         )}
@@ -175,7 +175,7 @@ function AddItem({ open, onClose }: { open: boolean; onClose: () => void }) {
         <Field label={t('Estimated price', 'Bei ya makadirio')} htmlFor="add-price" optional={t('optional', 'si lazima')} hint={t('TZS. Leave empty if you do not know it.', 'TZS. Acha wazi kama huijui.')}><Input id="add-price" mono type="number" inputMode="numeric" min={0} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-step-2">
           <Button variant="secondary" onClick={onClose}>{l('cancel')}</Button>
-          <Button type="submit">{t('Add item', 'Ongeza bidhaa')}</Button>
+          <Button type="submit" icon={Plus}>{t('Add item', 'Ongeza bidhaa')}</Button>
         </div>
       </form>
     </Dialog>

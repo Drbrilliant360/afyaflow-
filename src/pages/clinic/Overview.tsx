@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Clock3, Flag, Inbox, MoonStar } from 'lucide-react'
+import { ChevronRight, CircleCheck, ClockAlert, Flag, Inbox, MoonStar, ShieldOff } from 'lucide-react'
 import { useStore, type DeliveryStatus } from '../../store'
 import { CLINIC, DEMO_NOW } from '../../data/demo'
 import { ButtonLink, Card, Chip, EmptyState, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, TextLink } from '../../ui'
@@ -33,13 +33,13 @@ export default function Overview() {
   const status = (r: Row) => (
     <span className="inline-flex flex-wrap gap-step-1">
       {r.urgent && <Pill tone="urgent" icon={Flag}>Urgent flag</Pill>}
-      {r.overdue && <Pill tone="warn" icon={Clock3}>Overdue</Pill>}
+      {r.overdue && <Pill tone="warn" icon={ClockAlert}>Overdue</Pill>}
       <DeliveryPill status={r.status} lang="en" />
     </span>
   )
   const action = (r: Row) => r.to
-    ? <ButtonLink to={r.to} variant="secondary" size="sm">Open review</ButtonLink>
-    : <Meta>{r.blocked}</Meta>
+    ? <ButtonLink to={r.to} variant="secondary" size="sm" iconRight={ChevronRight}>Open review</ButtonLink>
+    : <Meta className="inline-flex items-center gap-step-1"><ShieldOff className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />{r.blocked}</Meta>
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-step-5 xl:gap-step-6 items-start">
@@ -97,7 +97,7 @@ export default function Overview() {
           <Mono>{CLINIC.hours.en}</Mono>
           {outOfHours
             ? <Notice icon={MoonStar} role="status">Closed now ({DEMO_NOW.time}). Opens 08:00. Patients are told replies come during opening hours.</Notice>
-            : <Notice tone="teal" role="status">Open now.</Notice>}
+            : <Notice tone="teal" icon={CircleCheck} role="status">Open now.</Notice>}
           <Meta>This inbox is not monitored for emergencies.</Meta>
         </Card>
         <Card className="!p-step-4 flex flex-col gap-step-3">
@@ -106,7 +106,7 @@ export default function Overview() {
           <ul className="flex flex-col divide-y divide-outline-variant">
             {unassigned.map((r) => <li key={r.id} className="py-step-2 font-label text-label-meta"><span className="font-semibold text-on-surface">{r.patient}</span> · {r.reason}</li>)}
           </ul>
-          <TextLink to="/clinic/reviews">Assign in Reviews</TextLink>
+          <TextLink to="/clinic/reviews" icon={Inbox}>Assign in Reviews</TextLink>
         </Card>
       </aside>
     </div>

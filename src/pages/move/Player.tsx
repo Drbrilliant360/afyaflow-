@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Captions, CaptionsOff, CircleAlert, EyeOff, Loader, Pause, Play, RotateCcw, Square, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
+import { Captions, CaptionsOff, CircleAlert, EyeOff, Loader, Pause, Play, RotateCcw, SkipForward, Square, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { routineById } from '../../data/demo'
@@ -139,7 +139,7 @@ export default function Player() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-step-4">
               <TextButton icon={CircleAlert} onClick={discomfort}>{t('Report discomfort', 'Ripoti usumbufu')}</TextButton>
-              <TextButton onClick={() => setElapsed(current.end)} className="!text-on-surface-variant">{t('Skip to end of step', 'Ruka hadi mwisho wa hatua')}</TextButton>
+              <TextButton icon={SkipForward} onClick={() => setElapsed(current.end)} className="!text-on-surface-variant">{t('Skip to end of step', 'Ruka hadi mwisho wa hatua')}</TextButton>
             </div>
           </div>
         </div>

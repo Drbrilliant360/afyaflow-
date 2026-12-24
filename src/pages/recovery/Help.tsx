@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CirclePause, MapPin, ShieldAlert } from 'lucide-react'
+import { CirclePause, MapPin, MessageSquareWarning, ShieldAlert } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, useT } from '../../lib/i18n'
 import { CLINIC } from '../../data/demo'
@@ -79,7 +79,7 @@ export default function Help() {
         <p className="font-body text-body-reading">{t('New or worsening pain is a reason to stop and tell the person who looks after your care. AfyaFlow cannot tell you what the pain means.', 'Maumivu mapya au yanayoongezeka ni sababu ya kusimama na kumwambia anayesimamia huduma yako. AfyaFlow haiwezi kukuambia maumivu hayo yanamaanisha nini.')}</p>
         <Meta>{CLINIC.name} · {pick(lang, CLINIC.hours)}. {t('This inbox is not monitored for emergencies.', 'Kikasha hiki hakifuatiliwi kwa ajili ya dharura.')}</Meta>
         <div className="flex flex-col sm:flex-row gap-step-2">
-          <ButtonLink to="/recovery/review">{t('Tell your clinician what changed', 'Mwambie mtaalamu wako kilichobadilika')}</ButtonLink>
+          <ButtonLink to="/recovery/review" icon={MessageSquareWarning}>{t('Tell your clinician what changed', 'Mwambie mtaalamu wako kilichobadilika')}</ButtonLink>
           <Button variant="secondary" onClick={exit}>{t('Save and exit', 'Hifadhi na utoke')}</Button>
         </div>
       </Card>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, LockKeyhole, Plus, Search, Trash2 } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, BadgeCheck, CircleAlert, CircleCheck, FilePen, ListChecks, LockKeyhole, Plus, Search, Trash2 } from 'lucide-react'
 import { useStore, type PlanExercise } from '../../store'
 import { CLINIC, IMG } from '../../data/demo'
 import { Button, Card, Checkbox, cn, Dialog, Field, IconButton, Input, Meta, Mono, Notice, PageTitle, Photo, Pill, RowTitle, SectionTitle, Textarea } from '../../ui'
@@ -116,7 +116,7 @@ export default function Programme() {
 
           {cur && (
             <fieldset className="flex flex-col gap-step-4 border-t border-outline-variant pt-step-4">
-              <legend className="font-title text-title-row-mobile md:text-title-row pt-step-4">{sel + 1}. {cur.name} · clinician-only fields</legend>
+              <legend className="font-title text-title-row-mobile md:text-title-row pt-step-4"><span className="flex items-center gap-step-2"><LockKeyhole className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden /><span className="min-w-0">{sel + 1}. {cur.name} · clinician-only fields</span></span></legend>
               <Field label="Instructions" htmlFor="ex-instr"><Textarea id="ex-instr" value={cur.instructions} onChange={(e) => editEx(sel, { instructions: e.target.value })} /></Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-step-4">
                 <Field label="Duration (minutes)" htmlFor="ex-min" optional="or repetitions"><Input id="ex-min" type="number" inputMode="numeric" mono min={1} max={120} value={cur.minutes ?? ''} onChange={(e) => editEx(sel, { minutes: e.target.value === '' ? null : Math.max(1, Math.min(120, Number(e.target.value))) })} /></Field>
@@ -138,9 +138,9 @@ export default function Programme() {
             {passed && <Notice icon={CircleCheck} tone="teal" role="status">Plan check passed: required fields are complete. This checks completeness, not clinical suitability.</Notice>}
           </div>
           <div className="flex flex-col sm:flex-row sm:flex-wrap gap-step-2">
-            <Button variant="secondary" onClick={() => { savedDraft = draft; showToast('Draft saved for this session. Not assigned.') }}>Save draft</Button>
-            <Button variant="secondary" onClick={() => setChecked(problems(draft))}>Check plan</Button>
-            <Button disabled={!canApprove} onClick={() => setConfirm(true)}>Approve and assign</Button>
+            <Button variant="secondary" icon={FilePen} onClick={() => { savedDraft = draft; showToast('Draft saved for this session. Not assigned.') }}>Save draft</Button>
+            <Button variant="secondary" icon={ListChecks} onClick={() => setChecked(problems(draft))}>Check plan</Button>
+            <Button icon={BadgeCheck} disabled={!canApprove} onClick={() => setConfirm(true)}>Approve and assign</Button>
           </div>
           {!canApprove && <Meta>{!passed ? 'Run “Check plan” with no issues before approving.' : 'Enter a reason for change to approve.'}</Meta>}
         </Card>
@@ -151,7 +151,7 @@ export default function Programme() {
             {[...recovery.history].reverse().map((h) => (
               <li key={h.version} className="py-step-3 flex flex-wrap items-center justify-between gap-step-2">
                 <div className="min-w-0"><p className="font-label text-label-control">Version {h.version} · {h.reason}</p><Mono>{fmtDate(h.date)} · {h.author}</Mono></div>
-                {h.version === recovery.version ? <Pill tone="teal">Current</Pill> : <Pill>Retired</Pill>}
+                {h.version === recovery.version ? <Pill tone="teal" icon={CircleCheck}>Current</Pill> : <Pill icon={Archive}>Retired</Pill>}
               </li>
             ))}
           </ol>

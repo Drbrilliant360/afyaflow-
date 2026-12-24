@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, BellRing, Building2, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, BellRing, Building2, Check, CircleDashed, Download, Info, Link2, Microscope, Pencil, ShieldCheck, SlidersHorizontal, Trash2, Unlink } from 'lucide-react'
 import { useStore } from '../../store'
 import { useL, useT } from '../../lib/i18n'
 import { Button, Card, Checkbox, Dialog, Field, Meta, Mono, Notice, PageTitle, Pill, RowTitle, SectionTitle, Switch, TextLink, Textarea } from '../../ui'
@@ -39,7 +39,7 @@ export default function Privacy() {
             <Building2 className="w-6 h-6 shrink-0 text-primary mt-[2px]" strokeWidth={1.75} aria-hidden />
             <div className="flex-1 min-w-0 flex flex-col gap-step-1">
               <RowTitle>{sharing.recipient}</RowTitle>
-              <div><Pill tone={sharing.active ? 'teal' : 'neutral'}>{sharing.active ? t('Sharing is on', 'Kushiriki kumewashwa') : t('Sharing is stopped', 'Kushiriki kumesimamishwa')}</Pill></div>
+              <div><Pill tone={sharing.active ? 'teal' : 'neutral'} icon={sharing.active ? Link2 : Unlink}>{sharing.active ? t('Sharing is on', 'Kushiriki kumewashwa') : t('Sharing is stopped', 'Kushiriki kumesimamishwa')}</Pill></div>
             </div>
           </div>
           <dl className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-step-6 gap-y-step-2 font-label text-label-meta">
@@ -50,9 +50,9 @@ export default function Privacy() {
           </dl>
           <div className="flex flex-wrap gap-step-2 border-t border-outline-variant pt-step-4">
             {sharing.active ? <>
-              <Button variant="secondary" size="sm" onClick={() => { setFields(sharing.fields); setOpen('review') }}>{t('Review access', 'Pitia ruhusa')}</Button>
-              <Button variant="secondary" size="sm" onClick={() => setOpen('stop')}>{t('Stop sharing', 'Acha kushiriki')}</Button>
-            </> : <Button variant="secondary" size="sm" onClick={() => { setSharing({ active: true }); showToast(t(`Sharing with ${sharing.recipient} is on again`, `Kushiriki na ${sharing.recipient} kumewashwa tena`)) }}>{t('Share again', 'Shiriki tena')}</Button>}
+              <Button variant="secondary" size="sm" icon={SlidersHorizontal} onClick={() => { setFields(sharing.fields); setOpen('review') }}>{t('Review access', 'Pitia ruhusa')}</Button>
+              <Button variant="secondary" size="sm" icon={Unlink} onClick={() => setOpen('stop')}>{t('Stop sharing', 'Acha kushiriki')}</Button>
+            </> : <Button variant="secondary" size="sm" icon={Link2} onClick={() => { setSharing({ active: true }); showToast(t(`Sharing with ${sharing.recipient} is on again`, `Kushiriki na ${sharing.recipient} kumewashwa tena`)) }}>{t('Share again', 'Shiriki tena')}</Button>}
           </div>
         </Card>
       </section>
@@ -60,9 +60,9 @@ export default function Privacy() {
       <section aria-labelledby="consent-heading" className="flex flex-col gap-step-3">
         <SectionTitle id="consent-heading">{t('Optional consents', 'Ridhaa za hiari')}</SectionTitle>
         <Card className="flex flex-col divide-y divide-outline-variant !py-step-2">
-          <Switch checked={consent.clinicSharing} onChange={(v) => setConsent({ clinicSharing: v })} label={t('Clinic sharing', 'Kushiriki na kliniki')} description={t('Allow a clinic you connect to receive the fields you choose', 'Ruhusu kliniki unayounganisha ipokee taarifa unazochagua')} />
-          <Switch checked={consent.reminders} onChange={(v) => setConsent({ reminders: v })} label={t('Reminders', 'Vikumbusho')} description={t('Use your schedule to prepare reminders', 'Tumia ratiba yako kuandaa vikumbusho')} />
-          <Switch checked={consent.research} onChange={(v) => setConsent({ research: v })} label={t('Research', 'Utafiti')} description={t('Include anonymised usage in service research', 'Jumuisha matumizi yasiyo na utambulisho kwenye utafiti wa huduma')} />
+          <div className="flex items-center gap-step-3"><Building2 className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden /><div className="flex-1 min-w-0"><Switch checked={consent.clinicSharing} onChange={(v) => setConsent({ clinicSharing: v })} label={t('Clinic sharing', 'Kushiriki na kliniki')} description={t('Allow a clinic you connect to receive the fields you choose', 'Ruhusu kliniki unayounganisha ipokee taarifa unazochagua')} /></div></div>
+          <div className="flex items-center gap-step-3"><Bell className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden /><div className="flex-1 min-w-0"><Switch checked={consent.reminders} onChange={(v) => setConsent({ reminders: v })} label={t('Reminders', 'Vikumbusho')} description={t('Use your schedule to prepare reminders', 'Tumia ratiba yako kuandaa vikumbusho')} /></div></div>
+          <div className="flex items-center gap-step-3"><Microscope className="w-5 h-5 shrink-0 text-on-surface-variant" strokeWidth={1.75} aria-hidden /><div className="flex-1 min-w-0"><Switch checked={consent.research} onChange={(v) => setConsent({ research: v })} label={t('Research', 'Utafiti')} description={t('Include anonymised usage in service research', 'Jumuisha matumizi yasiyo na utambulisho kwenye utafiti wa huduma')} /></div></div>
         </Card>
         <Meta>{t('Each consent is separate. Turning one off does not change the others.', 'Kila ridhaa inajitegemea. Kuzima moja hakubadilishi nyingine.')}</Meta>
       </section>
@@ -70,9 +70,9 @@ export default function Privacy() {
       <section aria-labelledby="notif-heading" className="flex flex-col gap-step-3">
         <SectionTitle id="notif-heading">{t('Notification permission', 'Ruhusa ya arifa')}</SectionTitle>
         <Card className="flex flex-col gap-step-2">
-          <div className="flex flex-wrap items-center gap-step-2"><BellRing className="w-5 h-5 text-on-surface-variant" strokeWidth={1.75} aria-hidden /><span className="font-label text-label-control text-on-surface">{t('This device', 'Kifaa hiki')}</span><Pill>{permissionLabel}</Pill></div>
+          <div className="flex flex-wrap items-center gap-step-2"><BellRing className="w-5 h-5 text-on-surface-variant" strokeWidth={1.75} aria-hidden /><span className="font-label text-label-control text-on-surface">{t('This device', 'Kifaa hiki')}</span><Pill icon={{ default: CircleDashed, granted: Check, denied: BellOff }[permission]}>{permissionLabel}</Pill></div>
           <p className="font-body text-label-meta text-on-surface-variant">{t('This only controls whether this device may show reminders. It is separate from clinical sharing and sends nothing to a clinic.', 'Hii inadhibiti tu kama kifaa hiki kinaweza kuonyesha vikumbusho. Haihusiani na kushiriki taarifa za kitabibu na haitumi chochote kliniki.')}</p>
-          <TextLink to="/reminders" className="self-start">{t('Manage in Reminders', 'Dhibiti kwenye Vikumbusho')}</TextLink>
+          <TextLink to="/reminders" icon={Bell} className="self-start">{t('Manage in Reminders', 'Dhibiti kwenye Vikumbusho')}</TextLink>
         </Card>
       </section>
 
@@ -80,9 +80,9 @@ export default function Privacy() {
         <SectionTitle id="data-heading">{t('Your information', 'Taarifa zako')}</SectionTitle>
         <Card className="flex flex-col gap-step-3" aria-live="polite">
           <div className="flex flex-wrap gap-step-2">
-            <Button variant="secondary" size="sm" disabled={requested.copy} onClick={() => { setRequested({ ...requested, copy: true }); showToast(t('Copy request recorded', 'Ombi la nakala limerekodiwa')) }}>{t('Request a copy', 'Omba nakala')}</Button>
-            <Button variant="secondary" size="sm" onClick={() => setOpen('correct')}>{t('Correct information', 'Sahihisha taarifa')}</Button>
-            <Button variant="ghost" size="sm" className="!text-danger" disabled={requested.deletion} onClick={() => setOpen('delete')}>{t('Request account deletion', 'Omba kufuta akaunti')}</Button>
+            <Button variant="secondary" size="sm" icon={Download} disabled={requested.copy} onClick={() => { setRequested({ ...requested, copy: true }); showToast(t('Copy request recorded', 'Ombi la nakala limerekodiwa')) }}>{t('Request a copy', 'Omba nakala')}</Button>
+            <Button variant="secondary" size="sm" icon={Pencil} onClick={() => setOpen('correct')}>{t('Correct information', 'Sahihisha taarifa')}</Button>
+            <Button variant="ghost" size="sm" icon={Trash2} className="!text-danger" disabled={requested.deletion} onClick={() => setOpen('delete')}>{t('Request account deletion', 'Omba kufuta akaunti')}</Button>
           </div>
           {requested.copy && <Meta>{t('Copy request recorded. In this prototype no file is produced.', 'Ombi la nakala limerekodiwa. Katika kielelezo hiki hakuna faili linalotolewa.')}</Meta>}
           {requested.deletion && <Meta>{t('Deletion request recorded. Nothing has been deleted in this prototype.', 'Ombi la kufuta limerekodiwa. Hakuna kilichofutwa katika kielelezo hiki.')}</Meta>}
@@ -125,7 +125,7 @@ export default function Privacy() {
           <p className="font-body text-label-meta text-on-surface-variant">{t('Records a clinic already holds are kept by that clinic under its own rules.', 'Rekodi ambazo kliniki tayari inazo hubaki kwa kliniki hiyo kwa taratibu zake.')}</p>
         </>}
         {step === 2 && <Checkbox checked={understood} onChange={setUnderstood}>{t('I understand what a deletion would remove and that it could not be undone.', 'Ninaelewa kile ambacho kufuta kungeondoa na kwamba hakungeweza kutenduliwa.')}</Checkbox>}
-        {step === 3 && <Notice tone="warn">{t('In this prototype the final step only records your request. Nothing is deleted and your account stays as it is.', 'Katika kielelezo hiki hatua ya mwisho inarekodi ombi lako tu. Hakuna kinachofutwa na akaunti yako inabaki ilivyo.')}</Notice>}
+        {step === 3 && <Notice tone="warn" icon={Info}>{t('In this prototype the final step only records your request. Nothing is deleted and your account stays as it is.', 'Katika kielelezo hiki hatua ya mwisho inarekodi ombi lako tu. Hakuna kinachofutwa na akaunti yako inabaki ilivyo.')}</Notice>}
       </Dialog>
     </div>
   )
