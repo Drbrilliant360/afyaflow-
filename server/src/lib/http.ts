@@ -24,7 +24,8 @@ export function securityHeaders(config: Config): RequestHandler {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
+    // The microphone is for voice notes in Ask, on this site's own pages only.
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()')
     res.setHeader('Content-Security-Policy', isApi ? "default-src 'none'; frame-ancestors 'none'" : appCsp)
     if (config.env === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
     if (isApi) res.setHeader('Cache-Control', 'no-store')

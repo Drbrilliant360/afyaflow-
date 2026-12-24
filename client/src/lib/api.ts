@@ -150,3 +150,13 @@ export const receipts = {
     return (await api.post<{ receipt: Receipt }>(`/uploads/receipts/${encodeURIComponent(signed.id)}/complete`)).receipt
   },
 }
+
+/** What POST /ask returned. `by: 'model'` marks words written by the language model; `rules` is fixed wording. */
+export interface AskAnswer { kind: 'answer' | 'clarify' | 'restricted' | 'urgent'; text: string; lang: 'en' | 'sw'; by: 'rules' | 'model'; transcript?: string }
+export interface AskQuestion { text?: string; image?: { mime: string; data: string }; audio?: { mime: string; data: string }; lang: 'en' | 'sw' }
+
+/** The AI side of Ask (prototype). The photo and the voice note travel in the JSON body and are not stored. */
+export const ask = {
+  status: () => api.get<{ available: boolean; maxAudioSeconds: number; maxMediaBytes: number }>('/ask'),
+  send: (q: AskQuestion) => api.post<AskAnswer>('/ask', q),
+}

@@ -74,8 +74,8 @@ export interface Harness {
   close: () => Promise<void>
 }
 
-/** `deps` swaps object storage for a fake. Left out, it is absent, as on a server without its variables. */
-export async function start(overrides: Partial<Config> = {}, deps: Pick<AppDeps, 'store'> = {}): Promise<Harness> {
+/** `deps` swaps object storage or the language model for a fake. Left out, each is absent, as on a server without its variables. */
+export async function start(overrides: Partial<Config> = {}, deps: Pick<AppDeps, 'store' | 'ai'> = {}): Promise<Harness> {
   const tdb = await createTestDb()
   await migrate(tdb.pool)
   await seed(tdb.pool)
@@ -85,7 +85,7 @@ export async function start(overrides: Partial<Config> = {}, deps: Pick<AppDeps,
   const config: Config = { ...base0, rate: { ...base0.rate, api: roomy, codeRequestPerIp: roomy, verifyPerIp: roomy, demoPerIp: roomy }, ...overrides }
   const sent: CodeMessage[] = []
   const notifier: Notifier = { delivers: true, async send(m) { sent.push(m) } }
-  const app = createApp({ db: tdb.pool, config, notifier, serveStatic: false, store: null, ...deps })
+  const app = createApp({ db: tdb.pool, config, notifier, serveStatic: false, store: null, ai: null, ...deps })
   const server: Server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
   const client = () => new Client(base)

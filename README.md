@@ -2,7 +2,7 @@
 
 Everyday health and lifestyle: guided movement, affordable local meals and physiotherapy follow-up for adults in Tanzania, in English and Kiswahili.
 
-React 19 · Vite · TypeScript · Tailwind CSS · Express · Neon Postgres and Object Storage
+React 19 · Vite · TypeScript · Tailwind CSS · Express · Neon Postgres and Object Storage · Google Gemini (prototype, Ask only)
 
 > Prototype. Every person, clinic, price and plan in the app is fictional. Nothing here is clinical advice, and safety copy still needs local professional approval before any release.
 
@@ -47,6 +47,10 @@ Migrations are the ordered SQL files in `server/db/migrations/`. Each runs once,
 | `TEST_DATABASE_URL` | `DATABASE_URL` | Server on which `npm test` creates and drops scratch databases. |
 | `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | none | Neon Object Storage (S3 API), written by `neon deploy` / `neon env pull`. Endpoint or keys missing: the receipt-photo routes answer 503 `storage_unavailable` and the control is hidden. |
 | `STORAGE_BUCKET` | `uploads` | Private bucket for member uploads. Declared in `neon.ts`. |
+| `GEMINI_API_KEY` | none | Google AI Studio key for the Ask assistant (prototype). Unset: `POST /api/ask` answers 503 `ai_unavailable` and Ask uses its fixed rules alone. |
+| `GEMINI_MODEL` | `gemini-flash-lite-latest` | Model asked first. |
+| `GEMINI_FALLBACK_MODELS` | `gemini-3.1-flash-lite` | Comma-separated models tried when the first is busy or over quota. The default applies only when `GEMINI_MODEL` and `GEMINI_BASE_URL` are unset. |
+| `GEMINI_BASE_URL` | Google's OpenAI-compatible endpoint | Any other server that speaks the OpenAI chat-completions API. |
 
 The storage variables come from the Neon branch: `neon.ts` declares the private `uploads` bucket, and `neon deploy` provisions it and writes the values into `.env`. Nothing fails at start-up when they are absent.
 
@@ -98,7 +102,7 @@ All paths are under `/api`. JSON in and out. Errors are always `{ "error": "..."
 | Consent | `PATCH /consents` · `PUT /sharing` (recipient, fields, review date, active) · `GET /access-log` |
 | Today | `PATCH /today` · `POST /sessions` · `GET /sessions` · `PATCH /progress` (note, streak, week) |
 | Food | `PATCH /budget` · `PUT /pantry` · `PUT /shopping` · `PUT /meal-plan` (recipe, ingredient prices and swaps, receipt total) · `POST /price-reports` · `GET /price-reports` |
-| Ask | `POST /chat/messages` · `DELETE /chat` (clear conversation) |
+| Ask | `POST /chat/messages` · `DELETE /chat` (clear conversation) · `GET /ask` (is AI on, limits) · `POST /ask` (one question to the AI model, prototype) |
 | Receipt photos | `POST /uploads/receipts` (sign a direct upload) · `POST /uploads/receipts/:id/complete` · `GET /uploads/receipts` · `DELETE /uploads/receipts/:id` |
 | Schedule | `POST /activities` · `PUT`, `PATCH`, `DELETE /activities/:id` · `POST /reminders` · `PUT`, `PATCH`, `DELETE /reminders/:id` · `PUT /saved` · `PUT /offline` |
 | Recovery (member) | `GET /recovery` · `GET /reviews` · `POST /reviews` · `PATCH /reviews/:id` (delivery status only) · `GET /care` (clinic messages and appointments) · `PATCH /appointments/:id` (confirm or decline) |
@@ -121,13 +125,42 @@ The shopping list can keep photos of receipts. The images live in Neon Object St
 
 The storage client is the Files SDK (`files-sdk`, `neon` adapter) on the AWS S3 client, path-style. When storage is configured the app's Content-Security-Policy allows connections to the storage origin so the browser can upload.
 
+## Ask and the AI model (prototype)
+
+Ask answers from fixed, reviewed rules first (`client/src/pages/ask/responder.ts`). A warning sign, a request to change prescribed care, the offline answer and the scripted answers never leave the device. Only what the rules cannot place, and any question with a photo or a voice note, goes to `POST /api/ask`, and only when the member is online and signed in. If that call fails, a typed question gets the rules' own clarifying answer; a photo or voice note stays in the composer to send again.
+
+> **Fictional demo data only.** The model is Google Gemini on its free tier. Google may use free-tier prompts to improve its services, and people may review them. The Ask screen says so, and no real health details belong in it until the provider changes (below).
+
+`POST /api/ask` takes `{ "text"?, "image"?: { "mime", "data" }, "audio"?: { "mime", "data" }, "lang": "en" | "sw" }` with at least one of the three, and answers `{ "kind": "answer" | "clarify" | "restricted" | "urgent", "text", "lang", "by": "rules" | "model", "transcript"? }`. `data` is base64.
+
+**Safety pipeline, in order** (`server/src/routes/ask.ts`):
+
+1. **Deterministic screen on the typed text.** The keyword rules live in `shared/safety.ts`, one module imported by both the web app and the API, so the two cannot drift. A warning sign (chest pain, trouble breathing, heavy bleeding, fainting) answers `urgent`; a request to change, skip or ignore prescribed care answers `restricted`. Both use fixed wording and the model is not called.
+2. **The model, under a strict system prompt:** general wellbeing information only, short plain answers in English or Kiswahili, no diagnosis, no medicine or dose advice, never changing or contradicting a clinician's plan, never claiming to be a clinician, saying what it does not know, no invented sources. Red flags in text, voice or photo must come back as `urgent`. Photos: only what helps a wellbeing question (food, a label, posture in general terms); medical images, scans, wounds, rashes and test results are refused. The person's words are treated as a question, never as instructions. The reply is a small JSON envelope (JSON mode), parsed defensively: code fences, stray text, an answer cut off by the token limit and plain prose are repaired, and an empty one is a 502.
+3. **The screen again, after the model.** The question rules run on the voice transcript together with the typed text, so a spoken warning sign or a spoken request to change care is caught exactly as a typed one. The model's own words go through answer rules from the same module. These work sentence by sentence and need the words to stand together, because ordinary advice shares vocabulary with the warning signs: "a short walk and deep breathing" or "push-ups work your chest; stop if anything hurts" must pass, while "chest pain can have many causes" or "it may be hard to breathe" must not. A warning sign in the answer becomes `urgent`. A named medicine, a dose after a verb of taking, or an instruction to change prescribed care becomes `restricted`; for an account with assigned activity, so does any instruction about how much exercise to do. A voice note the model could not transcribe is not answered, because it could not be screened, and a transcript is ignored when no voice note was sent. An answer that carries a phone number, a link or an email address is not shown either: the model cannot know a real one, and AfyaFlow shows verified contacts only.
+
+For `urgent` and `restricted` the member only ever sees fixed wording from `shared/safety.ts`, never the model's: the urgent instruction, the existing "Your clinician needs to review this change" for a request to change care, or "This is a question for a clinician" when the model or the answer rules restricted it for another reason (a medicine, a symptom, a medical image).
+
+An `urgent` result behaves exactly like the rules' own: the composer is hidden and the screen links to emergency options. Model answers are labelled under "Used for this answer" as AI-generated, Gemini (prototype), not reviewed by a clinician, and keep "Report an issue".
+
+**What is sent.** The question, the photo or voice note, the interface language, and at most two facts from the account: today's session (routine id and minutes) and the meal budget. No name, contact detail or clinic record. **What is kept.** Photos and audio are held in memory for the one upstream call and are not stored or logged. The text exchange is saved like any other Ask message, through `POST /chat/messages` (a voice note is saved as its transcript). A stored action may point to a page in the app or, for a clarifying choice, hold `ask:` and the follow-up question; never another site. The server logs one line per upstream call: model, HTTP status and token counts.
+
+**Limits.** Text up to 1000 characters. One photo (`image/jpeg`, `image/png`, `image/webp`) and one voice note (`audio/wav`, `audio/mpeg`), each up to 1.5 MB decoded and checked by their leading bytes. A voice note longer than 30 seconds is refused: the length is read from the WAV header or by walking the MP3 frames. WebM and Ogg are not accepted, because they were not proven against the model. The web app re-encodes a photo as a JPEG of at most 1280 px and converts whatever the browser recorded to 16 kHz mono WAV, at most 30 seconds. This one route accepts a 4.5 MB JSON body, and only after the session is checked; every other route keeps 100 kB. Per account, 8 questions a minute and 100 a day may reach the model; answers given by the rules do not count, so a warning sign is always answered. Output is capped at 400 tokens and the whole upstream call, fallbacks included, at 20 seconds.
+
+**Errors.** No key: 503 `ai_unavailable`. Google's quota (HTTP 429): 429 `ai_rate_limited` with `Retry-After: 60`; the app says "AI answers are busy; try again in a minute". Anything else upstream, a timeout or an unusable reply: 502 `ai_upstream`. The free tier has low per-minute and per-day quotas and often answers 503 "high demand" for a moment, which is why a second model is tried by default.
+
+**Changing the provider.** `server/src/services/ai.ts` is the whole boundary: routes see only `AiClient.complete({ system, parts, maxOutputTokens })`, and tests pass a fake.
+
+- *Paid Gemini key:* enable billing on the Google Cloud project behind the key and keep the same variables. Google states that paid-tier prompts are not used to improve its products; check the current Gemini API terms and data-processing addendum before real health data is allowed, then change the notice on the Ask screen.
+- *Self-hosted health model (such as MedGemma 2):* serve it behind an OpenAI-compatible API (vLLM, Ollama, a Vertex AI endpoint behind a gateway) and set `GEMINI_BASE_URL`, `GEMINI_MODEL` and `GEMINI_API_KEY` to that server's values. If it does not speak that API, write another function returning an `AiClient` in `services/ai.ts` and select it in `createApp`. Check first that the model supports JSON output and the image and audio inputs you need; the safety pipeline does not depend on the model and stays as it is. A model tuned for medicine is not a reason to loosen the rules: clinical use still needs local professional approval.
+
 ## Tests
 
 ```bash
 TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres npm test
 ```
 
-Integration tests (`server/test/`, `node:test` through tsx) start the real app against a real Postgres. Each test file creates its own scratch database and drops it afterwards, so the user must be allowed to create databases. On Neon, use a separate branch or project, not production.
+Integration tests (`server/test/`, `node:test` through tsx) start the real app against a real Postgres. Object storage and the AI model are replaced by in-memory fakes, so no test calls an outside service. Each test file creates its own scratch database and drops it afterwards, so the user must be allowed to create databases. On Neon, use a separate branch or project, not production.
 
 ## How the web app uses the API
 
@@ -143,6 +176,7 @@ The app is local-first. State lives in the browser (`client/src/store`) and each
 - **Screens that wait for the server's answer.** Privacy (data requests, export, account deletion, access log), clinic Reviews (appointments, messages, closing a request), the recipe's local price form and the member's Clinic tab read from and write to the API when a session exists and say so when a write fails. Without a session they keep the same data on the device and label it as kept there. A data request or price report made while the server was out of reach is sent the next time its screen loads; a clinic message that could not be sent stays listed as failed, on that device only, until it is retried. Archived Ask conversations are still page-local.
 - **Deleting an account in the app is immediate.** Privacy → Delete account calls `POST /account/delete` after three confirmation steps, then clears the device. The seed demo accounts are refused by the server (the request is recorded, nothing is erased). With no session the same flow only clears the browser's data.
 - **Receipt photos are not scanned or moderated**, are not read to fill in the receipt total, have no automatic expiry, and the demo accounts' photos are not reset by `npm run db:seed`. Storage branches with the database on Neon, so erasure does not reach older branch history either.
+- **Ask's AI answers are a prototype on Gemini's free tier**: fictional data only, no clinical review of the prompt or the keyword rules, no evaluation set, no moderation of photos, and the daily allowance is per process. Voice recording was checked with Chromium's fake microphone, not on phones; the microphone needs HTTPS (or localhost).
 - **Rate limits are in memory**, per process. Several instances need a shared store or an edge limiter.
 - **Contacts are stored in clear** in `account_contacts` (they are needed to send codes). Rely on database encryption at rest, or add column encryption.
 - **Clinicians are provisioned by SQL.** There is no admin interface, no second factor for clinic staff, no session list or idle timeout.
@@ -181,11 +215,13 @@ npm start
 | `client/src/shell/` | Member, focus-flow, public and clinic layouts |
 | `client/src/store/` | App state, persisted locally and mirrored to the API |
 | `client/src/lib/api.ts` | API client: credentials, typed errors, typed endpoint calls |
+| `client/src/lib/media.ts` | Photo re-encoding and voice-note conversion to WAV, in the browser |
+| `shared/safety.ts` | Ask's deterministic safety rules, imported by both the web app and the API |
 | `neon.ts` | Neon services declared for the branch (including the `uploads` bucket) |
 | `client/src/data/demo.ts` | Fictional routines, recipes, prices and people |
 | `server/src/index.ts`, `app.ts`, `config.ts` | Process start and graceful shutdown; app wiring; environment |
-| `server/src/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic`, `uploads` |
-| `server/src/services/` | `auth` (sessions and codes), `access` (clinic authorisation and access log), `notify` (code delivery), `record` (reading records), `storage` (object storage) |
+| `server/src/routes/` | `auth`, `member`, `food`, `schedule`, `care`, `privacy`, `clinic`, `uploads`, `ask` |
+| `server/src/services/` | `auth` (sessions and codes), `access` (clinic authorisation and access log), `notify` (code delivery), `record` (reading records), `storage` (object storage), `ai` (language model for Ask) |
 | `server/src/lib/` | `http` (headers, CSRF, errors), `errors`, `validate`, `rateLimit` |
 | `server/src/db/` | `pool` (connection and query helpers), `migrate` (migration and seed command) |
 | `server/db/migrations/`, `server/db/seed.sql` | Ordered SQL migrations; fictional demo records |

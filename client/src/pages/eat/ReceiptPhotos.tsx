@@ -3,6 +3,7 @@ import { Camera, CircleCheck, LoaderCircle, RotateCw, TriangleAlert, X } from 'l
 import { useStore } from '../../store'
 import { useT } from '../../lib/i18n'
 import { isApiError, receipts as receiptsApi, RECEIPT_TYPES, type Receipt } from '../../lib/api'
+import { shrinkPhoto } from '../../lib/media'
 import { Button, Meta, RowTitle } from '../../ui'
 
 type Status = { is: 'idle' } | { is: 'uploading' } | { is: 'saved' } | { is: 'failed'; why: string; retry: boolean }
@@ -11,30 +12,6 @@ const ACCEPT = RECEIPT_TYPES.join(',')
 const REFRESH_MS = 4 * 60_000
 /** Longest side of the stored photo. Enough to read a receipt, small enough for a slow connection. */
 const MAX_SIDE = 1600
-
-/**
- * Re-encodes a photo as a smaller JPEG before it leaves the device, which also drops the
- * location and camera details a phone embeds. If the browser cannot do it, the original is used.
- */
-async function shrink(file: File): Promise<Blob> {
-  try {
-    const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    const g = canvas.getContext('2d')
-    if (!g) return file
-    g.fillStyle = '#fff'
-    g.fillRect(0, 0, canvas.width, canvas.height)
-    g.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    const out = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.82))
-    return out && out.type === 'image/jpeg' && out.size > 0 ? out : file
-  } catch {
-    return file
-  }
-}
 
 /** Receipt photos on the shopping list: private storage, listed only for the signed-in member. */
 export default function ReceiptPhotos() {
@@ -77,7 +54,7 @@ export default function ReceiptPhotos() {
     }
     setStatus({ is: 'uploading' })
     try {
-      const photo = await shrink(file)
+      const photo = await shrinkPhoto(file, MAX_SIDE)
       if (photo.size > maxBytes) {
         setStatus({ is: 'failed', retry: false, why: t(`That photo is larger than ${Math.round(maxBytes / (1024 * 1024))} MB. Choose a smaller one.`, `Picha hiyo inazidi MB ${Math.round(maxBytes / (1024 * 1024))}. Chagua ndogo zaidi.`) })
         return

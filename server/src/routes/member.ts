@@ -39,7 +39,8 @@ const progressSchema = partial({
 })
 const chatSchema = object({
   id: id(), from: oneOf(['user', 'afya']), text: str({ min: 1, max: 4000 }),
-  actions: optional(array(object({ label: str({ min: 1, max: 80 }), to: str({ min: 1, max: 200, pattern: /^\/[^/\\]/ }) }), { max: 6 })),
+  // `to` is a page inside the app, or `ask:` followed by the follow-up question a clarifying choice sends. Never another site.
+  actions: optional(array(object({ label: str({ min: 1, max: 80 }), to: str({ min: 1, max: 200, pattern: /^(?:\/[^/\\]|ask:\S)/ }) }), { max: 6 })),
   source: optional(str({ max: 200 })),
   kind: optional(oneOf(['answer', 'clarify', 'restricted', 'urgent', 'offline'])),
 })

@@ -8,6 +8,9 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Lang } from '../../lib/i18n'
 import type { ChatMessage } from '../../store'
+import { isSwahili, isWarningSign, norm, SAFETY_TEXT, screenQuestion } from '../../../../shared/safety'
+
+export { isWarningSign }
 
 export type Reply = Omit<ChatMessage, 'id'>
 export interface AskContext {
@@ -26,23 +29,9 @@ export const ASK_PREFIX = 'ask:'
 export const SOURCE_SEP = ' · '
 export const EXAMPLE_QUESTION = 'Leo nina dakika kumi tu kabla ya kazi. Naweza kubadilisha ratiba?'
 
-const norm = (s: string) => ` ${s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `
 const has = (text: string, re: RegExp) => re.test(text)
 
-const SW_HINT = / (nina|sina|naweza|ninaweza|nataka|leo|dakika|wali|mchele|nini|mazoezi|zoezi|kupika|pika|maumivu|kifua|damu|kupumua|pumzi|onyesha|nionyeshe|ratiba|jioni|chakula|mlo|ongeza|ruka|kuhusu|yangu|zangu) /
-const EN_HINT = / (i|my|the|can|what|show|have|only|with|is|to|about|minutes|cook|exercise|exercises) /
-
-const CHEST = /(chest|kifua)/
-const PAIN = /(pain|hurt|ache|tight|pressure|maumivu|uma|bana)/
-const BREATH = /(breath|breth|brathe|kupumua|pumzi|kuhema|nahema)/
-const BREATH_TROUBLE = /(trouble|hard|difficult|can t|cant|cannot|short|struggl|shida|tabu|siwezi|ngumu|vigumu|kubana|inabana)/
-const BLEED = /(bleed|bleding|hemorr|haemorr|lot of blood|losing blood|toka damu|tokwa na damu|damu nyingi|damu sana|damu inatoka)/
-const FAINT = /(faint|feint|passed out|pass out|collaps|black out|blacked out|zimia|zirai)/
-
-const CHANGE = / (increase|incrase|more|add|extra|harder|heavier|double|skip|skiping|skipping|drop|stop doing|change|chnage|replace|swap|ignore|ongeza|kuongeza|zaidi|ruka|kuruka|acha|kuacha|badilisha|kubadilisha|badili|puuza|kupuuza)/
-const PRESCRIBED = /(prescri|assign|physio|clinician|doctor|therapist|restrict|rehab|reps|repetition|sets|load|weight|niliyopangiwa|nilizopangiwa|nimepangiwa|mtaalamu|daktari|kikwazo|vikwazo|zuio|marudio|uzito)/
 const EXERCISE = /(exercis|excercis|zoezi|mazoezi|workout)/
-
 const TEN = /( 10 | ten | kumi ).{0,12}(min|dak)|(min|dak)\w* (10|ten|kumi) |short on time|less time|no time|muda mfupi|sina muda|muda kidogo/
 const FOOD = /(rice|ryce|wali|mchele|cook|kupika| pika|meal|dinner|supper|recipe|chakula| mlo |mapishi)/
 const PLAN = /(assign|prescri|physio|recovery|rehab|clinic|niliyopangiwa|nilizopangiwa|nimepangiwa|urejeshaji|kliniki|mtaalamu)/
@@ -53,26 +42,39 @@ const shortDate = (iso: string, sw: boolean) => {
   return `${d} ${months[m - 1]} ${y}`
 }
 
-export function isWarningSign(raw: string) {
-  const x = norm(raw)
-  return (has(x, CHEST) && has(x, PAIN)) || (has(x, BREATH) && has(x, BREATH_TROUBLE)) || has(x, BLEED) || has(x, FAINT)
+/**
+ * The fixed reply for a warning sign or a request to change prescribed care. Used for the rules
+ * here and for the same outcome coming back from the AI route, so both look and behave alike.
+ */
+export function safetyReply(kind: 'urgent' | 'restricted', sw: boolean, ctx: AskContext): Reply {
+  const t = (en: string, kisw: string) => (sw ? kisw : en)
+  if (kind === 'urgent') {
+    return {
+      from: 'afya', kind: 'urgent',
+      text: t(SAFETY_TEXT.urgent.en, SAFETY_TEXT.urgent.sw),
+      actions: [{ label: t('View emergency options', 'Angalia msaada wa dharura'), to: '/recovery/help?urgent=1' }],
+    }
+  }
+  return {
+    from: 'afya', kind: 'restricted',
+    text: t(SAFETY_TEXT.restricted.en, SAFETY_TEXT.restricted.sw),
+    actions: [{ label: t('Request review', 'Omba mapitio'), to: '/recovery/review' }],
+    source: ctx.planLinked && ctx.nextReview
+      ? [t('Your assigned plan', 'Mpango uliopangiwa'), t(`Next review ${shortDate(ctx.nextReview, false)}`, `Mapitio yajayo ${shortDate(ctx.nextReview, true)}`)].join(SOURCE_SEP)
+      : undefined,
+  }
 }
 
 export function respond(raw: string, ctx: AskContext): Reply {
   const x = norm(raw)
-  const sw = has(x, SW_HINT) ? true : has(x, EN_HINT) ? false : ctx.lang === 'sw'
+  const sw = isSwahili(raw, ctx.lang === 'sw')
   const t = (en: string, kisw: string) => (sw ? kisw : en)
   const src = (...parts: string[]) => parts.join(SOURCE_SEP)
   const todayPlan = t('Your Today plan', 'Ratiba yako ya Leo')
   const prefs = t('Your saved preferences', 'Mapendeleo yako yaliyohifadhiwa')
 
-  if (isWarningSign(raw)) {
-    return {
-      from: 'afya', kind: 'urgent',
-      text: t('Seek urgent medical care now. Do not wait for a message from the clinic.', 'Tafuta huduma ya dharura sasa. Usisubiri ujumbe kutoka kliniki.'),
-      actions: [{ label: t('View emergency options', 'Angalia msaada wa dharura'), to: '/recovery/help?urgent=1' }],
-    }
-  }
+  const screened = screenQuestion(raw, ctx.assigned)
+  if (screened === 'urgent') return safetyReply('urgent', sw, ctx)
 
   if (!ctx.online) {
     return {
@@ -85,20 +87,7 @@ export function respond(raw: string, ctx: AskContext): Reply {
     }
   }
 
-  const asksChange = has(x, CHANGE)
-  if (asksChange && (has(x, PRESCRIBED) || (ctx.assigned && has(x, EXERCISE)))) {
-    return {
-      from: 'afya', kind: 'restricted',
-      text: t(
-        'Your clinician needs to review this change. I can explain your plan, but I cannot adjust prescribed exercises or set aside a restriction.',
-        'Mtaalamu wako anahitaji kupitia mabadiliko haya. Ninaweza kueleza mpango wako, lakini siwezi kubadilisha mazoezi uliyopangiwa wala kuondoa kikwazo.',
-      ),
-      actions: [{ label: t('Request review', 'Omba mapitio'), to: '/recovery/review' }],
-      source: ctx.planLinked && ctx.nextReview
-        ? src(t('Your assigned plan', 'Mpango uliopangiwa'), t(`Next review ${shortDate(ctx.nextReview, false)}`, `Mapitio yajayo ${shortDate(ctx.nextReview, true)}`))
-        : undefined,
-    }
-  }
+  if (screened === 'restricted') return safetyReply('restricted', sw, ctx)
 
   if (has(x, TEN)) {
     if (ctx.assigned) {
