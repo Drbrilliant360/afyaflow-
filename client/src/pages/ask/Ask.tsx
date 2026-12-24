@@ -98,7 +98,7 @@ export default function Ask() {
       </aside>
 
       <section aria-label={t('Conversation', 'Mazungumzo')} className="w-full max-w-form mx-auto xl:mx-0 flex flex-col gap-step-5">
-        <PageBanner src={PHOTOS.beachWalk} position="object-[50%_52%]" sub={t('AfyaFlow can explain your plan. A clinician decides changes to treatment.', 'AfyaFlow inaweza kueleza ratiba yako. Mtaalamu wa afya ndiye anayeamua mabadiliko ya matibabu.')}>
+        <PageBanner src={PHOTOS.beachWalk} position="object-[50%_43%]" sub={t('AfyaFlow can explain your plan. A clinician decides changes to treatment.', 'AfyaFlow inaweza kueleza ratiba yako. Mtaalamu wa afya ndiye anayeamua mabadiliko ya matibabu.')}>
           {chat.length ? t('Ask AfyaFlow', 'Uliza AfyaFlow') : t('What would help today?', 'Nini kitakusaidia leo?')}
         </PageBanner>
         <Button variant="secondary" size="sm" icon={History} className="xl:hidden self-start" aria-haspopup="dialog" onClick={() => setHistoryOpen(true)}>{t('Earlier conversations', 'Mazungumzo ya awali')}</Button>
