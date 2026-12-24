@@ -8,6 +8,8 @@ import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, typ
 import { Link, type LinkProps } from 'react-router-dom'
 import clsx, { type ClassValue } from 'clsx'
 import { Check, ImageOff, X, type LucideIcon } from 'lucide-react'
+import { useStore } from '../store'
+import { photoAttrs } from '../lib/photos'
 
 export const cn = (...a: ClassValue[]) => clsx(a)
 
@@ -147,10 +149,37 @@ export const Meta = ({ children, className }: { children: ReactNode; className?:
 /** Figures, times and prices: Geist Mono with tabular digits. */
 export const Mono = ({ children, className, as: As = 'p' }: { children: ReactNode; className?: string; as?: 'p' | 'span' }) => <As className={cn('font-mono text-mono-data tnum text-on-surface-variant', className)}>{children}</As>
 
-export function Photo({ src, alt, className }: { src: string; alt: string; className?: string }) {
+/** `sizes` tells the browser how wide the photo is drawn, so small tiles fetch small files. */
+export function Photo({ src, alt, className, sizes = '(min-width: 1024px) 50vw, 100vw', eager }: { src: string; alt: string; className?: string; sizes?: string; eager?: boolean }) {
   const [failed, setFailed] = useState(false)
+  const lowData = useStore((s) => s.prefs.lowData)
   if (failed) return <div role="img" aria-label={alt} className={cn('bg-primary-container text-primary/50 flex items-center justify-center', className)}><ImageOff className="w-6 h-6" strokeWidth={1.5} aria-hidden /></div>
-  return <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn('object-cover bg-surface-container', className)} />
+  return <img {...photoAttrs(src, lowData, sizes)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async" onError={() => setFailed(true)} className={cn('object-cover bg-surface-container', className)} />
+}
+
+/** Decorative photo that fills its positioned parent. Removed entirely in low-data mode. */
+export function Backdrop({ src, className, sizes = '100vw' }: { src: string; className?: string; sizes?: string }) {
+  const lowData = useStore((s) => s.prefs.lowData)
+  const [failed, setFailed] = useState(false)
+  if (lowData || failed) return null
+  return <img {...photoAttrs(src, false, sizes)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn('absolute inset-0 w-full h-full object-cover', className)} />
+}
+/**
+ * Page heading on a photo. The teal scrim keeps white text readable whatever the photo is,
+ * and the band stays solid teal if the photo is missing or switched off.
+ */
+export function PageBanner({ src, position, sub, children, className }: { src: string; position?: string; sub?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <header className={cn('relative isolate overflow-hidden rounded-panel bg-primary flex items-end min-h-[148px] md:min-h-[208px] p-step-5 md:p-step-8', className)}>
+      <Backdrop src={src} className={cn('-z-20', position)} sizes="(min-width: 1024px) 1100px, 100vw" />
+      <span className="scrim absolute inset-0 -z-10" aria-hidden />
+      <span className="khanga absolute inset-x-0 bottom-0 h-[10px] -z-10" aria-hidden />
+      <div className="flex flex-col gap-step-1 md:gap-step-2 pb-step-1">
+        <h1 className="font-headline text-headline-page-mobile md:text-headline-page text-on-primary text-balance">{children}</h1>
+        {sub && <p className="font-body text-body-reading text-on-primary/90 max-w-[46ch]">{sub}</p>}
+      </div>
+    </header>
+  )
 }
 
 type Tone = 'neutral' | 'teal' | 'warn' | 'urgent'

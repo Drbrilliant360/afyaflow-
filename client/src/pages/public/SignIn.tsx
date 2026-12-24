@@ -5,7 +5,8 @@ import { loadSession, useStore } from '../../store'
 import { auth as authApi, isApiError } from '../../lib/api'
 import { useT } from '../../lib/i18n'
 import { LanguageSwitch, Toast } from '../../shell/shells'
-import { Button, Card, Field, Input, Logo, Meta, Mono, Notice, PageTitle, Segmented, Tabs, TextButton, TextLink } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Backdrop, Button, Card, Field, Input, Logo, Meta, Mono, Notice, PageTitle, Segmented, Tabs, TextButton, TextLink } from '../../ui'
 
 type Mode = 'signin' | 'create'
 type Method = 'phone' | 'email'
@@ -121,7 +122,8 @@ export default function SignIn() {
         <LanguageSwitch compact />
       </header>
 
-      <main className="flex-1 w-full max-w-[480px] mx-auto px-step-4 py-step-6 md:py-step-12 flex flex-col gap-step-5">
+      <div className="flex-1 grid grid-cols-1 rail:grid-cols-2">
+      <main className="w-full max-w-[480px] mx-auto px-step-4 py-step-6 md:py-step-12 flex flex-col gap-step-5">
         <PageTitle sub={mode === 'signin' ? t('Pick up where you left off.', 'Endelea ulipoishia.') : t('It takes about three minutes to set up your plan.', 'Inachukua takribani dakika tatu kuandaa mpango wako.')}>
           {mode === 'signin' ? t('Welcome back', 'Karibu tena') : t('Create your account', 'Fungua akaunti yako')}
         </PageTitle>
@@ -194,6 +196,11 @@ export default function SignIn() {
           <Meta>{t('Public education only. Plans and reminders need an account.', 'Elimu ya umma tu. Ratiba na vikumbusho vinahitaji akaunti.')}</Meta>
         </div>
       </main>
+      <div className="hidden rail:block relative isolate overflow-hidden bg-primary" aria-hidden>
+        <Backdrop src={PHOTOS.dhow} sizes="100vw" className="-z-10" />
+        <span className="khanga absolute inset-x-0 bottom-0 h-[10px]" />
+      </div>
+      </div>
       <Toast />
     </div>
   )

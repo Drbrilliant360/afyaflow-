@@ -210,7 +210,8 @@ export function PublicShell() {
         )}
       </header>
       <main className="flex-1"><Outlet /></main>
-      <footer className="border-t border-outline-variant">
+      <footer className="relative isolate border-t border-outline-variant">
+        <span className="diamonds absolute inset-0 -z-10 opacity-60 [mask-image:linear-gradient(90deg,transparent_40%,#000)]" aria-hidden />
         <div className="max-w-[1200px] mx-auto px-step-4 md:px-step-8 py-step-8 flex flex-col md:flex-row md:items-center justify-between gap-step-4">
           <div className="flex flex-col gap-step-1"><Logo to="/" /><p className="font-label text-label-meta text-on-surface-variant">{t('Everyday health and lifestyle', 'Afya na mtindo wa maisha wa kila siku')}</p></div>
           <nav aria-label={t('Footer', 'Chini ya ukurasa')} className="flex flex-wrap gap-x-step-6 gap-y-step-1">

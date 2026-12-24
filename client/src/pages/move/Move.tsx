@@ -4,7 +4,8 @@ import { Bookmark, BookmarkCheck, Play, Search, SearchX } from 'lucide-react'
 import { useStore } from '../../store'
 import { pick, useL, useT } from '../../lib/i18n'
 import { PLACE_LABEL, ROUTINES, routineById, type Place, type Routine } from '../../data/demo'
-import { ButtonLink, Card, Chip, EmptyState, IconButton, Input, Meta, Mono, PageTitle, Photo, RowTitle, SectionTitle, Tabs, TextButton, Button } from '../../ui'
+import { PHOTOS } from '../../lib/photos'
+import { Button, ButtonLink, Card, Chip, EmptyState, IconButton, Input, Meta, Mono, PageBanner, Photo, RowTitle, SectionTitle, Tabs, TextButton } from '../../ui'
 
 type Tab = 'for-you' | 'browse' | 'saved'
 type Dur = 'any' | '10' | '15' | '30'
@@ -52,7 +53,7 @@ export default function Move() {
   return (
     <div className="flex flex-col gap-step-5 rail:gap-step-6">
       <header className="flex flex-col gap-step-3 rail:gap-step-4">
-        <PageTitle>{l('move')}</PageTitle>
+        <PageBanner src={PHOTOS.kettlebell} position="object-[50%_12%]">{l('move')}</PageBanner>
         <Tabs label={t('Move sections', 'Sehemu za mazoezi')} value={tab} onChange={setTab} tabs={[{ id: 'for-you', label: t('For you', 'Kwa ajili yako') }, { id: 'browse', label: t('Browse', 'Vinjari') }, { id: 'saved', label: l('saved') }]} />
       </header>
 
@@ -99,7 +100,7 @@ export default function Move() {
             {results.map((r) => (
               <li key={r.id} className="p-step-3 md:p-step-4 flex items-center justify-between gap-step-3 md:gap-step-4 hover:bg-surface-container transition-colors duration-press">
                 <Link to={`/move/${r.id}`} className="flex items-center gap-step-3 md:gap-step-4 min-w-0 flex-1 rounded-control">
-                  <Photo src={r.image} alt="" className="w-20 md:w-28 aspect-video rounded-control shrink-0" />
+                  <Photo src={r.image} alt="" sizes="180px" className="w-20 md:w-28 aspect-video rounded-control shrink-0" />
                   <span className="min-w-0 flex flex-col gap-step-1">
                     <RowTitle as="span" className="truncate">{pick(lang, r.title)}</RowTitle>
                     <Mono as="span" className="md:hidden">{meta(r, false)}</Mono>

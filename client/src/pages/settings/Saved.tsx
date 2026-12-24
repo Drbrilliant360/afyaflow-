@@ -80,7 +80,7 @@ export default function Saved() {
           return (
             <Card as="article" key={r.id} className="flex flex-col gap-step-3">
               <div className="flex items-start gap-step-3 md:gap-step-4">
-                <Photo src={r.image} alt={r.alt} className="w-20 h-20 md:w-28 md:h-20 rounded-media shrink-0" />
+                <Photo src={r.image} alt={r.alt} sizes="180px" className="w-20 h-20 md:w-28 md:h-20 rounded-media shrink-0" />
                 <div className="flex-1 min-w-0 flex flex-col gap-step-1">
                   <RowTitle>{pick(lang, r.title)}</RowTitle>
                   <Mono>{r.minutes} {l('min')} · {size(r.format === 'video' ? 18 : 2)}</Mono>
@@ -100,7 +100,7 @@ export default function Saved() {
         {tab === 'meals' && meals.map((r) => (
           <Card as="article" key={r.id} className="flex flex-col gap-step-3">
             <div className="flex items-start gap-step-3 md:gap-step-4">
-              <Photo src={r.image} alt={r.alt} className="w-20 h-20 md:w-28 md:h-20 rounded-media shrink-0" />
+              <Photo src={r.image} alt={r.alt} sizes="180px" className="w-20 h-20 md:w-28 md:h-20 rounded-media shrink-0" />
               <div className="flex-1 min-w-0 flex flex-col gap-step-1">
                 <RowTitle>{pick(lang, r.title)}</RowTitle>
                 <Mono>{r.minutes} {l('min')} · {pick(lang, r.method)} · {size(0.4)}</Mono>
