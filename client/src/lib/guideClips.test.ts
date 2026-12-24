@@ -105,3 +105,146 @@ describe('exercise guide clips', () => {
     assert.ok(swing < 0.16, `the arms should hang, not swing: ${(swing * 100).toFixed(0)} cm`)
   })
 })
+
+// ---- pace ------------------------------------------------------------------
+// A clip's clock runs in real seconds at normal tempo, so what the cue or a clinician's text promises
+// ("hold two seconds", "pause", "lower slowly") can be timed here from the posed figure itself.
+const TICK = 1 / 120
+type ClipName = keyof typeof CLIPS
+const posed = (id: ClipName, t: number) => { applyPose(rig, compile(CLIPS[id]), t); return JOINTS.map((j) => at(j)) }
+/** How long the figure stays as it is at `t`: the stretch of the loop in which no joint is more than a millimetre from that pose. */
+function still(id: ClipName, t: number) {
+  const D = CLIPS[id].duration, pose = posed(id, t)
+  const same = (when: number) => posed(id, when).every((p, i) => p.distanceTo(pose[i]) < 0.001)
+  let from = t, to = t
+  while (to - t < D && same(to + TICK)) to += TICK
+  while (t - from < D && same(from - TICK)) from -= TICK
+  return { from, to, lasts: to - from }
+}
+/** Seconds from the end of the stillness around `a` to the start of the stillness around `b`, going forward round the loop. */
+const travel = (id: ClipName, a: number, b: number) => { const D = CLIPS[id].duration; return (((still(id, b).from - still(id, a).to) % D) + D) % D }
+const between = (what: string, got: number, low: number, high: number) => assert.ok(got >= low && got <= high, `${what}: ${got.toFixed(2)} s, expected ${low} to ${high} s`)
+
+describe('exercise guide pace at normal tempo', () => {
+  it('holds the straight knee for the two seconds the instruction asks for, on each side', () => {
+    const { duration: D, poster } = CLIPS['knee-extension']
+    for (const [side, t] of [['L', poster], ['R', poster + D / 2]] as const) {
+      applyPose(rig, compile(CLIPS['knee-extension']), t)
+      assert.ok(bend(at(`leg${side}`), at(`shin${side}`), at(`foot${side}`)) < 12, `the ${side} knee is straight at ${t.toFixed(1)} s`)
+      const held = still('knee-extension', t).lasts
+      assert.ok(held >= 2, `“hold two seconds” is held for ${held.toFixed(2)} s on side ${side}`)
+    }
+    between('straightening the knee', travel('knee-extension', 0, poster), 1.1, 1.7)
+    between('lowering it', travel('knee-extension', poster, D / 2), 1.3, 1.9)
+  })
+
+  it('rises in about a second in the heel raise, pauses, and takes about two to come down', () => {
+    const { poster } = CLIPS['heel-raise']
+    const pause = still('heel-raise', poster).lasts, up = travel('heel-raise', 0, poster), down = travel('heel-raise', poster, 0)
+    assert.ok(pause >= 1, `the pause on the toes lasts ${pause.toFixed(2)} s`)
+    between('rising', up, 0.75, 1.15)
+    between('lowering', down, 1.6, 2.2)
+    assert.ok(down > up * 1.5, 'lowering is clearly slower than rising')
+  })
+
+  it('holds the bridge for two seconds and lowers more slowly than it lifts', () => {
+    const { poster } = CLIPS.bridge
+    const hold = still('bridge', poster).lasts, up = travel('bridge', 0, poster), down = travel('bridge', poster, 0)
+    assert.ok(hold >= 2, `the hold lasts ${hold.toFixed(2)} s`)
+    between('lifting', up, 1.1, 1.7)
+    between('lowering', down, 1.6, 2.2)
+    assert.ok(down > up, 'lowering is slower than lifting')
+  })
+
+  it('keeps the calf stretch still for about three seconds a side: a stretch, not a bounce', () => {
+    const { duration: D, poster } = CLIPS['calf-stretch']
+    for (const [back, t] of [['R', poster], ['L', poster + D / 2]] as const) {
+      applyPose(rig, compile(CLIPS['calf-stretch']), t)
+      assert.ok(at(`foot${back}`, 0, -DIM.ankle, -0.03).y < 0.006, `the back heel (${back}) is down`)
+      assert.ok(bend(at(`leg${back}`), at(`shin${back}`), at(`foot${back}`)) < 12, `the back knee (${back}) is straight`)
+      const held = still('calf-stretch', t).lasts
+      assert.ok(held >= 2.8, `the stretch is held for ${held.toFixed(2)} s on side ${back}`)
+      // Getting into it and out of it together take less time than the stretch itself.
+      assert.ok(D / 2 - held < held * 2, 'most of each side is the stretch')
+    }
+  })
+
+  it('keeps every other hold the instructions name', () => {
+    const named: [ClipName, number, string][] = [['neck-stretch', 2.2, 'hold, then change sides'], ['overhead-reach', 2, 'holds'], ['knee-to-chest', 2.4, 'hold, then change legs']]
+    for (const [id, least, words] of named) {
+      const { duration: D, poster } = CLIPS[id]
+      for (const t of id === 'overhead-reach' ? [poster] : [poster, poster + D / 2]) {
+        const held = still(id, t).lasts
+        assert.ok(held >= least, `${id}: “${words}” is held for ${held.toFixed(2)} s at ${t.toFixed(1)} s`)
+      }
+    }
+  })
+
+  it('walks at about 100 steps a minute', () => {
+    const { duration: D } = CLIPS.walk, data = compile(CLIPS.walk)
+    let steps = 0
+    for (const s of ['L', 'R'] as const) {
+      let up = false
+      for (let t = 0; t <= D * 2; t += TICK) {
+        applyPose(rig, data, t)
+        const high = at(`foot${s}`).y > DIM.ankle + 0.03
+        // A step is a foot coming back down.
+        if (up && !high) steps++
+        up = high
+      }
+    }
+    const cadence = (steps / (D * 2)) * 60
+    assert.ok(cadence >= 95 && cadence <= 105, `${cadence.toFixed(0)} steps a minute`)
+  })
+
+  it('breathes at a calm rate in the breathing clip: about four seconds in and six out', () => {
+    const { duration: D } = CLIPS.breathe, data = compile(CLIPS.breathe)
+    let full = 0, most = -Infinity, least = Infinity, empty = 0
+    for (let t = 0; t < D; t += TICK) {
+      applyPose(rig, data, t)
+      const chest = rig.ribs.scale.z
+      if (chest > most + 1e-9) { most = chest; full = t }
+      if (chest < least - 1e-9) { least = chest; empty = t }
+    }
+    assert.ok(most > least * 1.05, 'the chest opens with the breath')
+    assert.ok(empty < 0.05, 'the breath starts from empty')
+    between('breathing in', full, 3.7, 4.3)
+    between('breathing out', D - full, 5.5, 6.5)
+    // The arms follow the breath: highest when the lungs are full.
+    applyPose(rig, data, full)
+    const high = at('handL').y
+    applyPose(rig, data, 0)
+    assert.ok(high - at('handL').y > 0.8, 'the arms are overhead at the top of the breath')
+  })
+
+  it('squats and stands at an unhurried, real pace', () => {
+    for (const id of ['squat', 'squat-dumbbell'] as const) {
+      between(`${id}: down`, travel(id, 0, CLIPS[id].poster), 1.3, 2)
+      between(`${id}: up`, travel(id, CLIPS[id].poster, 0), 1.2, 1.7)
+    }
+    between('sit to stand: up', travel('sit-to-stand', 0, CLIPS['sit-to-stand'].poster), 1.9, 2.6)
+    between('sit to stand: down', travel('sit-to-stand', CLIPS['sit-to-stand'].poster, 0), 1.9, 2.8)
+    between('overhead reach: up', travel('overhead-reach', 0, CLIPS['overhead-reach'].poster), 1.6, 2.2)
+    between('overhead reach: down', travel('overhead-reach', CLIPS['overhead-reach'].poster, 0), 1.6, 2.3)
+    between('side reach: up', travel('side-reach', 0, CLIPS['side-reach'].poster), 1.5, 2.2)
+    between('wall push-up: in', travel('wall-pushup', 0, CLIPS['wall-pushup'].poster), 1.2, 1.7)
+    between('one shoulder roll', CLIPS['shoulder-roll'].duration, 2.8, 3.5)
+  })
+
+  it('never jerks: no hand, foot, head or hip moves faster than a person would in a calm demonstration', () => {
+    // Metres a second, read 240 times a second, so a sudden jump between two frames would show up as speed.
+    const limit = { handL: 1.8, handR: 1.8, footL: 1.4, footR: 1.4, head: 1.05, pelvis: 0.75 } as const
+    const parts = Object.keys(limit) as (keyof typeof limit)[]
+    for (const clip of Object.values(CLIPS)) {
+      const data = compile(clip), dt = 1 / 240
+      applyPose(rig, data, 0)
+      let last = parts.map((p) => at(p))
+      for (let t = dt; t <= clip.duration + dt; t += dt) {
+        applyPose(rig, data, t)
+        const now = parts.map((p) => at(p))
+        parts.forEach((p, i) => { const v = now[i].distanceTo(last[i]) / dt; assert.ok(v <= limit[p], `${clip.id}: ${p} moves at ${v.toFixed(2)} m/s at ${t.toFixed(2)} s`) })
+        last = now
+      }
+    }
+  })
+})

@@ -190,6 +190,7 @@ Every exercise is shown by an animated 3D figure drawn in the browser with three
 
 - **Where it appears:** the session player, the session preview, each assigned exercise on Recovery ("View instructions") and the library preview in the clinic programme editor. The three.js code loads only on those screens, as its own chunk of about 147 kB gzipped; the main bundle does not contain it.
 - **Movements:** `client/src/guide/clips.ts` holds 18 keyframed movements and `catalog.ts` maps every routine step, assigned exercise and library entry to one. An exercise with no fitting movement shows no animation rather than a wrong one.
+- **Pace:** at Normal speed a movement runs at the pace of a real, unhurried demonstration (a squat takes about 1.7 s down and 1.5 s up, the walk is 100 steps a minute), and a hold or pause the instructions name lasts as long as they say ("hold two seconds" is two seconds). The member can choose Slower (0.7×), Normal or Faster (1.3×); the choice is remembered on the device and is not sent to the account.
 - **What the figure is:** an illustration of the general movement. It does not see or assess the member and does not replace a demonstration from a health professional, and the screens say so. Assigned exercises add "Follow the instructions from your physiotherapist if they differ." A qualified person should review each movement before patients rely on it.
 - **Music:** `client/src/lib/music.ts` makes a calm background bed and soft cue sounds with the Web Audio API. Audio opens only after the member taps to start, pauses with the session, lowers while instructions are spoken, and has its own switch and volume in the player and in Settings.
 - **Spoken instructions:** `client/src/lib/speech.ts` reads each step aloud with the browser's speech synthesis, and only text that is also on screen. Kiswahili is read only by a Kiswahili voice: if the device has none, the app says so and offers English as an explicit choice.
@@ -210,7 +211,7 @@ Integration tests (`server/test/`, `node:test` through tsx) start the real app a
 npm run test:unit
 ```
 
-Unit tests (`client/src/lib/*.test.ts`) need no database. They cover the voice-command phrases, the rules for which voice may read which language, the mapping from every exercise name to a movement, and three movement checks (the bridge, the heel raise and the shoulder roll).
+Unit tests (`client/src/lib/*.test.ts`) need no database. They cover the voice-command phrases, the rules for which voice may read which language, the mapping from every exercise name to a movement, three movement checks (the bridge, the heel raise and the shoulder roll), and the pace of the movements at Normal speed: the holds the instructions name, the walking cadence, the breathing rate and a limit on how fast a hand, foot or the head may move.
 
 ## How the web app uses the API
 

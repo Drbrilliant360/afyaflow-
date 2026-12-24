@@ -130,8 +130,8 @@ class Music {
   /** Silences everything for now without changing the saved setting. */
   setMuted(on: boolean) { this.muted = on; this.apply(SWITCH) }
   setMood(mood: Mood) { this.mood = mood }
-  /** Follows the pace of the movement loosely: 1 is normal. */
-  setTempo(t: number) { this.tempo = 0.8 + 0.2 * Math.max(0.5, Math.min(1.2, t)) }
+  /** Follows the pace of the movement loosely: 1 is normal, and the guide's Slower and Faster move it by a few beats a minute. */
+  setTempo(t: number) { this.tempo = 0.8 + 0.2 * Math.max(0.5, Math.min(1.5, t)) }
   /** Lowers the music under a spoken instruction and brings it back after. */
   duck(on: boolean) { if (this.ctx && this.bus) ramp(this.bus.duck.gain, this.ctx, on ? DUCK : 1, on ? 0.25 : 0.6) }
   /** A soft tick for a change of step. */

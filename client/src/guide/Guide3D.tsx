@@ -4,7 +4,7 @@ import { Pause, Play, Rotate3d, RotateCcw, Square } from 'lucide-react'
 import { useStore } from '../store'
 import { pick, useT } from '../lib/i18n'
 import { Button, cn, IconButton } from '../ui'
-import { CLIP_INFO } from './catalog'
+import { CLIP_INFO, GUIDE_TEMPO, type GuideSpeed } from './catalog'
 import { CAPTION, type GuideProps } from './ExerciseGuide'
 import { GuideStage } from './stage'
 
@@ -20,12 +20,12 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
   const t = useT()
   const lang = useStore((s) => s.lang)
   const reduced = useStore((s) => s.prefs.reducedMotion) || osReduced()
+  const speed = useStore((s) => s.prefs.guideSpeed), setPrefs = useStore((s) => s.setPrefs)
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<GuideStage | null>(null)
   const [self, setSelf] = useState(true)
   // With reduced motion the figure waits in its key pose until the person asks for the movement.
   const [allowed, setAllowed] = useState(false)
-  const [slow, setSlow] = useState(false)
   const [view, setView] = useState<View>('quarter')
   const info = CLIP_INFO[clip]
   const moving = (playing ?? self) && (!reduced || allowed)
@@ -70,7 +70,9 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
   useEffect(() => { const s = stage.current; if (!s) return; if (moving) s.play(); else s.pause() }, [moving])
   // With reduced motion, a movement that was stopped goes back to its key pose.
   useEffect(() => { const s = stage.current; if (s && reduced && !allowed) s.setTime(s.poster) }, [reduced, allowed])
-  useEffect(() => { if (stage.current) stage.current.tempo = slow ? 0.6 : 1; onTempo?.(slow ? 0.6 : 1) }, [slow]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The speed is the person's own setting, remembered on this device. Whoever listens (the session's music) is told.
+  const tempo = GUIDE_TEMPO[speed] ?? 1
+  useEffect(() => { if (stage.current) stage.current.tempo = tempo; onTempo?.(tempo) }, [tempo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A click eases the camera round. A key press cuts straight to the new view: `detail` is 0 for a click made from the keyboard.
   const face = (deg: number, e: MouseEvent) => { const s = stage.current; if (!s) return; s.turnTo(deg, e.detail === 0); setView(viewAt(s.heading)) }
@@ -82,6 +84,7 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
     quarter: t('Front three-quarter', 'Robo tatu ya mbele'), rear: t('Back three-quarter', 'Robo tatu ya nyuma'),
   }[view]
   const pressed = (on: boolean) => cn(on && '!border-primary !bg-primary-container !text-on-primary-container')
+  const speeds: { id: GuideSpeed; label: string }[] = [{ id: 'slow', label: t('Slower', 'Polepole') }, { id: 'normal', label: t('Normal', 'Kawaida') }, { id: 'fast', label: t('Faster', 'Haraka') }]
   // With its own Replay and Pause the row is full, so the two turn buttons show their icon only.
   const wide = playing !== undefined
   const rotate = (label: string, deg: number) => (
@@ -107,12 +110,18 @@ export default function Guide3D({ clip, playing, restart = 0, replay = true, onT
         <Button variant="secondary" size="sm" aria-pressed={view === 'side'} className={pressed(view === 'side')} onClick={(e) => face(90, e)}>{t('Side', 'Pembeni')}</Button>
         {rotate(t('Rotate left', 'Zungusha kushoto'), 30)}
         {rotate(t('Rotate right', 'Zungusha kulia'), -30)}
-        <Button variant="secondary" size="sm" aria-pressed={slow} className={pressed(slow)} onClick={() => setSlow(!slow)}>{t('Slower', 'Polepole')}</Button>
+        {/* One control, three steps. The one in use is marked, and said aloud when it changes. */}
+        <div role="group" aria-label={t('Speed of the movement', 'Kasi ya mwendo')} className="inline-flex">
+          {speeds.map((o) => (
+            <Button key={o.id} variant="secondary" size="sm" aria-pressed={speed === o.id} onClick={() => setPrefs({ guideSpeed: o.id })}
+              className={cn('!px-step-3 -ml-px first:ml-0 !rounded-none first:!rounded-l-control last:!rounded-r-control', speed === o.id && 'relative', pressed(speed === o.id))}>{o.label}</Button>
+          ))}
+        </div>
         {replay && <Button variant="secondary" size="sm" icon={RotateCcw} onClick={again}>{t('Replay', 'Rudia')}</Button>}
         {playing === undefined && (!reduced || allowed) && (
           <Button variant="secondary" size="sm" icon={self ? Pause : Play} onClick={() => setSelf(!self)}>{self ? t('Pause', 'Sitisha') : t('Play', 'Cheza')}</Button>
         )}
-        <p className="sr-only" aria-live="polite">{t('View', 'Mwonekano')}: {viewName}. {slow ? t('Slower speed', 'Kasi ya polepole') : t('Normal speed', 'Kasi ya kawaida')}.</p>
+        <p className="sr-only" aria-live="polite">{t('View', 'Mwonekano')}: {viewName}. {t('Speed', 'Kasi')}: {speeds.find((o) => o.id === speed)?.label ?? speeds[1].label}.</p>
       </div>
     </div>
   )

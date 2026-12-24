@@ -10,6 +10,10 @@ export const CLIP_IDS = [
 ] as const
 export type ClipId = (typeof CLIP_IDS)[number]
 
+/** How fast the movement plays: 1 is the pace of a real demonstration. The choice is kept in the store's prefs. */
+export const GUIDE_TEMPO = { slow: 0.7, normal: 1, fast: 1.3 } as const
+export type GuideSpeed = keyof typeof GUIDE_TEMPO
+
 /** `name` is the short label; `shows` is read out as the description of the picture. */
 export const CLIP_INFO: Record<ClipId, { name: Bi; shows: Bi }> = {
   'shoulder-roll': { name: { en: 'Shoulder rolls', sw: 'Kuzungusha mabega' }, shows: { en: 'A standing figure slowly rolls both shoulders up, back and down.', sw: 'Umbo lililosimama linazungusha mabega yote polepole juu, nyuma na chini.' } },
