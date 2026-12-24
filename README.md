@@ -184,6 +184,20 @@ An `urgent` result behaves exactly like the rules' own: the composer is hidden a
 - *Paid Gemini key:* enable billing on the Google Cloud project behind the key and keep the same variables. Google states that paid-tier prompts are not used to improve its products; check the current Gemini API terms and data-processing addendum before real health data is allowed, then change the notice on the Ask screen.
 - *Self-hosted health model (such as MedGemma 2):* serve it behind an OpenAI-compatible API (vLLM, Ollama, a Vertex AI endpoint behind a gateway) and set `GEMINI_BASE_URL`, `GEMINI_MODEL` and `GEMINI_API_KEY` to that server's values. If it does not speak that API, write another function returning an `AiClient` in `services/ai.ts` and select it in `createApp`. Check first that the model supports JSON output and the image and audio inputs you need; the safety pipeline does not depend on the model and stays as it is. A model tuned for medicine is not a reason to loosen the rules: clinical use still needs local professional approval.
 
+## 3D exercise guide, music and voice
+
+Every exercise is shown by an animated 3D figure drawn in the browser with three.js (`client/src/guide/`). Nothing is downloaded for it: there are no video or audio files, so the guide also works offline and in low-data mode.
+
+- **Where it appears:** the session player, the session preview, each assigned exercise on Recovery ("View instructions") and the library preview in the clinic programme editor. The three.js code loads only on those screens, as its own chunk of about 147 kB gzipped; the main bundle does not contain it.
+- **Movements:** `client/src/guide/clips.ts` holds 18 keyframed movements and `catalog.ts` maps every routine step, assigned exercise and library entry to one. An exercise with no fitting movement shows no animation rather than a wrong one.
+- **What the figure is:** an illustration of the general movement. It does not see or assess the member and does not replace a demonstration from a health professional, and the screens say so. Assigned exercises add "Follow the instructions from your physiotherapist if they differ." A qualified person should review each movement before patients rely on it.
+- **Music:** `client/src/lib/music.ts` makes a calm background bed and soft cue sounds with the Web Audio API. Audio opens only after the member taps to start, pauses with the session, lowers while instructions are spoken, and has its own switch and volume in the player and in Settings.
+- **Spoken instructions:** `client/src/lib/speech.ts` reads each step aloud with the browser's speech synthesis, and only text that is also on screen. Kiswahili is read only by a Kiswahili voice: if the device has none, the app says so and offers English as an explicit choice.
+- **Voice control:** `client/src/lib/listen.ts` and `voiceCommands.ts` use the browser's speech recognition (Chrome, Edge and Safari; not Firefox) for pause, continue, next, repeat, stop and instructions, in English and Kiswahili. It is off until the member turns it on, and the microphone stops when the session does. "Stop" opens the usual confirmation. Words such as "it hurts" or "naumia" pause the session and show the discomfort option. In Chrome the browser sends microphone audio to its own speech service; AfyaFlow records and stores no audio.
+- **Fallbacks:** with reduced motion the figure holds a still pose until "Play movement" is pressed. Without WebGL the member's screens fall back to the photo and written steps, and the clinic library shows a plain "not available on this device" panel.
+
+**Not verified:** nobody has listened to the music or used spoken instructions and voice control on a real device. The checks so far drive the speech, microphone and audio APIs through stand-ins in a headless browser.
+
 ## Tests
 
 ```bash
@@ -191,6 +205,12 @@ TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres npm test
 ```
 
 Integration tests (`server/test/`, `node:test` through tsx) start the real app against a real Postgres. Object storage and the AI model are replaced by in-memory fakes, so no test calls an outside service. Each test file creates its own scratch database and drops it afterwards, so the user must be allowed to create databases. On Neon, use a separate branch or project, not production.
+
+```bash
+npm run test:unit
+```
+
+Unit tests (`client/src/lib/*.test.ts`) need no database. They cover the voice-command phrases, the rules for which voice may read which language, the mapping from every exercise name to a movement, and three movement checks (the bridge, the heel raise and the shoulder roll).
 
 ## How the web app uses the API
 
