@@ -1,11 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Vector3, type Mesh } from 'three'
 import { CLIPS, MAT } from '../guide/clips.ts'
 import { applyPose, compile } from '../guide/pose.ts'
 import { buildRig, DIM, JOINTS } from '../guide/rig.ts'
 
-// The mannequin is plain geometry, so every clip can be posed and measured here without a browser.
+// The figure is plain geometry, so every clip can be posed and measured here without a browser.
 const rig = buildRig()
 const at = (joint: (typeof JOINTS)[number], x = 0, y = 0, z = 0) => rig.joints[joint].localToWorld(new Vector3(x, y, z))
 const bend = (a: Vector3, b: Vector3, c: Vector3) => 180 - (a.clone().sub(b).angleTo(c.clone().sub(b)) * 180) / Math.PI
@@ -88,6 +88,57 @@ describe('exercise guide clips', () => {
     assert.ok(at('footL', 0, -DIM.ankle, -0.03).y > 0.07, 'the heel should be clearly off the floor')
     assert.ok(Math.abs(at('toeL').y - DIM.toe) < 0.002, 'the toes stay on the floor')
     assert.ok(at('handL').distanceTo(hands) < 0.001, 'the hands stay on the chair back')
+  })
+
+  it('stands on the soles of its shoes: the lowest point of the whole figure is on the floor', () => {
+    applyPose(rig, compile(CLIPS.stand), 0)
+    const p = new Vector3()
+    let low = Infinity, lowest = ''
+    rig.root.traverse((o) => {
+      const mesh = o as Mesh
+      if (!mesh.isMesh) return
+      const points = mesh.geometry.attributes.position
+      for (let i = 0; i < points.count; i++) { const y = p.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld).y; if (y < low) { low = y; lowest = JOINTS.find((j) => rig.joints[j] === mesh.parent) ?? '' } }
+    })
+    assert.ok(Math.abs(low) < 0.0005, `lowest point is ${(low * 1000).toFixed(1)} mm from the floor`)
+    assert.match(lowest, /^(foot|toe)/, 'and it is a shoe')
+  })
+
+  it('blinks every few seconds, turns its eyes to what it looks at, and holds still when asked', () => {
+    const face = rig.joints.head.getObjectByName('face') as Mesh, points = face.geometry.attributes.position.array as Float32Array
+    applyPose(rig, compile(CLIPS.stand), 0)
+    const settle = (o: Parameters<typeof rig.face.update>[1]) => { for (let i = 0; i < 30; i++) rig.face.update(1, { ...o, still: true }) }
+    const far = (from: Float32Array) => points.reduce((most, v, i) => Math.max(most, Math.abs(v - from[i])), 0)
+    settle({})
+    const open = points.slice()
+
+    // A minute of looking straight ahead: only the lids move, a few millimetres, for about an eighth of a second at a time.
+    let blinks = 0, shut = 0, longest = 0
+    for (let i = 0; i < 60 * 240; i++) {
+      rig.face.update(1 / 240, { gaze: null })
+      if (far(open) > 0.004) shut++
+      else { if (shut) { blinks++; longest = Math.max(longest, shut / 240) } shut = 0 }
+    }
+    assert.ok(blinks >= 9 && blinks <= 20, `${blinks} blinks in a minute`)
+    assert.ok(longest > 0.04 && longest < 0.16, `a blink lasts ${(longest * 1000).toFixed(0)} ms`)
+
+    // The pupils are the darkest points. They follow a point off to the figure's left, and come back.
+    const colours = face.geometry.attributes.color.array, pupils: number[] = []
+    for (let i = 0; i < points.length / 3; i++) if (colours[i * 3] < 0.01) pupils.push(i)
+    const pupilX = (from: ArrayLike<number>) => pupils.reduce((sum, i) => sum + from[i * 3], 0) / pupils.length
+    const left = rig.joints.head.localToWorld(new Vector3(1.5, 0.1, 3))
+    let turned = 0
+    for (let i = 0; i < 60; i++) { rig.face.update(1 / 60, { gaze: left }); turned = Math.max(turned, pupilX(points) - pupilX(open)) }
+    assert.ok(turned > 0.0005, `the eyes turn left: ${(turned * 1000).toFixed(2)} mm`)
+
+    // Still: a point to look at and the passing of time change nothing.
+    settle({})
+    const still = points.slice()
+    for (let i = 0; i < 600; i++) rig.face.update(1 / 60, { gaze: left, still: true })
+    assert.equal(far(still), 0)
+    // The mouth and brows differ from one mood to the next.
+    settle({ mood: 'effort' })
+    assert.ok(far(still) > 0.001, 'effort changes the face')
   })
 
   it('moves the shoulders up toward the ears and back in the shoulder roll, with the arms hanging', () => {

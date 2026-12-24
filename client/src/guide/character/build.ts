@@ -20,8 +20,8 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
  */
 export interface Ring { y: number; w: number; f: number; b?: number; x?: number; z?: number; e?: number; tip?: number; dip?: number }
 /** How a loft ends: left open, closed by a dome `cap` metres high, or turned in as the edge of a garment `lip` metres thick. */
-export type End = 'open' | { cap: number } | { lip: number; depth: number; inside: Color }
-export interface LoftOptions { paint: Paint; around?: number; rows?: number; start?: End; end?: End; at?: Matrix4; other?: Ring[] }
+type End = 'open' | { cap: number } | { lip: number; depth: number; inside: Color }
+interface LoftOptions { paint: Paint; around?: number; rows?: number; start?: End; end?: End; at?: Matrix4; other?: Ring[] }
 
 const FIELDS = ['y', 'w', 'f', 'b', 'x', 'z', 'e', 'tip', 'dip'] as const
 const full = (r: Ring) => ({ y: r.y, w: r.w, f: r.f, b: r.b ?? r.f, x: r.x ?? 0, z: r.z ?? 0, e: r.e ?? 2, tip: r.tip ?? 0, dip: r.dip ?? r.tip ?? 0 })
@@ -117,7 +117,7 @@ export class Shape {
     const ending = (end: End | undefined, t: number, dir: number): Row[] => {
       if (!end || end === 'open') return []
       // A dome. Its first row repeats the rim, so the dome's curve does not tilt the shading of the wall it closes.
-      if ('cap' in end) return [0, 7, 20, 36, 54, 72, 90].map((deg) => { const g = (deg * Math.PI) / 180; return { t, scale: deg === 90 ? 0 : Math.cos(g), inset: 0, lift: dir * end.cap * Math.sin(g), inside: false } })
+      if ('cap' in end) return (end.cap < 0.011 ? [0, 30, 60, 90] : [0, 7, 20, 36, 54, 72, 90]).map((deg) => { const g = (deg * Math.PI) / 180; return { t, scale: deg === 90 ? 0 : Math.cos(g), inset: 0, lift: dir * end.cap * Math.sin(g), inside: false } })
       // The edge of the cloth rolls over, runs back up the inside and closes in shadow.
       return [
         { t, scale: 1, inset: end.lip * 0.3, lift: dir * end.lip * 0.45, inside: false }, { t, scale: 1, inset: end.lip, lift: 0, inside: false },

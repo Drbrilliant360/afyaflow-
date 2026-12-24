@@ -72,6 +72,7 @@ export function buildFace(head: Object3D, kit: Kit): Face {
   const upperLip = live.grid(18, 3, lipTint(lipUpper)), lowerLip = live.grid(18, 3, lipTint(lipLower), true), mouthLine = live.grid(18, 2, mouthDark)
   live.seal()
   const mesh = new Mesh(kit.keep(live.geometry), kit.skin)
+  mesh.name = 'face'
   // Its parts move about inside the head's outline, so it is always drawn with the head.
   mesh.frustumCulled = false
   head.add(mesh)

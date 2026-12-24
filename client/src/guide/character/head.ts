@@ -7,7 +7,7 @@ import { curve, hex, lerp, placed, shade, Shape, smooth } from './build'
 import { TONE, type Kit } from './kit'
 
 /** The middle of the head. The surface is described by how far it lies from here in each direction. */
-export const CENTRE = new Vector3(0, 0.105, 0)
+const CENTRE = new Vector3(0, 0.105, 0)
 /** The eyeball: the middle of the left one, and its radius. The right eye is its mirror image. */
 export const EYE = { x: 0.0325, y: 0.0985, z: 0.0655, r: 0.0205 }
 /** The skin under the eye's layers: the head's own surface over the eyeball. */
@@ -54,7 +54,7 @@ function relief(x: number, y: number) {
 }
 
 /** How far the surface of the head lies from its centre, in the direction `d` (a unit vector). */
-export function skull(d: Vector3) {
+function skull(d: Vector3) {
   const angle = Math.acos(Math.min(1, Math.max(-1, d.y))), flat = Math.hypot(d.x, d.z), c = flat > 1e-9 ? d.z / flat : 1, s = flat > 1e-9 ? d.x / flat : 0
   // Each level is a rounded outline through its front, side and back.
   const n = c > 0 ? SQUARE(angle) : 2
@@ -142,7 +142,8 @@ export function buildHead(joint: Object3D, kit: Kit) {
   const bun = new Vector3(0, 0.033, -0.058)
   hair.ball(bun.x, bun.y, bun.z, 0.0225, 0.019, 0.018, dark, { around: 18, rows: 12 })
   for (const [tilt, size] of [[62, 1], [38, 0.8], [82, 0.58]]) hair.hoop(0.0175 * size, 0.0175 * size, 0.0042, flatHair, { around: 20, sides: 6, at: placed(bun.x, bun.y, bun.z - 0.003, [tilt, 0, 0]) })
-  kit.mesh(head, kit.geometry(hair), kit.hair)
+  // The hair lies within the head's outline, so the head's shadow serves for both.
+  kit.mesh(head, kit.geometry(hair), kit.hair, { shadow: false })
 
   // ---- small gold hoops ----
   const gold = new Shape()
