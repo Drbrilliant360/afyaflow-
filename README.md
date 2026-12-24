@@ -143,6 +143,10 @@ npm start
 
 `npm start` serves `dist/` and the API from one process, so the session cookie is same-origin. Set `AUTH_SECRET`, a notifier, `TRUST_PROXY`, and leave `AUTH_DEV_CODES` and `DEMO_MODE` off. On SIGTERM the server finishes open requests and closes the pool.
 
+### Vercel
+
+`vercel.json` builds the web app into `dist/` and sends every page URL to `index.html`, so direct links and refreshes work. `/api` and `/assets` are left out, so a missing one is a real 404. Only the web app is deployed this way: the API is not, so the site runs in offline demo mode until the API is hosted.
+
 ## Where things are
 
 | Path | What |
@@ -164,6 +168,7 @@ npm start
 | `server/db/migrations/`, `server/db/seed.sql` | Ordered SQL migrations; fictional demo records |
 | `server/test/` | Integration tests |
 | `docs/screen-spec.md` | Screen-by-screen product spec the UI follows |
+| `vercel.json` | Vercel build settings and page routing |
 | `dist/` | Built web app, created by `npm run build`; not committed |
 
 ## Prototype entry points
