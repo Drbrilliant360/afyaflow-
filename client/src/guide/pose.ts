@@ -1,4 +1,4 @@
-/** Turns a clip's keyframes into a pose at any moment and puts the mannequin in it. */
+/** Turns a clip's keyframes into a pose at any moment and puts the figure in it. */
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import type { Clip, Ease, Limb, Pose, Target, V3 } from './clips'
 import { DIM, JOINTS, RIBS, type Joint, type Rig } from './rig'

@@ -1,5 +1,5 @@
 /**
- * The studio the mannequin stands in, the clock that moves it, and the camera a person can turn, tilt and zoom.
+ * The studio the figure stands in, the clock that moves it, and the camera a person can turn, tilt and zoom.
  * Clip time and camera moves run on separate clocks: turning the view never changes the movement.
  */
 import {
